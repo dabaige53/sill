@@ -24,6 +24,7 @@ export function CardView({ card: c, options = {} }: { card: Card; options?: Card
 			taskPreviewOrder:
 				!options.passive && Array.isArray(options.taskPreviewOrder) ? options.taskPreviewOrder : [],
 			passive: !!options.passive,
+			priorityImages: !!options.priorityImages,
 			now: options.now ?? Date.now(),
 		},
 		read = (CardTypes[c.type] || CardTypes.note).readable && s.read && Store.pref("fadeRead"),
@@ -97,7 +98,15 @@ export function StackView({ stackKey, cards }: { stackKey: string; cards: Card[]
 		</article>
 	);
 }
-export function OpenStackView({ stackKey, cards }: { stackKey: string; cards: Card[] }) {
+export function OpenStackView({
+	stackKey,
+	cards,
+	priorityImages = false,
+}: {
+	stackKey: string;
+	cards: Card[];
+	priorityImages?: boolean;
+}) {
 	return (
 		<section className="feed-item stack-open" data-stack-open={stackKey}>
 			<div className="stack-open-head">
@@ -109,8 +118,12 @@ export function OpenStackView({ stackKey, cards }: { stackKey: string; cards: Ca
 					{copy("web.templates.afd4b783536b")}
 				</button>
 			</div>
-			{cards.map((c) => (
-				<CardView key={c.id} card={c} options={{ compact: true }} />
+			{cards.map((c, index) => (
+				<CardView
+					key={c.id}
+					card={c}
+					options={{ compact: true, priorityImages: priorityImages && index === 0 }}
+				/>
 			))}
 		</section>
 	);

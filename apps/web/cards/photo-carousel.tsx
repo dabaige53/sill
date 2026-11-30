@@ -208,6 +208,10 @@ export function PhotoCarousel({
 					<div className="photo-carousel-page" key={`${i}:${photo}`} aria-hidden={i !== index}>
 						<img
 							src={assetURL(photo)}
+							loading={i === index ? "eager" : "lazy"}
+							fetchPriority={i === index ? "high" : "auto"}
+							decoding="async"
+							referrerPolicy="no-referrer"
 							draggable={false}
 							alt={`${card.title}${copy("web.photo.altIndexPrefix")}${i + 1}${copy("web.common.cardCountSuffix")}`}
 						/>

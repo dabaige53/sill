@@ -94,7 +94,8 @@ struct PhotoLightbox: View {
           ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
               ForEach(photos.indices, id: \.self) { n in
-                CoverImage(name: photos[n], fit: true)
+                CoverImage(
+                  name: photos[n], fit: true, maxPixelSize: RemoteImageLoader.readingPixels)
                   .frame(width: geometry.size.width, height: geometry.size.height)
                   .clipShape(RoundedRectangle(cornerRadius: AppleMetrics.lightboxImageRadius))
                   .id(n)

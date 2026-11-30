@@ -439,19 +439,22 @@ struct CoverImage: View {
   let name: String?
   var faded = false
   var fit = false
-  @State private var shown = false
+  var maxPixelSize = RemoteImageLoader.coverPixels
+  var loader = RemoteImageLoader.shared
   var body: some View {
-    let image = name.flatMap(Cover.image)
     ZStack {
       Cover.tone(name)
       if let name, name.hasPrefix("https://"), let url = URL(string: name), url.host != nil {
-        AsyncImage(url: url) { phase in
+        RemoteImage(url: url, maxPixelSize: maxPixelSize, loader: loader) { phase in
           if let image = phase.image {
             image.resizable().aspectRatio(contentMode: fit ? .fit : .fill)
               .saturation(faded ? 0.6 : 1)
+          } else {
+            // Keep the visibility probe at the cover's actual size before the image arrives.
+            Color.clear
           }
         }
-      } else if let image {
+      } else if let name, let image = Cover.image(name) {
         Image(nsImage: image).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
           .saturation(faded ? 0.6 : 1)
           .animation(Motion.read, value: faded)

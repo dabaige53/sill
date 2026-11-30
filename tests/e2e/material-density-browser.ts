@@ -193,6 +193,67 @@ try {
 		});
 		await shot(page, "desktop-dark");
 	});
+	// @wu-test type=behavior | scope=Live window resizing | protects=Keep the current card layout visible without delayed movement or fading text
+	await run("live-window-resize", { width: 1320, height: 900 }, async (page) => {
+		const title = page.locator('[data-card="review-digest"] .card-title-button');
+		const held = await title.elementHandle();
+		await title.focus();
+		await page.evaluate(async () => {
+			document.documentElement.dataset.inputModality = "pointer";
+			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+			await Promise.all(
+				[...document.querySelectorAll(".feed-item")]
+					.flatMap((node) => node.getAnimations({ subtree: true }))
+					.map((animation) => animation.finished.catch(() => {})),
+			);
+			// Resize before the preference change's width fade has finished.
+			window.__app.setPref("density", "compact");
+		});
+		for (const width of [1280, 1180, 1060, 940, 780, 1320]) {
+			await page.setViewportSize({ width, height: 900 });
+			await page.evaluate(
+				() =>
+					new Promise<void>((resolve) =>
+						requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+					),
+			);
+			await noOverflow(page, width);
+			const pending = await page.locator(".feed-item").evaluateAll((nodes: HTMLElement[]) =>
+				nodes.flatMap((node) =>
+					node
+						.getAnimations({ subtree: true })
+						.filter((animation) => animation.playState === "running")
+						.map((animation) => animation.effect?.getComputedTiming().duration),
+				),
+			);
+			assert.deepEqual(pending, [], "cards and their text must not chase a resized window");
+			assert.equal(
+				await held.evaluate(
+					(node: HTMLElement) => node.isConnected && node === document.activeElement,
+				),
+				true,
+				"resizing replaced the active card or moved focus",
+			);
+		}
+		const sizes = await page.evaluate(() => {
+			const card = document.querySelector<HTMLElement>('[data-card="review-note"]');
+			window.__app.setPref("cardTextSize", "large");
+			window.__app.setPref("cardPadding", "roomy");
+			const large = card.getBoundingClientRect().height;
+			window.__app.setPref("cardTextSize", "small");
+			window.__app.setPref("cardPadding", "compact");
+			return {
+				large,
+				small: card.getBoundingClientRect().height,
+				retained: card === document.querySelector('[data-card="review-note"]'),
+			};
+		});
+		assert.ok(
+			sizes.small < sizes.large,
+			"smaller text and padding must shrink the card immediately",
+		);
+		assert.equal(sizes.retained, true, "layout preferences must retain the card node");
+	});
 	// @wu-test type=behavior | scope=keyboard task preview | protects=prevent task completion from moving focus or changing stored task order | debt=impl-detail
 	await run("keyboard-task-preview", { width: 1320, height: 900 }, async (page) => {
 		await page.evaluate(() => {

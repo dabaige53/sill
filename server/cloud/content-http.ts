@@ -14,6 +14,7 @@ import { type SupabaseRepository, serviceError } from "./supabase-repository.ts"
 export async function contentHttp(
 	request: Request,
 	repository: SupabaseRepository,
+	userId?: string,
 ): Promise<Response> {
 	const url = new URL(request.url);
 	const path = url.pathname;
@@ -26,11 +27,17 @@ export async function contentHttp(
 			if (known !== null && !/^(0|[1-9][0-9]*)$/.test(known)) throw serviceError("invalid_request");
 			if (known !== null && !Number.isSafeInteger(Number(known)))
 				throw serviceError("invalid_request");
+			const includeSession = request.headers.get("X-Sill-Session") === "1";
+			if (includeSession && !userId) throw serviceError("unauthenticated");
+			// Both reads use the same authenticated client and retain their database access checks.
+			const [workspace, access] = await Promise.all([
+				known === null ? repository.workspace() : repository.workspaceSince(Number(known)),
+				includeSession ? repository.session() : null,
+			]);
+			if (includeSession && !access.workspaceRead) throw serviceError("forbidden");
 			return json(
 				200,
-				known === null
-					? await repository.workspace()
-					: await repository.workspaceSince(Number(known)),
+				includeSession ? { ...workspace, session: { ...access, userId } } : workspace,
 			);
 		}
 		if (path === "/api/v1/contents") {

@@ -49,6 +49,25 @@ try {
 		let holdRequest: (route: Route) => void;
 		const heldWorkspace = new Promise<Route>((resolve) => (holdRequest = resolve));
 		const receipts = new Map<string, ReturnType<typeof workspaceSnapshot.parse>>();
+		const sessionResponse = () => ({
+			status: signedIn ? 200 : sessionStatus,
+			json: signedIn
+				? { userId: "synthetic-owner" }
+				: {
+						error: {
+							code:
+								sessionStatus === 401
+									? "unauthenticated"
+									: sessionStatus === 403
+										? "forbidden"
+										: "unavailable",
+						},
+					},
+		});
+		const workspaceResponse = () => ({
+			...workspaceSnapshot.parse(workspace),
+			session: { userId: "synthetic-owner" },
+		});
 		await page.route("**/auth/**", (route?: any) => {
 			const path = new URL(route.request().url()).pathname;
 			if (path === "/auth/login") {
@@ -79,34 +98,23 @@ try {
 				"/auth/session",
 				"welcome fixture must handle every auth route explicitly",
 			);
-			return route.fulfill({
-				status: signedIn ? 200 : sessionStatus,
-				json: signedIn
-					? { userId: "synthetic-owner" }
-					: {
-							error: {
-								code:
-									sessionStatus === 401
-										? "unauthenticated"
-										: sessionStatus === 403
-											? "forbidden"
-											: "unavailable",
-							},
-						},
-			});
+			return route.fulfill(sessionResponse());
 		});
 		await page.route("**/api/v1/**", (route: Route) => {
 			const request = route.request(),
 				path = new URL(request.url()).pathname;
-			assert.equal(request.headers()["x-sill-owner"], "synthetic-owner");
+			if (!signedIn) return route.fulfill(sessionResponse());
+			if (request.headers()["x-sill-owner"] || path !== "/api/v1/workspace")
+				assert.equal(request.headers()["x-sill-owner"], "synthetic-owner");
 			if (path === "/api/v1/backups" && request.method() === "GET")
 				return route.fulfill({ json: { targets: [], backups: [] } });
 			if (path === "/api/v1/workspace" && request.method() === "GET") {
+				assert.equal(request.headers()["x-sill-session"], "1");
 				if (holdWorkspace) {
 					holdRequest(route);
 					return;
 				}
-				return route.fulfill({ json: workspaceSnapshot.parse(workspace) });
+				return route.fulfill({ json: workspaceResponse() });
 			}
 			assert.equal(path, "/api/v1/workspace/operations", "unexpected API in welcome fixture");
 			assert.equal(request.method(), "POST");
@@ -288,7 +296,7 @@ try {
 		]).finally(() => clearTimeout(holdTimer));
 		await cloudLogout(page);
 		holdWorkspace = false;
-		await heldRoute.fulfill({ json: workspaceSnapshot.parse(workspace) });
+		await heldRoute.fulfill({ json: workspaceResponse() });
 		await page.locator("#password-form").waitFor();
 		assert.equal(
 			await page.locator("[data-card]").count(),

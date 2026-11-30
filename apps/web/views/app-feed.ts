@@ -231,16 +231,23 @@ export const appFeedMethods = {
 	/** Cached covers show at once; a newly loaded one on screen, first screen included, fades in. */
 	revealImages(this: AppController, root?: ParentNode) {
 		root.querySelectorAll<HTMLImageElement>("img.card-image").forEach((img) => {
-			if (this.loadedImages.has(img.src)) {
+			const src = img.src;
+			// React retains the image node across updates. Replace its pending callback instead of
+			// accumulating load listeners every time a card changes before its image has arrived.
+			img.onload = null;
+			if (this.loadedImages.has(src)) {
 				img.classList.add("is-loaded");
 				return;
 			}
+			img.classList.remove("is-loaded");
 			const done = () => {
-				if (this.loadedImages.has(img.src)) {
+				if (!img.isConnected || img.src !== src || !img.naturalWidth) return;
+				img.onload = null;
+				if (this.loadedImages.has(src)) {
 					img.classList.add("is-loaded");
 					return;
 				}
-				this.loadedImages.add(img.src);
+				this.loadedImages.add(src);
 				img.classList.add("is-loaded");
 				// A cover whose card (or desk) is still coming in arrives with it, not as a second blink.
 				// One that loads off screen or under a card drawer shows at once: opening the first card
@@ -256,10 +263,11 @@ export const appFeedMethods = {
 					(!card || !(MotionEngine.playing(card) || MotionEngine.playing(card.parentElement)))
 				)
 					MotionEngine.arrive(img, getComputedStyle(img).opacity);
-				this.layout.schedule(false);
+				// Cover frames reserve their size before the request starts; decoding only changes
+				// opacity. Do not measure and reposition the entire feed for each finished image.
 			};
 			if (img.complete && img.naturalWidth) requestAnimationFrame(done);
-			else img.addEventListener("load", done, { once: true });
+			else img.onload = done;
 		});
 	},
 	refreshCard(this: AppController, id?: string, preserve = true) {

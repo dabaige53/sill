@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 优化 Web/PWA 与 Mac 图片加载和连续缩放；Web 首屏读取合并会话与工作区，Mac 排版设置即时预览。验证范围见[性能修复记录](2026-11-30-loading-resize-performance/README.md)。
+
 ## 1.2.43 — 2026-11-30
 
 发布范围为 Web/PWA、MCP 页面和内部 Mac arm64 安装包。见[发布记录](2026-11-30-release-1.2.43/README.md)。

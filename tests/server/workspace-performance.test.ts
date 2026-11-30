@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSillRuntime } from "../../server/cloud/http.ts";
+import { A, B } from "./helpers/boundary-fixture.ts";
 import { cloudFixture } from "./helpers/cloud-fixture.ts";
 import { token } from "./helpers/signed-auth.ts";
 
@@ -29,6 +30,52 @@ test("conditional workspace reads retain authorization and return full state whe
 		const stale = await read(snapshot.revision + 1);
 		assert.equal(stale.status, 200);
 		assert.deepEqual(await stale.json(), snapshot);
+	} finally {
+		await f.close();
+	}
+});
+
+// @wu-test type=integration | scope=workspace startup | protects=Read identity and cards in one authorized request without keeping revoked permissions
+test("workspace session reads bind identity, permissions and conditional data to one owner", async () => {
+	const f = await cloudFixture();
+	try {
+		const runtime = createSillRuntime(f.config, { clientFactory: f.factory });
+		const read = (headers: Record<string, string> = {}, authorized = true) =>
+			runtime(
+				new Request(f.config.appOrigin + "/api/v1/workspace", {
+					headers: {
+						...(authorized ? { Cookie: "__Host-sill-access=" + token() } : {}),
+						"X-Sill-Session": "1",
+						...headers,
+					},
+				}),
+			);
+		const first = await read();
+		assert.equal(first.status, 200);
+		assert.equal(first.headers.get("Cache-Control"), "no-store");
+		const snapshot = await first.json();
+		assert.equal(snapshot.session.userId, A);
+		assert.equal(snapshot.session.workspaceRead, true);
+		assert.equal(snapshot.session.workspaceWrite, true);
+		assert.ok(Array.isArray(snapshot.state.cards));
+		const headers = { "X-Sill-Owner": A, "X-Sill-Revision": String(snapshot.revision) };
+		const unchanged = await read(headers);
+		assert.deepEqual(await unchanged.json(), {
+			revision: snapshot.revision,
+			unchanged: true,
+			session: snapshot.session,
+		});
+		assert.equal((await read(headers, false)).status, 401);
+		assert.equal((await read({ ...headers, "X-Sill-Owner": B })).status, 403);
+		await f.db.exec(
+			`reset role;update sill_private.caller_grants set scopes=array['content:read'] where owner_id='${A}';`,
+		);
+		const restricted = await (await read(headers)).json();
+		assert.equal(restricted.unchanged, true);
+		assert.equal(restricted.session.workspaceWrite, false);
+		assert.deepEqual(restricted.session.scopes, ["content:read"]);
+		await f.db.exec(`reset role;delete from sill_private.caller_grants where owner_id='${A}';`);
+		assert.equal((await read(headers)).status, 403);
 	} finally {
 		await f.close();
 	}

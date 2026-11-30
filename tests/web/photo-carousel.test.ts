@@ -152,3 +152,27 @@ test("cancel returns to the starting page and external arrows retarget the nativ
 		f.dom.window.close();
 	}
 });
+
+// @wu-test type=regression | scope=Photo carousel loading | protects=Give the selected photo priority without making every album image eager
+test("only the selected photo loads eagerly and arrow navigation promotes its destination", () => {
+	const f = fixture();
+	try {
+		const images = [...f.viewport.querySelectorAll("img")];
+		assert.deepEqual(
+			images.map((image) => image.getAttribute("loading")),
+			["eager", "lazy", "lazy"],
+		);
+		assert.equal(images[0].getAttribute("fetchpriority"), "high");
+		assert.ok(images.every((image) => image.getAttribute("decoding") === "async"));
+		f.api.choose(2);
+		assert.deepEqual(
+			images.map((image) => image.getAttribute("loading")),
+			["lazy", "lazy", "eager"],
+		);
+		assert.equal(images[2].getAttribute("fetchpriority"), "high");
+		assert.equal(f.viewport.querySelectorAll("img")[2], images[2]);
+	} finally {
+		f.api.close();
+		f.dom.window.close();
+	}
+});

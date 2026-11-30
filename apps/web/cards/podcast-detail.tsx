@@ -62,6 +62,8 @@ export function PodcastDetail({ card }: { card: Card }) {
 							src={assetURL(card.images[0])}
 							alt=""
 							referrerPolicy="no-referrer"
+							decoding="async"
+							fetchPriority="high"
 						/>
 					) : (
 						<div className="podcast-cover is-placeholder" aria-hidden="true">

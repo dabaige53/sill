@@ -28,7 +28,7 @@ struct MediaDetail: View {
         .clipShape(RoundedRectangle(cornerRadius: AppleMetrics.coverRadius))
       } else {
         ZStack {
-          CoverImage(name: card.cover)
+          CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels)
           VStack(spacing: AppleMetrics.space16) {
             Button {
             } label: {
@@ -67,7 +67,7 @@ struct MediaDetail: View {
   }
   private var videoPoster: some View {
     ZStack {
-      CoverImage(name: card.cover)
+      CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels)
       AppleColors.fixedBlack18
       Icon("play", size: AppleMetrics.space24, filled: true)
         .foregroundStyle(AppleColors.primary)

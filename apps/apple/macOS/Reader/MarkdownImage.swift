@@ -10,7 +10,7 @@ struct MarkdownImage: View {
   @Environment(Workspace.self) private var workspace
 
   var body: some View {
-    AsyncImage(url: url) { phase in
+    RemoteImage(url: url, maxPixelSize: RemoteImageLoader.readingPixels) { phase in
       if let image = phase.image {
         Button {
           if let link { ExternalLink.open(link, workspace: workspace) } else { enlarged = true }

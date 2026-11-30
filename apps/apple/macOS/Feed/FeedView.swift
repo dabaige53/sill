@@ -44,7 +44,8 @@ struct FeedView: View {
           .animation(
             feed.animateChanges && !Motion.keyboardDriven ? Motion.layout : nil, value: feed.entries
           )
-          .animation(Motion.keyboardDriven ? nil : Motion.layout, value: geometry)
+          // Window geometry follows AppKit immediately; only explicit preference changes animate.
+          .animation(Motion.keyboardDriven ? nil : Motion.layout, value: preferences)
           .onAppear { feed.entered = true }
         }
         Color.clear.frame(height: AppleMetrics.feedBottom)
