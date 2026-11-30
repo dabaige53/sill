@@ -14,7 +14,7 @@ import Testing
     let old = try await backend.snapshot()
     var firstFinished = false
     workspace.setPreferences([
-      "cardTextSize": .string("large"), "cardPadding": .string("roomy")
+      "cardTextSize": .string("large"), "cardPadding": .string("roomy"),
     ]) { success in
       #expect(success)
       #expect(workspace.preferences.cardTextSize == .small)

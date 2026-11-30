@@ -211,7 +211,7 @@ test("live resizing uses the latest width once per frame and preserves the activ
 	let flips = 0;
 	MotionEngine.flip = () => flips++;
 	try {
-		const grid = dom.window.document.querySelector<HTMLElement>("#feed-grid")!;
+		const grid = dom.window.document.querySelector("#feed-grid") as HTMLElement;
 		const cards = [...grid.children] as HTMLElement[];
 		const input = cards[0].querySelector("input")!;
 		let width = 1200;

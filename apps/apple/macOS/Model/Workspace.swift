@@ -42,7 +42,8 @@ import SillKit
   @ObservationIgnored private(set) var backend: (any WorkspaceBackend)?
   @ObservationIgnored private var acceptChain: Task<Void, Never>?
   @ObservationIgnored private var generation = 0
-  @ObservationIgnored private var pendingPreferences: [String: (token: UUID, value: JSONValue)] = [:]
+  @ObservationIgnored private var pendingPreferences: [String: (token: UUID, value: JSONValue)] =
+    [:]
   @ObservationIgnored lazy var recorder = ActivityRecorder(workspace: self)
   @ObservationIgnored var catalogChanged: (() -> Void)?
   @ObservationIgnored var sessionCleared: (() -> Void)?

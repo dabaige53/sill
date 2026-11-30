@@ -74,8 +74,9 @@ struct MasonryLayout: Layout {
     }
 
     mutating func prepare(_ geometry: ColumnGeometry) {
-      guard measuredWidth != geometry.columnWidth || measuredAppearance != geometry.appearance
-        || measuredPadding != geometry.paddingScale
+      guard
+        measuredWidth != geometry.columnWidth || measuredAppearance != geometry.appearance
+          || measuredPadding != geometry.paddingScale
       else { return }
       minimums.removeAll()
       measuredHeights.removeAll(keepingCapacity: true)

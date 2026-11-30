@@ -75,7 +75,7 @@ import UniformTypeIdentifiers
       #expect((error as? URLError)?.code == .dataLengthExceedsMaximum)
     }
     let unsafe = [
-      "http://images.example.test/a.png", "https://user:pass@images.example.test/a.png"
+      "http://images.example.test/a.png", "https://user:pass@images.example.test/a.png",
     ]
     for address in unsafe {
       do {
