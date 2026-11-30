@@ -190,7 +190,9 @@ test("retired WebDAV history remains visible with disabled actions and R2 setup 
 		const buttons = [...document.querySelectorAll(".backup-record button")];
 		assert.equal(buttons.length, 3);
 		assert.ok(buttons.every((button: any) => button.disabled));
-		await act(async () => buttons.forEach((button: any) => button.click()));
+		await act(async () => {
+			for (const button of buttons) button.click();
+		});
 		assert.equal(mutations, 0);
 		assert.equal(document.querySelector(".backup-create-actions .solid-button").disabled, true);
 		await act(async () => document.querySelector(".backup-add-target").click());
