@@ -26,22 +26,6 @@ export async function backupText(response: Response) {
 	}
 	return new TextDecoder().decode(all);
 }
-export function webdavEndpoint(value: string, hosts: string[]) {
-	const url = new URL(value);
-	if (
-		url.protocol !== "https:" ||
-		url.username ||
-		url.password ||
-		url.search ||
-		url.hash ||
-		url.port ||
-		!hosts.includes(url.hostname) ||
-		/%2f|%5c|%2e/i.test(url.pathname)
-	)
-		throw serviceError("invalid_request");
-	url.pathname = url.pathname.replace(/\/?$/, "/");
-	return url;
-}
 export interface BackupProvider {
 	check(): Promise<void>;
 	allocate(): Promise<string | null>;
@@ -52,7 +36,6 @@ export function backupProvider(
 	target: BackupTarget,
 	secret: any,
 	owner: string,
-	config: any,
 	send: typeof fetch = fetch,
 ): BackupProvider {
 	async function request(url: string | URL, init: RequestInit = {}) {
@@ -65,54 +48,29 @@ export function backupProvider(
 			throw serviceError("backup_auth_failed", 403);
 		return response;
 	}
-	const dav =
-		target.provider === "webdav"
-			? webdavEndpoint(target.endpoint, config.backupWebdavHosts || ["dav.jianguoyun.com"])
-			: null;
-	const aws =
-		target.provider === "r2"
-			? new AwsClient({
-					accessKeyId: secret.accessKeyId,
-					secretAccessKey: secret.secretAccessKey,
-					service: "s3",
-					region: "auto",
-					retries: 0,
-				})
-			: null;
+	const aws = new AwsClient({
+		accessKeyId: secret.accessKeyId,
+		secretAccessKey: secret.secretAccessKey,
+		service: "s3",
+		region: "auto",
+		retries: 0,
+	});
+	const bucket = `https://${target.accountId}.r2.cloudflarestorage.com/${target.bucket}`;
 	function location(id: string) {
 		const name = `sill-${owner}-${id}.json`;
-		return dav
-			? new URL(name, dav)
-			: new URL(
-					`https://${(target as any).accountId}.r2.cloudflarestorage.com/${(target as any).bucket}/${name}`,
-				);
+		return new URL(`${bucket}/${name}`);
 	}
 	async function object(url: URL, init: RequestInit = {}) {
-		if (aws) {
-			const signed = await aws.sign(url.href, init);
-			return request(signed.url, {
-				method: signed.method,
-				headers: signed.headers,
-				body: init.body,
-			});
-		}
-		const encoded = btoa(
-			String.fromCharCode(...new TextEncoder().encode(`${secret.username}:${secret.password}`)),
-		);
-		return request(url, {
-			...init,
-			headers: { Authorization: "Basic " + encoded, ...init.headers },
+		const signed = await aws.sign(url.href, init);
+		return request(signed.url, {
+			method: signed.method,
+			headers: signed.headers,
+			body: init.body,
 		});
 	}
 	return {
 		async check() {
-			const r = await object(
-				dav ||
-					new URL(
-						`https://${(target as any).accountId}.r2.cloudflarestorage.com/${(target as any).bucket}`,
-					),
-				dav ? { method: "PROPFIND", headers: { Depth: "0" } } : { method: "HEAD" },
-			);
+			const r = await object(new URL(bucket), { method: "HEAD" });
 			if (!r.ok) throw serviceError("unavailable");
 			await r.body?.cancel();
 		},

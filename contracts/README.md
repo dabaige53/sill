@@ -1,19 +1,19 @@
 # 跨端数据约定
 
 
-- `card.ts`：已实现的本地卡片结构。结构严格，拒绝未知字段和已删除字段，不修改原输入。
-- `local.ts`：已实现的本地状态和批量操作。
-- `backup.ts`：已实现的账号备份快照、WebDAV/R2 配置、恢复确认及 8 个 MCP 输入；秘密设置只用于本人 HTTP，不注册成 MCP 输入。
-- `reminders-worker.ts`：Web 与本地服务共用的通知点击脚本；只联系已打开页面，不缓存内容或订阅推送。
+- `card.ts`：已实现的共享卡片结构。结构严格，拒绝未知字段和已删除字段，不修改原输入。
+- `local.ts`：已实现的共享工作区状态和批量操作；沿用既有契约路径，不提供独立本地服务。
+- `backup.ts`：已实现的账号备份快照、R2 配置、恢复确认及 8 个 MCP 输入；秘密设置只用于本人 HTTP，不注册成 MCP 输入。旧 WebDAV 目标和记录只读展示为已停用。
+- `reminders-worker.ts`：云端页面与隔离预览共用的通知点击脚本；只联系已打开页面，不缓存内容或订阅推送。
 - `cloud.ts`：已实现的云端写入与 MCP 输入，从 `Card.shape` 复用任务、时间、来源及展示字段；外部 `/contents` 路径、工具名与权限名保持兼容。云端局部更新保留未修改字段，`state` 合并子字段，数组和嵌套对象整体替换；整卡更新替换整张卡片。每次写入都按类型检查合并后的整张卡片。数据库校验见 `supabase/migrations/20261028120000_sill_card_fields_v5.sql`，`longSummary` 由 `20261102120000_card_long_summary.sql` 加入同一校验。
 - `mcp-guidance.ts`：每个 MCP 工具的用途与传输规则；运行时工具发现和导出目录共用，版本取自 card.ts。导出响应只携带该工具用到的定义。
-- `schema.json`：从 zod 导出的本地卡片 JSON Schema，提交到 Git；`npm run contracts:check` 检查是否过期。
+- `schema.json`：从 zod 导出的共享卡片 JSON Schema，提交到 Git；`npm run contracts:check` 检查是否过期。
 - `fixtures.json` 与 `media-fixtures.json`：按核心字段、媒体与图片拆分的合法和非法合成样例；Node 通过 `card-fixtures.ts` 合并，Swift 读取两份文件，每个写入端执行同一批样例。
 - `design/openapi-source.json` 保存人工维护的接口说明与路由；Schema 仍来自 `cloud.ts`。`scripts/export-design.ts` 合成原路径的 `design/openapi.json`，不要直接修改生成文件。
 
 JSON Schema 不能表达日程起止顺序、待办 ID 唯一等规则。业务校验在 TypeScript 和 Swift 中执行，不能仅用结构检查代替。
 
-构建不会读取或改写 `.sill/` 或用户的 Mac 数据。旧结构的数据不读取；需要时清空后重建。
+构建不会读取或改写 `.sill/` 或用户的 Mac 数据。旧本地文件不自动读取、迁移或清理。
 
 ## 明确字段字典
 

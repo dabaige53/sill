@@ -390,6 +390,7 @@ export const cloudSchemas = {
 						"rate_limited",
 						"backup_auth_failed",
 						"backup_unknown",
+						"backup_provider_retired",
 						"unavailable",
 					]),
 					message: z.string(),

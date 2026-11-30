@@ -1,7 +1,7 @@
 import Foundation
 import SillKit
 
-/// One workspace operation. The cloud sends a batch atomically; the local store takes one kind per write.
+/// One workspace operation. The server applies each batch atomically.
 enum WorkspaceOperation: Sendable {
   case itemPatch(id: String, values: [String: JSONValue])
   case preferences([String: JSONValue])
@@ -28,68 +28,13 @@ enum WorkspaceOperation: Sendable {
 
 /// Reads and writes one workspace. Version checks and unknown-result handling stay in SillKit.
 protocol WorkspaceBackend: Sendable {
-  var isLocal: Bool { get }
   func read() async throws -> Snapshot
   func apply(_ operations: [WorkspaceOperation], expectedRevision: Int) async throws -> Snapshot
-}
-
-/// `--data-directory` or `~/Library/Application Support/Sill/`. The session holds the workspace lock.
-final class LocalBackend: WorkspaceBackend {
-  let session: WorkspaceSession
-  var isLocal: Bool { true }
-
-  init(directory: URL) throws { session = try WorkspaceSession(directory: directory) }
-
-  var store: CardStore { session.store }
-
-  func read() async throws -> Snapshot { try await store.read() }
-
-  func apply(_ operations: [WorkspaceOperation], expectedRevision: Int) async throws -> Snapshot {
-    var patches: [String: [String: JSONValue]] = [:]
-    var deletions: [String] = []
-    var replacements: [Card] = []
-    for operation in operations {
-      switch operation {
-      case .itemPatch(let id, let values):
-        patches[id, default: [:]].merge(values) { $1 }
-      case .delete(let id, _):
-        deletions.append(id)
-      case .preferences(let values) where operations.count == 1:
-        return try await store.patchPreferences(.object(values), expectedRevision: expectedRevision)
-      case .reading(let seconds) where operations.count == 1:
-        return try await store.addReading(seconds: seconds, expectedRevision: expectedRevision)
-      case .upsert(let card, _) where operations.count == 1:
-        return try await store.upsert(Card(json: card), expectedRevision: expectedRevision)
-      case .upsert(let card, let before) where before != .null:
-        replacements.append(try Card(json: card))
-      default:
-        // The local store writes one kind of change atomically; mixed batches are not split.
-        throw StoreError.invalidSnapshot
-      }
-    }
-    if !replacements.isEmpty, deletions.isEmpty {
-      return try await store.edit(
-        cards: replacements, patches: patches.mapValues(JSONValue.object),
-        expectedRevision: expectedRevision)
-    }
-    if !patches.isEmpty, deletions.isEmpty {
-      return try await store.patchItems(
-        patches.mapValues(JSONValue.object), expectedRevision: expectedRevision)
-    }
-    if patches.isEmpty, deletions.count == 1 {
-      return try await store.delete(id: deletions[0], expectedRevision: expectedRevision)
-    }
-    if patches.isEmpty, !deletions.isEmpty {
-      return try await store.deleteMany(ids: Set(deletions), expectedRevision: expectedRevision)
-    }
-    throw StoreError.invalidSnapshot
-  }
 }
 
 /// The signed-in cloud workspace. Login and session calls go to `cloud` directly.
 final class CloudBackend: WorkspaceBackend {
   let cloud: CloudWorkspace
-  var isLocal: Bool { false }
 
   init(cloud: CloudWorkspace) { self.cloud = cloud }
 

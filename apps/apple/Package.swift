@@ -25,10 +25,7 @@ let package = Package(
     .executableTarget(
       name: "Sill", dependencies: ["SillKit"], path: "macOS", resources: [.process("Resources")]),
     .target(name: "SillMobile", dependencies: ["SillKit"], path: "iOS"),
-    .executableTarget(name: "SillStoreProbe", dependencies: ["SillKit"], path: "Tests/Probe"),
-    .testTarget(
-      name: "SillKitTests", dependencies: ["SillKit", "SillStoreProbe"], path: "Tests",
-      exclude: ["Probe"]),
+    .testTarget(name: "SillKitTests", dependencies: ["SillKit"], path: "Tests"),
     .testTarget(name: "SillDesktopTests", dependencies: ["Sill", "SillKit"], path: "DesktopTests"),
     .plugin(
       name: "CardGenerator", capability: .buildTool(),

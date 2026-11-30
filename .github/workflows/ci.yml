@@ -40,18 +40,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/verify.yml
-  integration:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    uses: ./.github/workflows/test.yml
   data:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/supabase.yml
-  consent:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    uses: ./.github/workflows/consent-policy.yml
   apple:
     needs: changes
     if: needs.changes.outputs.apple == 'true'

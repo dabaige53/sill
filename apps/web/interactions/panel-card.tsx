@@ -151,11 +151,7 @@ export const panelCard = {
 					? button("video", copy("web.templates.451755e3831f"), "join", c.id)
 					: "",
 			];
-			const download: ToolbarAction = [
-				"download",
-				button("download", copy("web.preview.downloadCalendar"), "download-calendar", c.id),
-			];
-			return join[1] ? [join, reminder, dismiss, download] : [join, reminder, download, dismiss];
+			return [join, reminder, dismiss];
 		}
 		if (c.type === "task" || c.type === "reminder") return [reminder, dismiss];
 		if (["note", "suggestion", "digest", "photo"].includes(c.type) && !c.url) return [];

@@ -38,7 +38,7 @@ test("external backup: owner boundary, immutable capture, atomic replacement, re
 			id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 		await op("save_target", {
 			id: target,
-			config: { provider: "webdav", endpoint: "https://dav.jianguoyun.com/dav/Sill/" },
+			config: { provider: "r2", accountId: "a".repeat(32), bucket: "synthetic-bucket" },
 			sealed: { version: 1, data: [1], iv: [2] },
 		});
 		await apply(

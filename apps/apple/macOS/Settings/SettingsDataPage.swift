@@ -10,7 +10,6 @@ struct DataPage: View {
   @State private var signingOut = false
   @State private var signingOutEverywhere = false
   @State private var changingPassword = false
-  @State private var usage: Int?
   @State private var confirming = false
   @State private var clearing = false
 
@@ -18,63 +17,52 @@ struct DataPage: View {
     VStack(alignment: .leading, spacing: AppleMetrics.space16) {
       SettingsCard {
         SettingRow(label: Copy.text("web.settings.storage.location"), first: true) {
-          Text(
-            Copy.text(
-              workspace.isLocal
-                ? "web.settings.storage.localDirectory" : "web.settings.storage.cloudAccount"))
-        }
-        if workspace.isLocal {
-          SettingRow(label: Copy.text("web.settings.storage.usage")) {
-            Text(usage.map { Format.fileSize($0) } ?? "").font(.number(AppleMetrics.font13))
-          }
+          Text(Copy.text("web.settings.storage.cloudAccount"))
         }
       }
       SettingsCard {
         SettingLine(first: true) {
-          Button(Copy.text(workspace.isLocal ? "web.settings.exportAllCards" : "web.cloud.export"))
-          { export() }
-          .buttonStyle(TextLinkStyle(padded: false))
+          Button(Copy.text("web.cloud.export")) { export() }
+            .buttonStyle(TextLinkStyle(padded: false))
         }
         SettingLine {
-          Button(Copy.text(workspace.isLocal ? "web.settings.clearAllData" : "web.cloud.clear")) {
+          Button(Copy.text("web.cloud.clear")) {
             confirming = true
           }
           .buttonStyle(TextLinkStyle(warn: true, padded: false))
           .disabled(clearing)
         }
       }
-      if !workspace.isLocal {
-        SettingsCard {
-          SettingLine(first: true) {
-            Button(Copy.text("auth.changePassword")) {
-              account.clearFeedback()
-              changingPassword = true
-            }
+      SettingsCard {
+        SettingLine(first: true) {
+          Button(Copy.text("auth.changePassword")) {
+            account.clearFeedback()
+            changingPassword = true
+          }
+          .buttonStyle(TextLinkStyle(padded: false))
+          .disabled(account.busy)
+        }
+        SettingLine {
+          Button(Copy.text("web.cloudentry.55cce35fb13e")) {
+            NSWorkspace.shared.open(CloudWorkspace.origin.appendingPathComponent("oauth/grants"))
+          }
+          .buttonStyle(TextLinkStyle(padded: false))
+        }
+        SettingLine {
+          Button(Copy.text("web.cloudentry.3ab8cc15939f")) { signingOut = true }
             .buttonStyle(TextLinkStyle(padded: false))
             .disabled(account.busy)
-          }
-          SettingLine {
-            Button(Copy.text("web.cloudentry.55cce35fb13e")) {
-              NSWorkspace.shared.open(CloudWorkspace.origin.appendingPathComponent("oauth/grants"))
-            }
-            .buttonStyle(TextLinkStyle(padded: false))
-          }
-          SettingLine {
-            Button(Copy.text("web.cloudentry.3ab8cc15939f")) { signingOut = true }
-              .buttonStyle(TextLinkStyle(padded: false))
-              .disabled(account.busy)
-          }
-          SettingLine {
-            Button(Copy.text("auth.logoutAll")) { signingOutEverywhere = true }
-              .buttonStyle(TextLinkStyle(warn: true, padded: false))
-              .disabled(account.busy)
-          }
         }
-        if !changingPassword, let error = account.error {
-          Text(error).font(.sans(AppleMetrics.font13)).foregroundStyle(AppleColors.error)
-        } else if !changingPassword, let message = account.message {
-          Text(message).font(.sans(AppleMetrics.font13)).foregroundStyle(AppleColors.secondary)
+        SettingLine {
+          Button(Copy.text("auth.logoutAll")) { signingOutEverywhere = true }
+            .buttonStyle(TextLinkStyle(warn: true, padded: false))
+            .disabled(account.busy)
         }
+      }
+      if !changingPassword, let error = account.error {
+        Text(error).font(.sans(AppleMetrics.font13)).foregroundStyle(AppleColors.error)
+      } else if !changingPassword, let message = account.message {
+        Text(message).font(.sans(AppleMetrics.font13)).foregroundStyle(AppleColors.secondary)
       }
     }
     .confirmationDialog(Copy.text("web.cloudentry.3ab8cc15939f"), isPresented: $signingOut) {
@@ -95,7 +83,6 @@ struct DataPage: View {
       Text(Copy.text("auth.logoutAllDetail"))
     }
     .sheet(isPresented: $changingPassword) { ChangePasswordSheet() }
-    .task(id: workspace.catalogVersion) { if workspace.isLocal { await measure() } }
     .alert(Copy.text("web.app.7f1a78cdb3f2"), isPresented: $confirming) {
       Button(Copy.text("web.cancel"), role: .cancel) {}
       Button(Copy.text("web.app.bce2377283c2"), role: .destructive) {
@@ -105,12 +92,6 @@ struct DataPage: View {
     } message: {
       Text(Copy.text("web.app.d008fc7f75ba"))
     }
-  }
-
-  /// Web `Store.bytes`: the size of everything stored, as exported. Measured off the main thread.
-  private func measure() async {
-    let state = workspace.exportState()
-    usage = await Task.detached(priority: .utility) { (try? state.encoded())?.count ?? 0 }.value
   }
 
   private func export() {

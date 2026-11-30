@@ -24,7 +24,8 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 ## 产品与数据边界
 
 - Agent 优先：内容创建、正文和结构字段由助手处理，数据与状态操作须能经 MCP 完成。界面保留阅读、收藏、任务勾选、提醒、标签、备注、归档、搜索和设置等轻操作，不增加复杂人工编辑器。
-- 发布产品只使用服务器端账号数据，不提供示例模式或独立本地修改入口。WebDAV 和 R2 只用于备份，不作为工作区数据源；定时备份另行实现。
+- 产品只使用服务器端账号数据，不提供独立本地工作区或本地文件写入接口。合成预览仅供开发与隔离测试，不进入发布产品。账号备份使用 R2，不作为工作区数据源；旧 WebDAV 记录保留可见但不再执行。
+- 保留 AI 对话界面、上下文选择、卡片交接及内置助手方向；整卡内容仍由助手处理，标签和备注继续作为界面轻操作。
 - 来源字段只记录出处。Sill 不做外部内容同步、RSS/OPML 订阅或文件导入；外部助手使用其宿主工具执行外部工作。若实施内置助手，连接器仅用 Composio。
 - 发现、调用和结果读取遵守权限、工具允许列表与资源所有权，委托不得提权。秘密留在安全配置中，不进入卡片、模型上下文、日志、浏览器持久化或仓库。
 
@@ -59,6 +60,6 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 - **文件**：新增、改写、移动或清理前读[文件管理规范](docs/agent/file-management.md)，核对分层、命名、产物与证据位置。
 - **PR 与事项**：正文按[PR 指南](docs/agent/pr.md)和[仓库模板](.github/pull_request_template.md)；GitHub Issues 按[事项管理](docs/agent/issue-tracker.md)与[分类标签](docs/agent/triage-labels.md)。
 - **领域**：业务命名读取 [GLOSSARY.md](GLOSSARY.md)；术语与 ADR 管理见[领域文档](docs/agent/domain.md)。
-- **本地运行**：查看[本地操作](docs/implementation/operations/local-operations.md)与[隔离测试](docs/implementation/operations/local-testing.md)。
+- **开发运行**：查看[开发与合成预览](docs/implementation/operations/local-operations.md)与[隔离测试](docs/implementation/operations/local-testing.md)。
 
 全部文档见 [docs/README.md](docs/README.md)。

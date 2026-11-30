@@ -84,7 +84,6 @@ import UserNotifications
 }
 
 private actor ReminderBackendStub: WorkspaceBackend {
-  nonisolated let isLocal = false
   let snapshot: Snapshot
   private var write: CheckedContinuation<Snapshot, any Error>?
   private var arrival: CheckedContinuation<Void, Never>?

@@ -25,4 +25,4 @@
 - 变量：`design-system/tokens/foundation.json`、`spacing.json`，Web `apps/web/styles/tokens.css`，macOS 由 CardGenerator 生成。
 - 规则：手册[字体](../../design-system/handbook/foundation.md#字体)、[间距与尺寸](../../design-system/handbook/foundation.md#间距与尺寸)、[设置弹窗与资讯阅读](../../design-system/handbook/web-interaction.md#设置弹窗)。
 - 画板：新增 46 卡片 A 字号与四列、47 资讯阅读 B 均衡、48 Mac 顶栏与设置弹窗；画了卡片的现行画板按 A 字号刷新。
-- 被取代的画板：11、12、14、15、16、20、34、42 号移到历史，见[历史画板](../../design-system/history/README.md)。
+- 被取代的画板：11、12、14、15、16、20、34、42 号当时移到历史，见 [Git 中的历史画板索引](https://github.com/dabaige53/sill/blob/414e2e811ad3e3c601cd416143549e4e91346887/design-system/history/README.md)。

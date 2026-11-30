@@ -1,15 +1,16 @@
 # 脚本目录
 
-状态：操作说明。更新：2026-11-02。命令定义以 [package.json](../package.json) 为准，目录规则见 [文件管理规范](../docs/agent/file-management.md)。
+状态：操作说明。更新：2026-11-29。命令定义以 [package.json](../package.json) 为准，目录规则见 [文件管理规范](../docs/agent/file-management.md)。程序验证与产品构建由 GitHub Actions 执行；本地默认仅做文件、差异等轻量检查。
 
 | 用途 | 命令或脚本 | 主要输入 → 输出 |
 | --- | --- | --- |
-| CI 检查入口 | `npm run ci:*` 与现有 `test:*`、`build:*` | 任务命令、环境与工作流对应关系见 [CI 运行说明](../docs/implementation/CI.md) |
+| CI 检查入口 | `npm test`、`npm run test:e2e -- <group>` 与 `lint:*`、`build:*` | Web、数据与 Apple 三类工作流直接复用检查命令；环境与编排见 [CI 运行说明](../docs/implementation/CI.md) |
 | CI 文档分流 | `scripts/ci-changes.ts` | GitHub 事件与 Git 差异 → 产品/Apple 检查标记；纯文档保留文件检查，未知差异运行全部检查 |
 | 设计材料 | `scripts/design-init.sh` / `npm run design` | 变量、产品代码、画板 → 组件示例、画布索引、`dist/design/` 发布准备；命令见 [设计约束](../docs/implementation/design-system.md#命令) |
 | 文件管理检查 | `npm run files:check` | 根目录、导航、Git 文件清单 → 终端结果；只读 |
-| React 开发服务 | `npm run dev` / `scripts/dev.ts` | Vite + React Fast Refresh，5173；本地 API 代理到 4318 |
-| 本地页面 | `npm run build` | Vite、`apps/web/`、共享文案与样式清单 → `dist/web/index.html` |
+| 账号页面开发服务 | `npm run dev` / `scripts/dev.ts` | Vite + React Fast Refresh，5173；账号请求代理到 `SILL_DEV_API`，默认 `http://127.0.0.1:8787`，需另行提供开发用云端服务 |
+| 合成预览开发服务 | `npm run dev:preview` | Vite + React Fast Refresh，5173；使用隔离合成预览，用于界面开发 |
+| 合成预览页 | `npm run build` | Vite、`apps/web/`、共享文案与样式清单 → `dist/web/index.html`，供开发与隔离测试 |
 | 云端页面与 Worker | `npm run build:cloud` | `apps/web/`、`server/cloud/`、`contracts/` → `dist/cloud/` |
 | 发布候选构建 | `npm run build:release` | 同上，压缩 Worker → `dist/cloud/`；不执行部署 |
 | Tag 发布 | `scripts/release-version.ts`、`scripts/deploy-release.ts` | tag 与完整 CI → 同提交云端产物、内部 Mac 包与部署回执；由 `.github/workflows/release.yml` 调用，配置见[发布流程](../docs/implementation/operations/release-runbook.md) |
@@ -20,14 +21,11 @@
 | Mac DMG | `npm run package:macos` | 已构建的 App、安装背景、共享文案与尺寸 → 内部测试 DMG、检查回执、背景预览；`macos-package.yml` 在 Actions 执行，使用系统 Swift/AppKit、Finder、hdiutil，无新增依赖 |
 | Mac 固定签名证书 | `scripts/create-macos-signing-cert.sh [owner/repo]` | 一次性生成 `Sill Self-Signed` 自签代码签名证书 → 写入 GitHub secrets `SILL_MAC_SIGNING_P12`、`SILL_MAC_SIGNING_P12_PASSWORD`；不输出、不保留证书文件；重新生成会让钥匙串在下次更新后再询问一次 |
 | Mac 性能追踪 | `npm run perf:macos -- manual --pid <PID>`；`npm run perf:macos -- report <目录>` | 人工 Instruments 录制与离线报告；见 [性能指南](../docs/implementation/operations/macos-performance.md) |
-| Mac 演示数据 | `node scripts/macos-demo-data.ts <绝对路径>` | Web `SeedCards`、`SeedItems` → `<绝对路径>/cards.json`；不覆盖已有文件，供 `--data-directory` 使用 |
-| 本地卡片 CLI | `node scripts/sill.ts capabilities` | 本地服务协议 → 能力说明；写入用法见 [本地操作](../docs/implementation/operations/local-operations.md) |
 | 语法与配置检查 | `npm run check` | 构建后 HTML 脚本和插件模板 → 终端结果 |
 | 类型检查 | `npm run typecheck` | 活跃 TypeScript 源码、脚本与测试 → 终端结果；未启用 strict |
 | 格式与默认规则 | `npm run format`、`npm run lint` | 前者改写格式；后者只读检查 Biome 默认规则与 Swift 格式，保留动态类型警告 |
 | 共享定义导出 | `npm run contracts:generate` | 分文件文案/变量、SQL 准备脚本、zod 与接口说明 → 兼容 JSON/SQL、Schema 与设计材料；检查使用 `contracts:check` |
 | V1 设计约定检查 | `scripts/check-contracts.ts` | `contracts/design/` → 准备材料一致性；不证明 API 已实现 |
-| V1 健康检查 | `scripts/smoke-health.ts` | 显式指定目标；使用前阅读 [V1 交接包](../docs/plans/external-agent-webhook.md) 的参数与边界 |
 
 
 Codex 的提交前文件大小检查位于 [.codex](../.codex/README.md)，同时检查暂存版本与本地文件，不通过 npm 安装 Git hook。

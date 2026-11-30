@@ -4,7 +4,7 @@
 
 ## 问题与定位
 
-新增的 `design-system/boards/backup-redesign/project/` 包含桌面、添加位置和手机三个 Design Component 画板及 `canvas.json`。交付诊断对三个 HTML 文件报告共 135 条错误，JSON 已通过。报错包括 `Inline style is not allowed`、`<helmet> is not a valid element name`、属性大小写、无分组语义的 `aria-label` 与密码自动填充设置。
+当时新增的[备份设计探索](https://github.com/dabaige53/sill/tree/414e2e811ad3e3c601cd416143549e4e91346887/design-system/boards/backup-redesign/project)包含桌面、添加位置和手机三个 Design Component 画板及 `canvas.json`。交付诊断对三个 HTML 文件报告共 135 条错误，JSON 已通过。报错包括 `Inline style is not allowed`、`<helmet> is not a valid element name`、属性大小写、无分组语义的 `aria-label` 与密码自动填充设置。
 
 通用 HTML 检查不识别画布格式中的 `helmet`，且其内联样式和 camelCase 事件要求与画布格式不同。设计技能明确要求保留内联样式供属性面板编辑，并用 `onClick` 绑定事件。与此前[搜索画板诊断](../2026-10-29-interface-hardening/README.md#web-搜索画板诊断2026-10-29)属于相同检查规则冲突；本次画板的内联样式不能提取，否则影响直接编辑。
 

@@ -13,39 +13,20 @@ export const backupSnapshot = z
 	})
 	.strict();
 export type BackupSnapshot = z.infer<typeof backupSnapshot>;
-export const backupTarget = z.discriminatedUnion("provider", [
-	z.object({ provider: z.literal("webdav"), endpoint: z.string().url().max(2048) }).strict(),
-	z
-		.object({
-			provider: z.literal("r2"),
-			accountId: z.string().regex(/^[a-f0-9]{32}$/),
-			bucket: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/),
-		})
-		.strict(),
-]);
+export const backupTarget = z
+	.object({
+		provider: z.literal("r2"),
+		accountId: z.string().regex(/^[a-f0-9]{32}$/),
+		bucket: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/),
+	})
+	.strict();
 export type BackupTarget = z.infer<typeof backupTarget>;
 // Secret setup is HTTP-only. These schemas are never registered as MCP inputs.
-export const backupSetup = z.discriminatedUnion("provider", [
-	z
-		.object({
-			id: backupId.optional(),
-			provider: z.literal("webdav"),
-			endpoint: z.string().url().max(2048),
-			username: z.string().min(1).max(500),
-			password: z.string().min(1).max(2000),
-		})
-		.strict(),
-	z
-		.object({
-			id: backupId.optional(),
-			provider: z.literal("r2"),
-			accountId: z.string().regex(/^[a-f0-9]{32}$/),
-			bucket: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/),
-			accessKeyId: z.string().min(1).max(256),
-			secretAccessKey: z.string().min(1).max(512),
-		})
-		.strict(),
-]);
+export const backupSetup = backupTarget.extend({
+	id: backupId.optional(),
+	accessKeyId: z.string().min(1).max(256),
+	secretAccessKey: z.string().min(1).max(512),
+});
 export const backupRestoreRequest = z
 	.object({
 		backupId,

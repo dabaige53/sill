@@ -26,8 +26,14 @@ export function BackupSettings({
 	onRestore?: () => Promise<void> | void;
 }) {
 	const [data, setData] = useState<any>({ targets: [], backups: [] });
-	const [provider, setProvider] = useState("webdav"),
-		[target, setTarget] = useState("");
+	const [target, setTarget] = useState("");
+	const targets = data.targets.filter(
+		(item: any) => item.config.provider === "r2" && !item.retired,
+	);
+	const retiredTargets = data.targets.filter(
+		(item: any) => item.config.provider !== "r2" || item.retired,
+	);
+	const retiredIds = new Set(retiredTargets.map((item: any) => item.id));
 	const [busy, setBusy] = useState(false),
 		[message, setMessage] = useState(""),
 		[preview, setPreview] = useState<any>(null),
@@ -37,7 +43,7 @@ export function BackupSettings({
 	const returnFocus = useRef<HTMLButtonElement | null>(null);
 	const overviewRef = useRef<HTMLDivElement>(null);
 	const formContext = useRef("add");
-	const drafts = useRef(new Map<string, { provider: string; values: Record<string, string> }>());
+	const drafts = useRef(new Map<string, Record<string, string>>());
 	useEffect(() => {
 		if (editor)
 			formRef.current
@@ -52,16 +58,15 @@ export function BackupSettings({
 		const context = mode === "add" ? "add" : target;
 		if (context !== formContext.current) {
 			const inputs = [...(formRef.current?.querySelectorAll("input") ?? [])];
-			drafts.current.set(formContext.current, {
-				provider,
-				values: Object.fromEntries(inputs.map((input) => [input.name, input.value])),
-			});
+			drafts.current.set(
+				formContext.current,
+				Object.fromEntries(inputs.map((input) => [input.name, input.value])),
+			);
 			const config =
 				mode === "update" ? data.targets.find((item: any) => item.id === target).config : {};
 			const draft = drafts.current.get(context);
-			setProvider(draft?.provider ?? config.provider ?? "webdav");
 			formRef.current?.reset();
-			for (const [name, value] of Object.entries(draft?.values ?? config)) {
+			for (const [name, value] of Object.entries(draft ?? config)) {
 				const input = formRef.current?.elements.namedItem(name);
 				if (input instanceof HTMLInputElement) input.value = String(value);
 			}
@@ -79,7 +84,12 @@ export function BackupSettings({
 		const result = await api("/api/v1/backups");
 		if (!active.current) return;
 		setData(result);
-		setTarget((old) => old || result.targets[0]?.id || "");
+		const available = result.targets.filter(
+			(item: any) => item.config.provider === "r2" && !item.retired,
+		);
+		setTarget((old) =>
+			available.some((item: any) => item.id === old) ? old : available[0]?.id || "",
+		);
 	}, [api]);
 	useEffect(() => {
 		active.current = !!owner;
@@ -104,13 +114,15 @@ export function BackupSettings({
 					text(
 						error.code === "backup_refresh_failed"
 							? "restoredNeedsRefresh"
-							: error.code === "revision_conflict"
-								? "conflict"
-								: error.code === "backup_auth_failed"
-									? "authFailed"
-									: error.code === "backup_unknown" || !error.status
-										? "unknown"
-										: "failed",
+							: error.code === "backup_provider_retired"
+								? "retiredHint"
+								: error.code === "revision_conflict"
+									? "conflict"
+									: error.code === "backup_auth_failed"
+										? "authFailed"
+										: error.code === "backup_unknown" || !error.status
+											? "unknown"
+											: "failed",
 					),
 				);
 		} finally {
@@ -124,7 +136,7 @@ export function BackupSettings({
 		const update = editor === "update";
 		await run(async () => {
 			const saved = await post("/targets", {
-				provider,
+				provider: "r2",
 				...values,
 				...(update ? { id: target } : {}),
 			});
@@ -175,15 +187,15 @@ export function BackupSettings({
 			} else setMessage(text("notRestored"));
 		});
 	}
-	const field = (name: string, group: string, secret = false) => (
+	const field = (name: string, secret = false) => (
 		<label className="setting-row">
 			<span>{text(name)}</span>
 			<input
 				name={name}
 				type={secret ? "password" : "text"}
 				required
-				disabled={busy || provider !== group}
-				readOnly={editor === "update" && ["endpoint", "accountId", "bucket"].includes(name)}
+				disabled={busy}
+				readOnly={editor === "update" && ["accountId", "bucket"].includes(name)}
 				autoComplete="off"
 				spellCheck={false}
 			/>
@@ -206,34 +218,11 @@ export function BackupSettings({
 			{!host && (
 				<form ref={formRef} onSubmit={save} className="backup-editor" hidden={!editor}>
 					<div className="settings-card">
-						<div className="setting-row backup-provider">
-							<fieldset className="segmented">
-								<legend className="sr-only">{text("provider")}</legend>
-								{["webdav", "r2"].map((value) => (
-									<button
-										key={value}
-										type="button"
-										className={provider === value ? "on" : ""}
-										aria-pressed={provider === value}
-										disabled={busy || editor === "update"}
-										onClick={() => setProvider(value)}
-									>
-										{text(value)}
-									</button>
-								))}
-							</fieldset>
-						</div>
-						<div hidden={provider !== "webdav"}>
-							{field("endpoint", "webdav")}
-							{field("username", "webdav")}
-							{field("password", "webdav", true)}
-						</div>
-						<div hidden={provider !== "r2"}>
-							{field("accountId", "r2")}
-							{field("bucket", "r2")}
-							{field("accessKeyId", "r2")}
-							{field("secretAccessKey", "r2", true)}
-						</div>
+						<div className="setting-row">{text("r2")}</div>
+						{field("accountId")}
+						{field("bucket")}
+						{field("accessKeyId")}
+						{field("secretAccessKey", true)}
 					</div>
 					<div className="backup-form-actions settings-actions">
 						<button
@@ -254,15 +243,11 @@ export function BackupSettings({
 			<div ref={overviewRef} className="backup-overview" hidden={!!editor}>
 				<h2>{text("title")}</h2>
 				<div className="settings-card backup-target-card">
-					{data.targets.length ? (
+					{targets.length ? (
 						<div className="setting-row backup-target-row">
 							{icon("folder", 20)}
-							{data.targets.length === 1 ? (
-								<span className="backup-target-name">
-									{data.targets[0].config.provider === "webdav"
-										? data.targets[0].config.endpoint
-										: `R2 · ${data.targets[0].config.bucket}`}
-								</span>
+							{targets.length === 1 ? (
+								<span className="backup-target-name">{`R2 · ${targets[0].config.bucket}`}</span>
 							) : (
 								<select
 									aria-label={text("target")}
@@ -270,11 +255,9 @@ export function BackupSettings({
 									disabled={busy || !!creation.current}
 									onChange={(e) => setTarget(e.target.value)}
 								>
-									{data.targets.map((t: any) => (
+									{targets.map((t: any) => (
 										<option key={t.id} value={t.id}>
-											{t.config.provider === "webdav"
-												? t.config.endpoint
-												: `R2 · ${t.config.bucket}`}
+											{`R2 · ${t.config.bucket}`}
 										</option>
 									))}
 								</select>
@@ -306,7 +289,7 @@ export function BackupSettings({
 						<p className="panel-sub">{text("hostSetup")}</p>
 					)}
 					<div className="setting-row settings-actions backup-create-actions">
-						{!!data.targets.length && (
+						{!!targets.length && (
 							<button
 								type="button"
 								className="text-link"
@@ -333,7 +316,18 @@ export function BackupSettings({
 						</button>
 					</div>
 				</div>
-				{!!data.targets.length && !host && (
+				{!!retiredTargets.length && (
+					<div className="settings-card backup-retired-targets">
+						<p className="panel-sub">{text("retiredHint")}</p>
+						{retiredTargets.map((item: any) => (
+							<div className="setting-row" key={item.id}>
+								<span>{item.config.endpoint || item.config.provider}</span>
+								<span className="backup-status">{text("retired")}</span>
+							</div>
+						))}
+					</div>
+				)}
+				{!!targets.length && !host && (
 					<button
 						type="button"
 						className="text-link backup-add-another"
@@ -372,13 +366,15 @@ export function BackupSettings({
 								{icon("file", 18)}
 								<time dateTime={b.createdAt}>{new Date(b.createdAt).toLocaleString()}</time>
 							</span>
-							<span className="backup-status">{text(b.status)}</span>
+							<span className="backup-status">
+								{text(b.retired || retiredIds.has(b.targetId) ? "retired" : b.status)}
+							</span>
 						</div>
 						<div className="setting-row settings-actions">
 							<button
 								type="button"
 								className="text-link"
-								disabled={busy || !!pending}
+								disabled={busy || !!pending || b.retired || retiredIds.has(b.targetId)}
 								onClick={() =>
 									run(async () => {
 										setPreview(await get(`/${b.id}/preview`));
@@ -391,7 +387,7 @@ export function BackupSettings({
 							<button
 								type="button"
 								className="text-link"
-								disabled={busy}
+								disabled={busy || b.retired || retiredIds.has(b.targetId)}
 								onClick={() =>
 									run(async () => {
 										await get(`/${b.id}/check`);
@@ -406,7 +402,7 @@ export function BackupSettings({
 							<button
 								type="button"
 								className="text-link"
-								disabled={busy}
+								disabled={busy || b.retired || retiredIds.has(b.targetId)}
 								onClick={() =>
 									run(async () => {
 										const snapshot = await get(`/${b.id}/download`);

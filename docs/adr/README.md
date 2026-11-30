@@ -79,3 +79,4 @@
 - [邮件卡面不显示附件，PR 检查只显示计数](0091-mail-card-without-files.md)
 - [公共 OAuth 应用按账号独立授权](0092-shared-oauth-application-defaults.md)
 - [Web 阅读进度与阅读时长离开时写入](0093-web-reading-writes-on-leave.md)
+- [收拢产品范围，保留 AI 与云端卡片工作台](0094-product-scope-pruning.md)

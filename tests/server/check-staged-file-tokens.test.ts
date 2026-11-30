@@ -101,7 +101,6 @@ test("Codex pre-commit hook enforces the byte limit against index and local file
 			"design-system/boards/Example.dc.html",
 			"design-system/boards/settings/content.html",
 			"docs/records/2026-10-19-example/audit.json",
-			"deploy/releases/example/worker.mjs",
 			".agents/skills/example/SKILL.md",
 			"supabase/drafts/sill_v1_rpc.sql",
 			"supabase/migrations/20261016092653_sill_workspace_operations.sql",

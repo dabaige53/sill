@@ -35,7 +35,7 @@ const snapshot = (page: any) =>
 	page.evaluate(() => ({
 		cards: window.__store.state.cards,
 		items: window.__store.state.items,
-		stored: JSON.parse(localStorage.getItem("sill-v1")),
+		stored: JSON.parse(localStorage.getItem("sill-preview")),
 	}));
 const selection = (page: any) => page.evaluate(() => [...window.__app.selected].sort());
 const selectTwo = (page: any) =>
@@ -173,7 +173,7 @@ try {
 				time: Date.now() - i * 60000,
 			}));
 			localStorage.setItem(
-				"sill-v1",
+				"sill-preview",
 				JSON.stringify({
 					version: 4,
 					cards,

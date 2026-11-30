@@ -62,9 +62,7 @@ export const appLifecycleMethods = {
 			{ capture: true },
 		);
 
-		if (window.__QG_RUNTIME__) Store.key = "sill-live-v1";
 		Store.load();
-		if (window.__QG_RUNTIME__) Store.state.cards = [];
 		this.sort = Store.pref("sort");
 		renderView(document.body, createElement(WorkspaceShell));
 		this.grid = document.getElementById("feed-grid") as ViewElement;

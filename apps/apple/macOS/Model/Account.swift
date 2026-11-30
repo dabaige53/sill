@@ -29,10 +29,6 @@ import SillKit
   func start() async {
     guard !busy, !started else { return }
     started = true
-    if workspace.isLocal {
-      workspace.start()
-      return
-    }
     Task { emailLogin = await service.emailLoginAvailable() }
     busy = true
     workspace.beginConnection()
@@ -68,7 +64,6 @@ import SillKit
   }
 
   func completeLogin(_ url: URL) async {
-    guard !workspace.isLocal else { return }
     if owner != nil {
       workspace.toast(Copy.text("auth.logoutBeforeLogin"))
       return
@@ -86,7 +81,7 @@ import SillKit
   }
 
   func requestLink(email: String, setupPassword: Bool) async {
-    guard !busy, !workspace.isLocal else { return }
+    guard !busy else { return }
     busy = true
     error = nil
     message = nil
@@ -102,7 +97,7 @@ import SillKit
 
   /// Returns true once the server saved the new password; the session stays signed in.
   func changePassword(current: String, password: String) async -> Bool {
-    guard !busy, owner != nil, !workspace.isLocal else { return false }
+    guard !busy, owner != nil else { return false }
     busy = true
     error = nil
     message = nil
@@ -120,7 +115,7 @@ import SillKit
   }
 
   func logout(everywhere: Bool = false) async {
-    guard !busy, !workspace.isLocal else { return }
+    guard !busy else { return }
     guard workspace.queue.idle else {
       error = Copy.text("login.processing")
       return
@@ -149,7 +144,7 @@ import SillKit
   }
 
   private func authenticate(_ action: () async throws -> CloudWorkspaceState) async {
-    guard !busy, !workspace.isLocal else { return }
+    guard !busy else { return }
     busy = true
     error = nil
     message = nil

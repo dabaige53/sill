@@ -12,7 +12,7 @@ export function feedView(
 	heldId = "",
 	taskPreviewOrder: string[] = [],
 ): ReactNode {
-	if (!Store.state.cards.length && !window.__QG_RUNTIME__) return <WelcomeView />;
+	if (!Store.state.cards.length) return <WelcomeView />;
 	const previous = app.preserveFeed ? app.feedSnapshot : null;
 	// A card refresh redraws every card of the snapshot: look each up once, not by scanning the store.
 	const live = new Map<string, Card>();

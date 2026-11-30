@@ -104,7 +104,7 @@ try {
 			await page.addInitScript(
 				({ cards, theme }) => {
 					localStorage.setItem(
-						"sill-v1",
+						"sill-preview",
 						JSON.stringify({
 							version: 4,
 							cards,
@@ -182,7 +182,7 @@ try {
 						assert.ok(await dialog.locator("[data-action='external']").count());
 						await page.waitForTimeout(3000);
 						const state = await page.evaluate(
-							(id) => JSON.parse(localStorage.getItem("sill-v1")!).items[id],
+							(id) => JSON.parse(localStorage.getItem("sill-preview")!).items[id],
 							card.id,
 						);
 						assert.equal(

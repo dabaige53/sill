@@ -292,7 +292,6 @@ a {
 .settings-main::-webkit-scrollbar,
 .search-results::-webkit-scrollbar,
 .ai-context::-webkit-scrollbar,
-:is(#modal, .phone-layer, #tag-layer).panel .sheet::-webkit-scrollbar,
-.cloud-compose-body::-webkit-scrollbar {
+:is(#modal, .phone-layer, #tag-layer).panel .sheet::-webkit-scrollbar {
 	display: none;
 }

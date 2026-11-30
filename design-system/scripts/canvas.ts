@@ -1,53 +1,17 @@
-// Keeps the canvas index, the two board folders and the local board index in step.
-//   node design-system/scripts/canvas.ts layout            re-place boards by group, rebuild boards/index.html
-//   node design-system/scripts/canvas.ts retire Board ...  move current boards (and their own image folders) to history
-import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// Keeps the current canvas and its local board index in step. Git retains retired designs.
+//   node design-system/scripts/canvas.ts layout
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const ds = resolve(import.meta.dirname, "..");
 const indexFile = resolve(ds, "boards/canvas.json");
 const canvas = JSON.parse(readFileSync(indexFile, "utf8"));
-const [command, ...args] = process.argv.slice(2);
+const [command] = process.argv.slice(2);
 const pageOf = (item: any) => item.page || "page-1";
 const ROW = 13000,
 	GAP = 80,
 	TITLE = 280,
 	BREAK = 400;
-
-function retire(names: string[]) {
-	const current = readdirSync(resolve(ds, "boards")).filter((f) => f.endsWith(".dc.html"));
-	for (const name of names) {
-		const file = name.endsWith(".dc.html") ? name : name + ".dc.html";
-		const board = canvas.boards[file];
-		if (!board || pageOf(board) !== "page-1") throw new Error(`${file} is not a current board`);
-		const html = readFileSync(resolve(ds, "boards", file), "utf8");
-		// Image folders only this board uses move with it.
-		for (const folder of new Set(
-			[...html.matchAll(/(?:src|href)="([a-z0-9-]+)\//g)].map((m) => m[1]),
-		)) {
-			const shared = current.some(
-				(other) =>
-					other !== file &&
-					existsSync(resolve(ds, "boards", other)) &&
-					readFileSync(resolve(ds, "boards", other), "utf8").includes(`"${folder}/`),
-			);
-			if (!shared && existsSync(resolve(ds, "boards", folder)))
-				execFileSync(
-					"git",
-					["mv", `design-system/boards/${folder}`, `design-system/history/${folder}`],
-					{ cwd: resolve(ds, "..") },
-				);
-		}
-		execFileSync("git", ["mv", `design-system/boards/${file}`, `design-system/history/${file}`], {
-			cwd: resolve(ds, ".."),
-		});
-		board.page = "history";
-		board.y = -1; // joins the first history group
-		console.log(`retired ${file}`);
-	}
-	layout();
-}
 
 function layout() {
 	for (const page of canvas.pages.map((p: any) => p.id)) {
@@ -116,10 +80,9 @@ function writeIndex() {
 	});
 	writeFileSync(
 		page,
-		`${head}<header><h1>Sill · 设计画板</h1><p>${current.length} 块现行画板，与线上设计画布「现行」页相同。历史画板在 <code>design-system/history/</code>，不作设计依据。用 <code>npm run boards</code> 打开，点任一块查看原尺寸；标「可交互」的可以直接点、滑。</p><p><a href="expanded-reading.html">放大页探索 · 资讯、播客与视频</a></p></header>\n<main>${sections.join("")}</main>${foot}`,
+		`${head}<header><h1>Sill · 设计画板</h1><p>${current.length} 块现行画板。用 <code>npm run boards</code> 打开，点任一块查看原尺寸；标「可交互」的可以直接点、滑。旧稿通过 Git 历史查阅。</p></header>\n<main>${sections.join("")}</main>${foot}`,
 	);
 }
 
-if (command === "retire" && args.length) retire(args);
-else if (command === "layout") layout();
-else throw new Error("Usage: node design-system/scripts/canvas.ts layout | retire Board ...");
+if (command === "layout") layout();
+else throw new Error("Usage: node design-system/scripts/canvas.ts layout");

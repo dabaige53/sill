@@ -111,17 +111,14 @@ for (const file of [
 				fail(`${file}:${i + 1} has a date`);
 		});
 
-// Boards: the canvas index and the two folders agree.
+// Boards: only current designs belong in the canvas and board directory.
 const canvas = JSON.parse(read("design-system/boards/canvas.json"));
-for (const [file, board] of Object.entries(canvas.boards) as [string, any][]) {
-	const folder = board.page === "history" ? "history" : "boards";
-	if (!existsSync(resolve(ds, folder, file)))
-		fail(`canvas.json ${file} is not in design-system/${folder}/`);
+for (const file of Object.keys(canvas.boards)) {
+	if (!existsSync(resolve(ds, "boards", file)))
+		fail(`canvas.json ${file} is not in design-system/boards/`);
 }
-for (const folder of ["boards", "history"])
-	for (const file of readdirSync(resolve(ds, folder)).filter((f) => f.endsWith(".dc.html")))
-		if (!canvas.boards[file] || (folder === "history") !== (canvas.boards[file].page === "history"))
-			fail(`design-system/${folder}/${file} is not on the matching canvas page`);
+for (const file of readdirSync(resolve(ds, "boards")).filter((f) => f.endsWith(".dc.html")))
+	if (!canvas.boards[file]) fail(`design-system/boards/${file} is not on the canvas`);
 
 // Previews are generated; a stale one means the product changed after the last build.
 try {

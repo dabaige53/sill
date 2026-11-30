@@ -19,7 +19,7 @@ import Testing
 
   // @wu-test type=behavior | scope=Desktop interaction | protects=Close the menu for search and block search behind settings | debt=impl-detail
   @Test func ownershipAndSearchAreMutuallyExclusive() {
-    let workspace = Workspace(launch: LaunchOptions(dataDirectory: nil), autoload: false)
+    let workspace = Workspace(autoload: false)
     let shell = Shell()
     let panels = Panels()
     let reader = Reader(workspace: workspace)
@@ -88,7 +88,7 @@ import Testing
 
   // @wu-test type=behavior | scope=Feed search | protects=Keep the latest query and prevent cleared searches from returning
   @Test func newestSearchWinsAndClearCancelsPendingWork() async {
-    let workspace = Workspace(launch: LaunchOptions(dataDirectory: nil), autoload: false)
+    let workspace = Workspace(autoload: false)
     let feed = Feed(workspace: workspace)
     let first = feed.scheduleSearch("first")
     let latest = feed.scheduleSearch("latest")

@@ -23,7 +23,7 @@ npm run test:supabase:postgres
 npm run build:release
 ```
 
-The committed `deploy/releases/20261014/worker.mjs` is the minified, self-contained Worker built from this release. `manifest.json` records its SHA-256. No credentials are embedded. Wrangler 4.151.0 is pinned; `deploy/cloud/wrangler.production.jsonc` identifies the existing Worker and preserves existing variables. Deployment uses version upload with strict inherited bindings followed by an explicit 100% deployment; it does not create a Worker or modify routes, log settings or database resources.
+The minified, self-contained Worker built from this release remains available in [Git history](https://github.com/dabaige53/sill/blob/414e2e811ad3e3c601cd416143549e4e91346887/deploy/releases/20261014/worker.mjs). Its SHA-256 and deployment metadata are preserved in [release-manifest.json](release-manifest.json). No credentials are embedded. Wrangler 4.151.0 was pinned; `deploy/cloud/wrangler.production.jsonc` identifies the existing Worker and preserves existing variables. Deployment uses version upload with strict inherited bindings followed by an explicit 100% deployment; it does not create a Worker or modify routes, log settings or database resources.
 
 After this release reaches main, the local plugin installs from a clean checkout without a build:
 

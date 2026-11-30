@@ -5,6 +5,12 @@ import SillKit
 @MainActor @Observable final class BackupModel {
   var targets: [JSONValue] = []
   var backups: [JSONValue] = []
+  var activeTargets: [JSONValue] {
+    targets.filter { $0["config"]?["provider"]?.string == "r2" && $0["retired"]?.bool != true }
+  }
+  var retiredTargets: [JSONValue] {
+    targets.filter { $0["config"]?["provider"]?.string != "r2" || $0["retired"]?.bool == true }
+  }
   var selected = ""
   var busy = false
   var message = ""
@@ -26,7 +32,13 @@ import SillKit
     let value = try await call()
     targets = value["targets"]?.array ?? []
     backups = value["backups"]?.array ?? []
-    if selected.isEmpty { selected = targets.first?["id"]?.string ?? "" }
+    if !activeTargets.contains(where: { $0["id"]?.string == selected }) {
+      selected = activeTargets.first?["id"]?.string ?? ""
+    }
+  }
+  func isRetired(_ backup: JSONValue) -> Bool {
+    backup["retired"]?.bool == true
+      || retiredTargets.contains { $0["id"]?.string == backup["targetId"]?.string }
   }
   func run(_ action: @MainActor () async throws -> Void) async {
     guard !busy else { return }
@@ -39,10 +51,12 @@ import SillKit
         preview = nil
       }
       message = Self.text(
-        code == "revision_conflict"
-          ? "conflict"
-          : code == "backup_auth_failed"
-            ? "authFailed" : code == "backup_unknown" ? "unknown" : "failed")
+        code == "backup_provider_retired"
+          ? "retiredHint"
+          : code == "revision_conflict"
+            ? "conflict"
+            : code == "backup_auth_failed"
+              ? "authFailed" : code == "backup_unknown" ? "unknown" : "failed")
     } catch { message = Self.text("unknown") }
   }
   func create() async throws {

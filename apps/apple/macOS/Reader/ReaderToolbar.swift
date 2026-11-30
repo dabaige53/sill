@@ -4,7 +4,7 @@ import SwiftUI
 /// One toolbar action: shared ones are ink, the card's own ones accent (at most three).
 struct ReaderAction: Identifiable, Equatable {
   enum Kind: Equatable {
-    case bookmark, tag, later, open, reply, join, snooze, restoreReminder, dismiss, download
+    case bookmark, tag, later, open, reply, join, snooze, restoreReminder, dismiss
   }
   let kind: Kind
   let key: String
@@ -60,10 +60,7 @@ struct ReaderAction: Identifiable, Equatable {
         card.meeting != nil
           && Format.eventTimely(start: start, end: card.end ?? start, now: Format.milliseconds())
         ? make(.join, "join", "video", Copy.text("web.templates.451755e3831f")) : nil
-      let download = make(
-        .download, "download", "download", Copy.text("web.preview.downloadCalendar"))
-      return (join != nil ? [join, reminder, dismiss, download] : [reminder, download, dismiss])
-        .compactMap { $0 }
+      return [join, reminder, dismiss].compactMap { $0 }
     case .task, .reminder:
       return [reminder, dismiss].compactMap { $0 }
     case .file, .article, .media, .pr:

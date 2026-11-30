@@ -39,7 +39,7 @@ test("card detail exposes the shared actions for every card kind", () => {
 });
 
 // @wu-test type=behavior | scope=card-specific detail actions | protects=Keep mail and event actions available and reminder completion after the detail title
-test("mail opens its web page, events download and reminders remind again from the toolbar", (t) => {
+test("mail opens its web page and events keep reminder actions without calendar export", (t) => {
 	const now = Date.UTC(2026, 10, 9, 12);
 	t.mock.method(Date, "now", () => now);
 	Store.state = Store.fresh();
@@ -51,7 +51,7 @@ test("mail opens its web page, events download and reminders remind again from t
 		assert.deepEqual(mail.own, ["external"]);
 		assert.equal(mail.document.querySelector(".is-own")?.getAttribute("aria-label"), "打开邮件");
 		assert.equal(mail.document.querySelector(".is-own")?.getAttribute("href"), mailURL);
-		assert.ok(event.own.includes("download-calendar"));
+		assert.ok(!event.own.includes("download-calendar"));
 		assert.ok(event.own.includes("snooze"));
 		assert.deepEqual(reminder.own, ["snooze", "dismiss-reminder"]);
 		assert.ok(
@@ -145,7 +145,7 @@ test("photo lightbox shows every shared tool despite legacy hidden preferences",
 });
 
 // @wu-test type=behavior | scope=event detail actions | protects=prevents an imminent meeting from showing the wrong primary actions
-test("imminent event prioritizes dismiss over download only when join is available", (t) => {
+test("events show join only when timely and keep reminder actions", (t) => {
 	const now = Date.UTC(2026, 10, 9, 12);
 	t.mock.method(Date, "now", () => now);
 	const event = {
@@ -159,12 +159,12 @@ test("imminent event prioritizes dismiss over download only when join is availab
 		{
 			card: { ...event, start: now + 60 * 60000 },
 			hidden: [],
-			expected: ["snooze", "download-calendar", "dismiss-reminder"],
+			expected: ["snooze", "dismiss-reminder"],
 		},
 		{
 			card: { ...event, meeting: undefined },
 			hidden: [],
-			expected: ["snooze", "download-calendar", "dismiss-reminder"],
+			expected: ["snooze", "dismiss-reminder"],
 		},
 		{ card: event, hidden: ["dismiss"], expected: ["join", "snooze", "dismiss-reminder"] },
 		{

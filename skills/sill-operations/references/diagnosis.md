@@ -59,6 +59,7 @@
 | `not_found` | 卡片不存在、已删除，或不在授权范围内。不要自动新建一张替代 |
 | `rate_limited` | 请求太频繁。等一会儿再试，写操作沿用原幂等键 |
 | `backup_auth_failed` | 备份位置的凭据失效。请用户在设置里更新 |
+| `backup_provider_retired` | WebDAV 已停用，历史记录和旧文件仍保留。请用户在原存储服务取回旧文件，在设置里添加 R2；已有恢复回执继续用原参数查询 |
 | `backup_unknown` | 备份结果不明。先用 `sill_listBackups` 核对，再用原键重试 |
 | `unavailable` | 服务暂时不可用，或出现未归类的错误。读操作可以稍后重试；写操作按回执不明处理 |
 

@@ -4,7 +4,6 @@ import { JSDOM } from "jsdom";
 import { cardHTML } from "../../apps/web/cards/templates.ts";
 import {
 	cloudCard,
-	cloudCardChanges,
 	keepUnchanged,
 	projectedCard,
 	storedCard,

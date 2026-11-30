@@ -41,13 +41,15 @@
 
 只有服务端配置了备份密钥，且当前授权能读取整个工作区时，才会出现备份工具。创建备份还需要写入权限；恢复还需要删除权限。
 
-**备份位置只能由用户在 Sill 设置的数据区域配置。** 支持 WebDAV（例如坚果云，填 HTTPS 文件夹地址、用户名、应用密码）和 Cloudflare R2（填 Account ID、Bucket、Access Key）。助手不能新增位置、修改凭据或索要密码，工具参数和结果里也都没有凭据。
+**备份位置只能由用户在 Sill 设置的数据区域配置。** 使用 Cloudflare R2，填写 Account ID、Bucket、Access Key ID 和 Secret Access Key。助手不能新增位置、修改凭据或索要密码，工具参数和结果里也都没有凭据。
+
+WebDAV 已停用。历史位置和备份记录仍会返回，并带有 `retired:true`；旧文件仍在原存储服务。不要对已停用的位置或备份发起连接检查、新备份、读取、校验、预览或新的恢复，请用户到原存储服务取回旧文件，并在设置里添加 R2 位置继续备份。已发起恢复的回执仍可按原参数查询。
 
 | 用户想要 | 操作 |
 | --- | --- |
-| 看有哪些位置和备份 | `sill_listBackups`：返回 `targets` 和最近 200 条 `backups`（状态、digest） |
-| 检查位置能不能连上 | `sill_checkBackupTarget({targetId})`；`backup_auth_failed` 表示凭据失效，请用户到设置里更新 |
-| 立即备份 | `sill_createBackup({targetId, idempotencyKey})`；每次新备份用新键（8–128 位字母、数字、下划线、连字符），回执不明时同键重试 |
+| 看有哪些位置和备份 | `sill_listBackups`：返回 `targets` 和最近 200 条 `backups`（状态、digest、retired） |
+| 检查位置能不能连上 | 对可用的 R2 位置调用 `sill_checkBackupTarget({targetId})`；`backup_auth_failed` 表示凭据失效，请用户到设置里更新；`backup_provider_retired` 表示位置已停用 |
+| 立即备份 | 先选 `provider:"r2"` 且未停用的位置，再调用 `sill_createBackup({targetId, idempotencyKey})`；每次新备份用新键（8–128 位字母、数字、下划线、连字符），回执不明时同键重试。没有可用位置时，请用户先在设置里添加 R2 |
 | 核对某份备份是否完好 | `sill_checkBackup({backupId})`：重新读取、核对 digest，并标记为可恢复 |
 | 读取备份内容或导出 | `sill_getBackup({backupId})`：返回完整快照，可能很大 |
 | 恢复 | 见下方流程 |

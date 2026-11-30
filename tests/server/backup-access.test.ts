@@ -41,10 +41,11 @@ test("backup MCP exposes no credential input and credential setup rejects agent 
 				method: "POST",
 				headers: { Authorization: bearer, "Content-Type": "application/json" },
 				body: JSON.stringify({
-					provider: "webdav",
-					endpoint: "https://dav.jianguoyun.com/dav/",
-					username: "synthetic",
-					password: "never-echo-this",
+					provider: "r2",
+					accountId: "a".repeat(32),
+					bucket: "synthetic-bucket",
+					accessKeyId: "synthetic",
+					secretAccessKey: "never-echo-this",
 				}),
 			}),
 		);

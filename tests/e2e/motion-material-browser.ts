@@ -121,7 +121,7 @@ try {
 		});
 		await context.addInitScript((cards: any[]) => {
 			localStorage.setItem(
-				"sill-v1",
+				"sill-preview",
 				JSON.stringify({
 					version: 4,
 					cards,

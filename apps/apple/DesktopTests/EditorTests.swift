@@ -21,7 +21,6 @@ import Testing
     #expect(workspace.state("a").tags(of: workspace.models["a"]!) == ["工作"])
     #expect(workspace.state("a").note == "只给第一张")
     #expect(workspace.state("b").note.isEmpty)
-    #expect(workspace.notice?.text == Copy.text("web.app.5fa0ce52b47e") || !workspace.isLocal)
   }
 
   // @wu-test type=integration | scope=Bulk editing conflict | protects=Reject edits based on an outdated baseline

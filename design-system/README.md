@@ -34,8 +34,8 @@ Sill（窗台）是由 AI 助手整理内容的个人卡片工作台：文章、
 
 [桌面设置](boards/SettingsDesktop.dc.html)与[手机设置](boards/SettingsMobile.dc.html)由产品组件生成，可切换分组。画板中的内容和开关只展示，不写入数据。
 
-## 放大页探索
+## 阅读与媒体
 
-[放大页探索画布](boards/expanded-reading.html)包含「资讯阅读」「播客介绍」和「视频对照」三块独立画板，登记在 `boards/canvas.json` 的「放大页探索」页。内容、封面、播放器与图标从 `CardTypeDetails` 和 `CardTypeReading` 提取，生成入口为 `scripts/expanded-reading.ts`。视频保留原画板的左右分栏；播客介绍由当前产品组件生成，无播放器、页签和全屏入口。资讯采用左侧正文与右侧文章目录，目录在有章节时常显，不提供展开/收起按钮；小标题取自原文，正文不增写。目录标题为「目录」，只列实际章节，不列文章开头；同级章节左对齐；目录标题与条目沿用 body 字号（15px），普通条目为 muted，当前位置为 ink 和中等字重；正文与目录各自滚动。Web 点击目录直接定位章节，目录跟随当前章节；不播放正文滚动过渡。手机预览不提供目录。预览保留底部操作胶囊，放大后通用操作移到左上角，缩小时回到底部；操作图标与胶囊背景直接显示在对应位置，不播放位移或淡入淡出；放大页收紧顶部与底部占位。原型默认从预览开始，右上角按钮演示预览与放大的切换，沿用 `motion.expandedSpring`，正文不缩放，键盘即时切换。阅读排版依据见 [ADR 0065](../docs/adr/0065-expanded-reading-layout.md)；播放控件仅展示，不播放媒体或写入卡片。播客章节为只读，收听位置是示例记录；来源与同步规则见网页阅读手册。
+阅读与媒体使用 [资讯阅读](boards/ArticleReading.dc.html)、[卡片阅读](boards/CardTypeReading.dc.html)与[卡片详情](boards/CardTypeDetails.dc.html)画板。组件预览从产品实现生成，阅读规则集中在[阅读与系统页面](handbook/web-reading.md)，不再维护另一套阅读原型、交互引擎和产品 CSS 副本。
 
-目录探索参考 [shadcn 的目录源码](https://github.com/shadcn-ui/ui/blob/main/apps/v4/components/docs-toc.tsx)中的次要文字、层级缩进与当前章节高亮，以及 [Notion 的目录说明](https://www.notion.com/help/columns-headings-and-dividers#table-of-contents)中的标题跳转与常驻目录。颜色与动效仍使用 Sill 变量。
+仓库只维护现行设计。旧画板、候选方案与专用截图通过 Git 历史查阅；删除画板时同步更新画布索引、设计印记和引用。

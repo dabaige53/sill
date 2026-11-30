@@ -20,23 +20,17 @@ jobs:
           install: none
       - name: Require the product version tag
         run: npm run ci:release:version
-  integration:
-    needs: version
-    uses: ./.github/workflows/test.yml
   web:
     needs: version
     uses: ./.github/workflows/verify.yml
   data:
     needs: version
     uses: ./.github/workflows/supabase.yml
-  consent:
-    needs: version
-    uses: ./.github/workflows/consent-policy.yml
   apple:
     needs: version
     uses: ./.github/workflows/macos.yml
   cloud-package:
-    needs: [integration, web, data, consent, apple]
+    needs: [web, data, apple]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -54,7 +48,7 @@ jobs:
             dist/cloud/app.html
           if-no-files-found: error
   mac-package:
-    needs: [integration, web, data, consent, apple]
+    needs: [web, data, apple]
     uses: ./.github/workflows/macos-package.yml
     secrets: inherit
   publish:

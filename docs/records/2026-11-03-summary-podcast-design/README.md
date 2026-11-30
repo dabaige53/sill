@@ -4,7 +4,7 @@
 
 ## 问题与定位依据
 
-摘要与播客设计画布位于 `design-system/boards/summary-podcast/project/`。交付诊断检查四个 `.dc.html` 和 `canvas.json`，报告 146 条错误：
+当时的[摘要与播客设计画布](https://github.com/dabaige53/sill/tree/414e2e811ad3e3c601cd416143549e4e91346887/design-system/boards/summary-podcast/project)通过 Git 历史查阅。交付诊断检查四个 `.dc.html` 和 `canvas.json`，报告 146 条错误：
 
 - 138 条 `Inline style is not allowed`。
 - 4 条 `<helmet> is not a valid element name`。

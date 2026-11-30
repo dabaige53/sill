@@ -31,7 +31,7 @@ try {
 		await page.addInitScript(
 			({ cards, theme }) =>
 				localStorage.setItem(
-					"sill-v1",
+					"sill-preview",
 					JSON.stringify({
 						version: 4,
 						cards,

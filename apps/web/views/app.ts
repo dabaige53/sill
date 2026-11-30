@@ -20,7 +20,6 @@ import {
 	agentPayload,
 	openCardLink,
 } from "../services/agent-handoff.ts";
-import { LocalSync } from "../services/local-sync.ts";
 import { appAIMethods } from "./app-ai.ts";
 import { appCaptureMethods } from "./app-capture.ts";
 import { appCardActionsMethods } from "./app-card-actions.ts";
@@ -366,18 +365,8 @@ class AppController {
 			}
 		}
 		try {
-			if (window.__QG_LOCAL__) {
-				if (quiet) {
-					// A changed snapshot renders through LocalSync.adopt; an unchanged read does not.
-					this.feedOrder = null;
-					this.feedNow = Date.now();
-				}
-				const result = await LocalSync.refresh(true);
-				if (result === false) return false;
-				if (!quiet) this.refreshFeedOrder();
-				else this.checkReminders?.();
-			} else {
-				// Demo: the next unseen sample arrives as new content; nothing jumps into the desk.
+			if (window.__SILL_PREVIEW__) {
+				// Preview: the next unseen sample arrives as new content; nothing jumps into the desk.
 				const next = FreshCards.find(
 					(f) => !Store.card(f.id) && !this.pendingCards.some((p) => p.id === f.id),
 				);

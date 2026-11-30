@@ -42,19 +42,15 @@ import SillKit
   @ObservationIgnored private(set) var backend: (any WorkspaceBackend)?
   @ObservationIgnored private var acceptChain: Task<Void, Never>?
   @ObservationIgnored private var generation = 0
-  @ObservationIgnored let launch: LaunchOptions
   @ObservationIgnored lazy var recorder = ActivityRecorder(workspace: self)
   @ObservationIgnored var catalogChanged: (() -> Void)?
   @ObservationIgnored var sessionCleared: (() -> Void)?
   @ObservationIgnored var remindersChanged: (() -> Void)?
   @ObservationIgnored var sessionInvalidated: ((any Error) -> Void)?
 
-  init(launch: LaunchOptions = .current, autoload: Bool = true) {
-    self.launch = launch
-    if autoload { start() }
+  init(autoload: Bool = true) {
+    if autoload { phase = .signedOut }
   }
-
-  var isLocal: Bool { launch.dataDirectory != nil }
 
   // MARK: Lookup (never observed by the caller)
 
@@ -70,21 +66,6 @@ import SillKit
   var cards: [CardModel] { order.compactMap { models[$0] } }
 
   // MARK: Loading
-
-  func start() {
-    if let directory = launch.dataDirectory {
-      do {
-        connect(try LocalBackend(directory: directory))
-      } catch StoreError.workspaceInUse {
-        phase = .unavailable(Copy.appleWorkspaceInUse)
-      } catch {
-        phase = .unavailable(Copy.appleReadError)
-      }
-    } else {
-      // Cloud sign-in arrives with the account group.
-      phase = .signedOut
-    }
-  }
 
   func connect(_ backend: any WorkspaceBackend, initial: Snapshot? = nil) {
     preservesUnresolvedReminders = false
@@ -144,7 +125,9 @@ import SillKit
       }
       // The cloud raises the revision on every change; a read that found the drawn revision
       // (the 5s check answered "unchanged") has nothing to diff.
-      if snapshot.revision == self.revision, !self.order.isEmpty, self.backend?.isLocal == false {
+      if snapshot.revision == self.revision, !self.order.isEmpty,
+        self.backend is any CloudAccountService
+      {
         then?()
         return
       }
@@ -481,7 +464,6 @@ import SillKit
     case StoreError.conflict:
       text = Copy.appleConflict
       verify()
-    case StoreError.workspaceInUse: text = Copy.appleWorkspaceInUse
     case is CardValidationError: text = Copy.appleInvalidCard
     default: text = Copy.appleWriteError
     }
@@ -538,27 +520,4 @@ import SillKit
     sessionCleared?()
   }
 
-}
-
-/// Launch arguments. `--data-directory <absolute path>` opens an independent local workspace.
-struct LaunchOptions: Sendable {
-  var dataDirectory: URL?
-
-  #if DEBUG
-    static let current = LaunchOptions(arguments: ProcessInfo.processInfo.arguments)
-  #else
-    static let current = LaunchOptions(dataDirectory: nil)
-  #endif
-
-  init(dataDirectory: URL?) { self.dataDirectory = dataDirectory }
-
-  init(arguments: [String]) {
-    if let index = arguments.firstIndex(of: "--data-directory"),
-      arguments.indices.contains(index + 1),
-      arguments[index + 1].hasPrefix("/")
-    {
-      dataDirectory =
-        URL(fileURLWithPath: arguments[index + 1], isDirectory: true).standardizedFileURL
-    }
-  }
 }

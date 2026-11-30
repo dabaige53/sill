@@ -5,7 +5,6 @@ import Testing
 @testable import SillKit
 
 private actor AccountStub: CloudAccountService {
-  nonisolated let isLocal = false
   var owner = "account-a"
   var setup = false
   var restored = false

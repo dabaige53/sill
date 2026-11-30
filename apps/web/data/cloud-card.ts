@@ -56,17 +56,3 @@ export function storedCard(card: Record<string, unknown>, record: CloudRecord) {
 			delete value[key];
 	return value;
 }
-
-/** The editor owns only these fields; omitted fields remain owned by the stored record. */
-export function cloudCardChanges(
-	record: CloudRecord,
-	values: { title: string; body: string; read: boolean },
-) {
-	const changes: Record<string, unknown> = {};
-	const title = values.title.trim();
-	if (!record.id || title !== record.title) changes.title = title;
-	if (!record.id || values.body !== (record.body || "")) changes.body = values.body;
-	const state = record.state as { read?: boolean } | undefined;
-	if (!record.id || values.read !== !!state?.read) changes.state = { read: values.read };
-	return changes;
-}

@@ -31,7 +31,7 @@ codex plugin add quiet-glass@quiet-glass-local
 
 ## 发布与验收边界
 
-自包含 Worker 和校验值在 `deploy/releases/20261015/`。生产变更使用版本上传、核对当前线上版本后再部署，不覆盖现有数据库内容或重建账号。代码回滚版本为 `dff1cfd4-a249-489f-8d9e-bf48bff53948`；回滚前先检查是否已有后续发布。停止插件访问可关闭 Worker 的 `MCP_ENABLE`，保留原网页入口。
+当时的自包含 Worker 通过 [Git 历史](https://github.com/dabaige53/sill/blob/414e2e811ad3e3c601cd416143549e4e91346887/deploy/releases/20261015/worker.mjs)查阅，校验值与部署标识保存在 [release-manifest.json](release-manifest.json)。生产变更使用版本上传、核对当前线上版本后再部署，不覆盖现有数据库内容或重建账号。代码回滚版本为 `dff1cfd4-a249-489f-8d9e-bf48bff53948`；回滚前先检查是否已有后续发布。停止插件访问可关闭 Worker 的 `MCP_ENABLE`，保留原网页入口。
 
 
 本机没有 Docker，未运行固定 PostgreSQL 17 容器的并发检查；该检查保留在 CI。生产库安装后检查函数属于非超级用户且无绕过行权限的角色，匿名调用与直接读授权表被拒绝。真实账号的授权、令牌刷新和 Codex 原生侧栏需在部署后分别验证。
@@ -45,7 +45,7 @@ codex plugin add quiet-glass@quiet-glass-local
 
 生产已显示真实权限确认页：整个个人工作区（含未来卡片）的读取、创建、修改、删除。用户确认后，真实授权已完成，Codex CLI 返回登录成功。已通过当前聊天加载的生产 MCP 调用 sill_open_workspace，确认 content:read/write/delete 和工作区读写权限；sill_listContents 确认生产工作区为空。Codex 原生 MCP App 侧边栏已打开，界面显示空工作区与“记下第一条内容”。未写入测试卡片；长期令牌刷新仍待后续实际验证。OAuth 回归 37 项通过。
 
-当前 Worker 版本：`bb9d6988-a904-4caf-93a5-a7ddd2dba85f`，100% 流量。发布产物与哈希保存在同目录 manifest。
+当时的 Worker 版本：`bb9d6988-a904-4caf-93a5-a7ddd2dba85f`，100% 流量。产物哈希见上述发布清单。
 
 
 ## ChatGPT 接入与品牌图标

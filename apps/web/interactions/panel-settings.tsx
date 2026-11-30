@@ -183,11 +183,7 @@ export const panelSettings = {
 						{row(
 							copy("web.settings.storage.location"),
 							<>
-								<span>
-									{window.__QG_LOCAL__
-										? copy("web.settings.storage.localDirectory")
-										: copy("web.settings.storage.browser")}
-								</span>
+								<span>{copy("web.settings.storage.browser")}</span>
 							</>,
 						)}
 						{row(

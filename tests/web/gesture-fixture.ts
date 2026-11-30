@@ -36,6 +36,7 @@ export function fixture({ kind = "preview", phone = false, end = false } = {}) {
 	);
 	const w = dom.window as any,
 		document = w.document;
+	w.__SILL_PREVIEW__ = true;
 	w.matchMedia = (query: string) => ({
 		matches: query.includes("max-width") && phone,
 		addEventListener() {},

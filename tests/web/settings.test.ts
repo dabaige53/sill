@@ -48,7 +48,12 @@ test("backup settings keeps setup separate from the overview without exposing ho
 				[...document.querySelectorAll("h3")].map((heading) => heading.textContent),
 				["备份记录"],
 			);
-			assert.equal(document.querySelectorAll("input[type=password]").length, host ? 0 : 2);
+			assert.equal(document.querySelectorAll("input[type=password]").length, host ? 0 : 1);
+			assert.deepEqual(
+				[...document.querySelectorAll("input")].map((input) => input.name),
+				host ? [] : ["accountId", "bucket", "accessKeyId", "secretAccessKey"],
+			);
+			assert.equal(document.querySelector(".backup-overview input"), null);
 			assert.equal(document.querySelectorAll("form").length, host ? 0 : 1);
 			assert.equal(document.querySelector("form")?.hidden, host ? undefined : true);
 			assert.equal(

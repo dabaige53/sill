@@ -7,7 +7,6 @@ import Testing
 
 /// Synthetic workspace in memory. Writes check the revision like the real stores.
 actor FakeBackend: WorkspaceBackend {
-  nonisolated var isLocal: Bool { true }
   private(set) var revision = 1
   private var cards: [JSONValue]
   private var items: [String: JSONValue] = [:]
@@ -153,7 +152,7 @@ let syntheticReminder: JSONValue = .object([
   _ ids: [String] = ["a", "b", "c"], extra: [JSONValue] = []
 ) async -> (Workspace, FakeBackend) {
   let backend = FakeBackend(ids: ids, extra: extra)
-  let workspace = Workspace(launch: LaunchOptions(dataDirectory: nil), autoload: false)
+  let workspace = Workspace(autoload: false)
   workspace.connect(backend)
   await waitForWorkspace(workspace)
   return (workspace, backend)

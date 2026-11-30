@@ -184,7 +184,7 @@ import Testing
 
   // @wu-test type=behavior | scope=Desktop escape handling | protects=Close the scope menu without clearing search focus
   @Test func escapeClosesScopeMenuBeforeSearch() {
-    let workspace = Workspace(launch: LaunchOptions(dataDirectory: nil), autoload: false)
+    let workspace = Workspace(autoload: false)
     let shell = Shell()
     let panels = Panels()
     let reader = Reader(workspace: workspace)

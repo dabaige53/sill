@@ -5,5 +5,4 @@ public enum StoreError: Error, Equatable, Sendable {
   case invalidSnapshot
   case unavailable(Int32)
   case unknownWrite
-  case workspaceInUse
 }
