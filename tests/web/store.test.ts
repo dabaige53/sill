@@ -57,6 +57,16 @@ test("account memory state neither loads nor overwrites browser workspaces", () 
 	assert.deepEqual([...data], entries);
 });
 
+// @wu-test type=boundary | scope=non-browser memory state | protects=Keep isolated memory state usable without window or localStorage
+test("memory state loads and saves without browser globals", () => {
+	const context = vm.createContext({});
+	vm.runInContext(bundle + "\nthis.store = SillStore.Store;", context);
+	const store = context.store;
+	assert.equal(store.load().cards.length, 0);
+	store.patch("memory-card", { note: "Synthetic memory note" });
+	assert.equal(store.item("memory-card").note, "Synthetic memory note");
+});
+
 // @wu-test type=boundary | scope=synthetic preview storage | protects=Keep preview changes isolated from retired local workspace data
 test("synthetic previews use their own fixture state without migrating old workspaces", () => {
 	const { store, data, reads, writes } = fixture(true, legacyEntries);

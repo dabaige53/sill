@@ -86,8 +86,9 @@ struct BackupSettingsView: View {
                 Text(backupDate(backup["createdAt"]?.string ?? ""))
                   .frame(maxWidth: .infinity, alignment: .leading)
                 Text(
-                  text(model.isRetired(backup) ? "retired" : backup["status"]?.string ?? "pending"))
-                  .font(.sans(AppleMetrics.font12)).foregroundStyle(AppleColors.secondary)
+                  text(model.isRetired(backup) ? "retired" : backup["status"]?.string ?? "pending")
+                )
+                .font(.sans(AppleMetrics.font12)).foregroundStyle(AppleColors.secondary)
               }
               SettingLine {
                 Button {
@@ -245,8 +246,9 @@ struct BackupSettingsView: View {
             let target = model.retiredTargets[index]
             SettingLine {
               Text(
-                target["config"]?["endpoint"]?.string ?? target["config"]?["provider"]?.string ?? "")
-                .frame(maxWidth: .infinity, alignment: .leading)
+                target["config"]?["endpoint"]?.string ?? target["config"]?["provider"]?.string ?? ""
+              )
+              .frame(maxWidth: .infinity, alignment: .leading)
               Text(text("retired"))
                 .font(.sans(AppleMetrics.font12)).foregroundStyle(AppleColors.secondary)
             }

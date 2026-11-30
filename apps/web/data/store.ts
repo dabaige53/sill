@@ -133,7 +133,7 @@ const Store: CardStore = {
 	},
 	load(this: CardStore): StoreState {
 		this.state = this.fresh();
-		if (!window.__SILL_PREVIEW__) return this.state;
+		if (typeof window === "undefined" || !window.__SILL_PREVIEW__) return this.state;
 		let raw: PreviewState = null;
 		try {
 			raw = JSON.parse(localStorage.getItem(this.key) || "null");
@@ -295,7 +295,7 @@ const Store: CardStore = {
 		}
 	},
 	save(this: CardStore) {
-		if (!window.__SILL_PREVIEW__) return;
+		if (typeof window === "undefined" || !window.__SILL_PREVIEW__) return;
 		try {
 			localStorage.setItem(this.key, JSON.stringify(this.serialized()));
 		} catch {
