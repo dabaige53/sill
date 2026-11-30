@@ -23,6 +23,8 @@ body:has(>.login-page){min-height:100svh;min-height:100dvh;align-items:center}
 .login-page form[aria-busy=true]>button[type=submit]::before{content:"";width:var(--space-16);height:var(--space-16);border:2px solid currentColor;border-right-color:transparent;border-radius:var(--pill-radius);animation:login-spin .8s linear infinite}
 .login-page #status{display:block;min-height:var(--space-24);margin:var(--space-16) 0 0;text-align:left}
 .login-page #status:empty{visibility:hidden}
+.login-page .auth-note{margin:var(--space-8) 0 0;font-size:var(--text-meta)}
+.login-page a.text-button{display:inline-flex;align-items:center;text-decoration:none}
 @keyframes login-spin{to{transform:rotate(360deg)}}
 @media(hover:hover) and (pointer:fine){.login-page .reveal:hover{color:var(--ink)}}
 @media(prefers-reduced-motion:reduce){.login-page button,.login-page .auth-field label,.login-page .reveal svg{transition:none}.login-page form[aria-busy=true]>button[type=submit]::before{animation:none}}

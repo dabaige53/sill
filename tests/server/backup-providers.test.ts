@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backupProvider, webdavEndpoint } from "../../server/cloud/backup-providers.ts";
+import { backupSetup } from "../../contracts/backup.ts";
+import { backupProvider } from "../../server/cloud/backup-providers.ts";
 import { BackupRuntime } from "../../server/cloud/backup-runtime.ts";
 import { backupDigest } from "../../server/cloud/backup-service.ts";
 import { backupEncryptionKey, sealBackupSecret } from "../../server/cloud/backup-vault.ts";
@@ -8,59 +9,96 @@ import { backupEncryptionKey, sealBackupSecret } from "../../server/cloud/backup
 const owner = "11111111-1111-4111-8111-111111111111",
 	targetId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-// @wu-test type=boundary | scope=server/cloud/backup-providers WebDAV | protects=Prevent credentials from being sent to unapproved URLs or redirects
-test("WebDAV confines credentials to approved HTTPS destination and rejects redirects", async () => {
-	for (const endpoint of [
-		"http://dav.jianguoyun.com/dav/",
-		"https://user:secret@dav.jianguoyun.com/dav/",
-		"https://127.0.0.1/",
-		"https://dav.jianguoyun.com/dav/?secret=x",
-	])
-		assert.throws(() => webdavEndpoint(endpoint, ["dav.jianguoyun.com"]));
-	const calls: any[] = [];
-	const send = async (url: any, init: any) => {
-		calls.push({ url: String(url), init });
-		return new Response(init.method === "PROPFIND" ? "" : init.method === "PUT" ? "" : "snapshot", {
-			status: init.method === "PROPFIND" ? 207 : 200,
-		});
+// @wu-test type=boundary | scope=WebDAV retirement | protects=Keep legacy records visible while rejecting operations before credentials, network requests or writes
+test("retired WebDAV records remain visible and cannot configure, connect, upload or restore", async () => {
+	const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+	const legacy = {
+		id: targetId,
+		config: { provider: "webdav", endpoint: "https://dav.jianguoyun.com/dav/Sill" },
 	};
-	const provider = backupProvider(
-		{ provider: "webdav", endpoint: "https://dav.jianguoyun.com/dav/Sill" },
-		{ username: "synthetic", password: "test-only" },
-		owner,
-		{},
-		send as any,
-	);
-	await provider.check();
-	await provider.write("test-id", null, "snapshot");
-	assert.equal(await provider.read("test-id", null), "snapshot");
-	assert.equal(calls[0].init.headers.Depth, "0");
-	assert.equal(calls[1].init.headers["If-None-Match"], "*");
-	assert.ok(calls[1].url.endsWith(`sill-${owner}-test-id.json`));
-	assert.ok(calls.every((c) => c.init.redirect === "error"));
-	assert.ok(calls.every((c) => !c.url.includes("test-only")));
+	const listing = {
+		targets: [legacy],
+		backups: [{ id, targetId, status: "ready", createdAt: "2026-10-01T00:00:00Z" }],
+	};
+	const original = structuredClone(listing);
+	const repo: any = {
+		rpc: async (_name: string, { op }: any) => {
+			if (op === "list") return listing;
+			if (op === "target") return legacy;
+			if (op === "read") return { id, target_id: targetId };
+			if (op === "by_key" || op === "restore_status") return null;
+			assert.fail(`Unexpected database operation: ${op}`);
+		},
+	};
+	const runtime = new BackupRuntime(owner, repo, {}, () => {
+		assert.fail("Retired providers must not access credentials or the network");
+	});
+	const result = await runtime.list();
+	assert.deepEqual(result.targets, [{ ...legacy, retired: true }]);
+	assert.deepEqual(result.backups, [{ ...listing.backups[0], retired: true }]);
+	assert.deepEqual(listing, original);
+	const setup = { ...legacy.config, username: "synthetic", password: "test-only" };
+	assert.equal(backupSetup.safeParse(setup).success, false);
+	await assert.rejects(runtime.save(setup), { code: "backup_provider_retired", status: 410 });
+	for (const provider of ["r2", "webdav", "unsupported"]) {
+		await assert.rejects(
+			runtime.save({
+				id: targetId,
+				provider,
+				accountId: "a".repeat(32),
+				bucket: "synthetic-bucket",
+				accessKeyId: "synthetic",
+				secretAccessKey: "test-only",
+			}),
+			{ code: "backup_provider_retired", status: 410 },
+		);
+	}
+	for (const action of [
+		() => runtime.checkTarget(targetId),
+		() => runtime.create(targetId, "synthetic-create-key"),
+		() => runtime.read(id),
+		() => runtime.preview(id),
+		() =>
+			runtime.restore({
+				backupId: id,
+				expectedRevision: 0,
+				digest: "a".repeat(64),
+				confirmed: true,
+				idempotencyKey: "synthetic-restore-key",
+			}),
+	]) {
+		await assert.rejects(action(), { code: "backup_provider_retired", status: 410 });
+	}
+	assert.deepEqual(listing, original);
 });
 // @wu-test type=integration | scope=server/cloud/backup-providers R2 | protects=Send signed backup writes to the configured bucket without redirects
 test("R2 signs S3 requests with configured bucket and no retrying transport", async () => {
-	let call: any;
+	const calls: any[] = [];
 	const provider = backupProvider(
 		{ provider: "r2", accountId: "a".repeat(32), bucket: "synthetic-bucket" },
 		{ accessKeyId: "synthetic", secretAccessKey: "test-only" },
 		owner,
-		{},
 		async (url, init) => {
-			call = { url: String(url), init };
-			return new Response("ok");
+			calls.push({ url: String(url), init });
+			return new Response(init?.method === "GET" ? "snapshot" : "");
 		},
 	);
+	await provider.check();
 	await provider.write("backup-id", null, "snapshot");
+	assert.equal(await provider.read("backup-id", null), "snapshot");
+	const call = calls[1];
+	assert.equal(calls[0].init.method, "HEAD");
+	assert.equal(calls[2].init.method, "GET");
 	assert.ok(
 		call.url.startsWith(
 			"https://" + "a".repeat(32) + ".r2.cloudflarestorage.com/synthetic-bucket/",
 		),
 	);
-	assert.match(call.init.headers.get("authorization"), /^AWS4-HMAC-SHA256 /);
-	assert.equal(call.init.redirect, "error");
+	for (const request of calls) {
+		assert.match(request.init.headers.get("authorization"), /^AWS4-HMAC-SHA256 /);
+		assert.equal(request.init.redirect, "error");
+	}
+	assert.equal(call.init.headers.get("if-none-match"), "*");
 	assert.equal(call.init.body, "snapshot");
 });
 // @wu-test type=integration | scope=server/cloud/backup-runtime | protects=Prevent duplicate uploads after unknown results and reject corrupted restores
@@ -71,7 +109,7 @@ test("unknown upload is verified using same reserved object; corrupt bytes never
 		await backupEncryptionKey(key),
 		owner,
 		targetId,
-		JSON.stringify({ username: "synthetic", password: "private-test" }),
+		JSON.stringify({ accessKeyId: "synthetic", secretAccessKey: "private-test" }),
 	);
 	const content = JSON.stringify({
 		format: "sill-workspace",
@@ -92,7 +130,7 @@ test("unknown upload is verified using same reserved object; corrupt bytes never
 		rpc: async (_name: string, { op, p }: any) => {
 			if (op === "target")
 				return {
-					config: { provider: "webdav", endpoint: "https://dav.jianguoyun.com/dav/" },
+					config: { provider: "r2", accountId: "a".repeat(32), bucket: "synthetic-bucket" },
 					sealed,
 				};
 			if (op === "by_key") return row;

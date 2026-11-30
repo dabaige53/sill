@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { tmpdir } from "node:os";
 import test from "node:test";
 import { cardFixtures as fixtures } from "../../contracts/card-fixtures.ts";
 import { create } from "../../contracts/cloud.ts";
@@ -151,36 +150,5 @@ test("HTTP and MCP expose PR snapshots and playback fields", async () => {
 	} finally {
 		await client.close();
 		await f.db.close();
-	}
-});
-
-// @wu-test type=integration | scope=local repository rich card state | protects=Preserve playback position independently of read state and reading progress
-test("local storage preserves playback independently of read and reading progress", async () => {
-	const { mkdtemp, rm } = await import("node:fs/promises");
-	const { LocalRepository } = await import("../../server/local/repository.ts");
-	const dir = await mkdtemp(
-		(process.platform === "darwin" ? "/private/tmp" : tmpdir()) + "/sill-rich-local-",
-	);
-	try {
-		const file = dir + "/cards.json";
-		const repo = new LocalRepository(file);
-		const cards = fixtures.valid.filter((v: any) => rich(v.card)).map((v: any) => v.card);
-		repo.apply({
-			operations: cards.map((card: any) => ({ op: "card.upsert", card, before: null })),
-		});
-		const card = cards.find((v: any) => v.audioUrl);
-		repo.apply({
-			operations: [
-				{ op: "item.patch", id: card.id, values: { playbackPosition: 55.25, progress: 0.3 } },
-			],
-		});
-		const saved = new LocalRepository(file).snapshot().state;
-		assert.equal(saved.items[card.id].playbackPosition, 55.25);
-		assert.equal(saved.items[card.id].progress, 0.3);
-		assert.notEqual(saved.items[card.id].read, true);
-		for (const pr of cards.filter((v: any) => v.type === "pr"))
-			assert.deepEqual(saved.cards.find((v: any) => v.id === pr.id).pullRequest, pr.pullRequest);
-	} finally {
-		await rm(dir, { recursive: true, force: true });
 	}
 });

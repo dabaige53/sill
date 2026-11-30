@@ -2,6 +2,7 @@ import { MessageChannel } from "node:worker_threads";
 
 /** JSDOM omits browser streams and message channels required by React's renderers. */
 export function installReactBrowserAPIs(window: any) {
+	window.__SILL_PREVIEW__ = true;
 	const channels: MessageChannel[] = [];
 	window.TextEncoder = TextEncoder;
 	window.TextDecoder = TextDecoder;

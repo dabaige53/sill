@@ -23,7 +23,7 @@ try {
 	page.on("pageerror", (error) => errors.push(error.message));
 	await page.addInitScript(() =>
 		localStorage.setItem(
-			"sill-v1",
+			"sill-preview",
 			JSON.stringify({
 				version: 4,
 				cards: Array.from({ length: 38 }, (_, index) => ({

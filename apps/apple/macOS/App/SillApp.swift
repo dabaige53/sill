@@ -58,7 +58,7 @@ private struct ReminderLifecycle: ViewModifier {
       SystemReminders.shared.start(
         workspace: app.workspace,
         account: {
-          app.account.owner ?? app.workspace.launch.dataDirectory?.absoluteString
+          app.account.owner
         },
         open: { id in
           openWindow(id: "desktop")
@@ -162,7 +162,7 @@ private struct RootView: View {
       VStack(spacing: AppleMetrics.space12) {
         Text(message).font(.sans(AppleMetrics.font15)).foregroundStyle(AppleColors.secondary)
           .multilineTextAlignment(.center)
-        Button(Copy.appleRetry) { workspace.start() }.buttonStyle(TextLinkStyle())
+        Button(Copy.appleRetry) { workspace.refresh() }.buttonStyle(TextLinkStyle())
       }
       .frame(maxWidth: AppleMetrics.emptyMaxWidth)
       .frame(maxWidth: .infinity, maxHeight: .infinity)

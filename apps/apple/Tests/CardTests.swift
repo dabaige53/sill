@@ -25,24 +25,6 @@ struct CardTests {
       .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
   }
 
-  // @wu-test type=behavior | scope=Draft submission | protects=Preserve unrelated fields and detect changed drafts
-  @Test func editingDraftReplacesBody() throws {
-    let original: JSONValue = .object([
-      "id": .string("draft"), "type": .string("note"), "title": .string("Draft"),
-      "body": .string("Old text"), "tags": .array([.string("kept")]),
-    ])
-    var draft = Draft(
-      id: "draft", title: "Draft", body: "Old text",
-      revision: 1, original: try original.encoded())
-    #expect(!draft.isDirty)
-    draft = Draft(
-      id: "draft", title: "Draft", body: "## Replacement",
-      revision: 1, original: try original.encoded())
-    #expect(try draft.submittedCard().body == "## Replacement")
-    #expect(try draft.submittedCard().raw["tags"] == original["tags"])
-    #expect(draft.isDirty)
-  }
-
   private func fixtureCases(_ kind: String) throws -> [JSONValue] {
     try ["fixtures.json", "media-fixtures.json"].flatMap { name in
       let fixtures = try JSONValue.decode(

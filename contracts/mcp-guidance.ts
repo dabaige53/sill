@@ -49,7 +49,7 @@ const backupRules =
 export const backupToolDescriptions: Record<string, string> = {
 	sill_listBackups: `List the account's configured backup locations and backup records with status and digest. ${backupRules}`,
 	sill_checkBackupTarget:
-		"Test whether a configured backup location (targetId) is reachable with its stored credentials. backup_auth_failed means the user must update credentials in Settings.",
+		"Test whether a configured R2 backup location (targetId) is reachable with its stored credentials. backup_auth_failed means the user must update credentials in Settings. backup_provider_retired means the location is no longer supported; its records are retained.",
 	sill_createBackup: `Capture one workspace snapshot to a configured location (targetId). Use a new idempotencyKey per backup and reuse it after an unknown result. ${backupRules}`,
 	sill_getBackup:
 		"Read one backup snapshot by backupId, verified against its recorded digest. The snapshot can be large; prefer sill_previewRestore when only counts are needed.",

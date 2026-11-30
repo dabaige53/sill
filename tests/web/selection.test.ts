@@ -40,6 +40,7 @@ function fixture() {
 	);
 	const w = dom.window as any,
 		document = w.document;
+	w.__SILL_PREVIEW__ = true;
 	w.matchMedia = () => ({ matches: false, addEventListener() {} });
 	w.structuredClone = structuredClone;
 	w.HTMLDialogElement.prototype.showModal = function () {
@@ -57,7 +58,7 @@ function fixture() {
 	};
 	w.clearTimeout = (id: number) => timers.delete(id);
 	w.localStorage.setItem(
-		"sill-v1",
+		"sill-preview",
 		JSON.stringify({
 			version: 4,
 			cards: ["one", "two", "three"].map((id) => ({ id, type: "article", title: id, body: id })),
@@ -90,7 +91,7 @@ function fixture() {
 		JSON.stringify({
 			cards: Store.state.cards,
 			items: Store.state.items,
-			stored: w.localStorage.getItem("sill-v1"),
+			stored: w.localStorage.getItem("sill-preview"),
 		});
 	const selectTwo = () => {
 		app.select("one", { add: true });

@@ -9,16 +9,31 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with:
-          node-version: '24'
+          # Keep PGlite on the established Node 26 integration runtime.
+          node-version: '26'
           install: ignore-scripts
           cache: npm
-      - name: Verify source, generated pages and core behavior
-        run: npm run ci:verify:web
+          cache-write: 'true'
+      - name: Check Web formatting
+        run: npm run lint:web
+      - name: Verify contracts, source and behavior
+        run: npm test
+      - name: Check reproducible page output
+        run: node scripts/build.ts --check
+      - name: Package the agent plugin
+        run: npm run plugin:build
+      - name: Retain integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-verification
+          path: tests/artifacts/
+          if-no-files-found: ignore
   browser:
     name: browser (${{ matrix.group }})
     runs-on: ubuntu-latest
@@ -35,11 +50,11 @@ jobs:
           install: ignore-scripts
           cache: npm
       - name: Build browser fixture
-        run: npm run ci:build
+        run: npm run build
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run browser regressions
-        run: npm run ci:test:web-browser -- ${{ matrix.group }}
+        run: npm run test:e2e -- ${{ matrix.group }}
       - name: Retain browser results and screenshots
         if: always()
         uses: actions/upload-artifact@v4

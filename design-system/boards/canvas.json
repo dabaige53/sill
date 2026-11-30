@@ -2,93 +2,12 @@
   "v": 3,
   "attachments": {},
   "boards": {
-    "AppleCompare.dc.html": {
-      "h": 1240,
-      "title": "05 Apple 风格对照",
-      "w": 1440,
-      "x": 0,
-      "y": 15180,
-      "page": "history"
-    },
     "Brand.dc.html": {
       "h": 1240,
       "title": "27 品牌 · Sill 窗台",
       "w": 1440,
       "x": 1520,
       "y": 34384
-    },
-    "Capture.dc.html": {
-      "h": 1340,
-      "title": "33 收集入口",
-      "w": 1440,
-      "x": 9120,
-      "y": 10920,
-      "page": "history"
-    },
-    "CardBlocks.dc.html": {
-      "h": 2140,
-      "is_interactive": true,
-      "title": "21 卡片积木（可拼）",
-      "w": 1440,
-      "x": 8540,
-      "y": 280,
-      "page": "history"
-    },
-    "CardForms.dc.html": {
-      "h": 1240,
-      "title": "09 七类卡片表达",
-      "w": 1440,
-      "x": 1520,
-      "y": 17100,
-      "page": "history"
-    },
-    "CardRecipes.dc.html": {
-      "h": 3770,
-      "title": "22 预设卡片 · 32 种 · 站内与跳转",
-      "w": 1440,
-      "x": 10060,
-      "y": 280,
-      "page": "history"
-    },
-    "CardSizing.dc.html": {
-      "h": 1380,
-      "title": "10 尺寸与内容规范",
-      "w": 1440,
-      "x": 3040,
-      "y": 17100,
-      "page": "history"
-    },
-    "CardSystem.dc.html": {
-      "h": 1120,
-      "title": "08 卡片体系 · 10 → 7",
-      "w": 1440,
-      "x": 0,
-      "y": 17100,
-      "page": "history"
-    },
-    "Cards.dc.html": {
-      "h": 1180,
-      "title": "02 卡片类型",
-      "w": 1440,
-      "x": 1520,
-      "y": 13320,
-      "page": "history"
-    },
-    "CardsNext.dc.html": {
-      "h": 1240,
-      "title": "06 卡片 · 优化前后",
-      "w": 1440,
-      "x": 1520,
-      "y": 15180,
-      "page": "history"
-    },
-    "Details.dc.html": {
-      "h": 1720,
-      "title": "29 站内详情",
-      "w": 1440,
-      "x": 4560,
-      "y": 10920,
-      "page": "history"
     },
     "ExitRules.dc.html": {
       "h": 1220,
@@ -97,104 +16,6 @@
       "x": 9760,
       "y": 18160
     },
-    "FinalFeed.dc.html": {
-      "h": 1560,
-      "title": "11 定稿 · 桌面信息流 1440",
-      "w": 1440,
-      "x": 3040,
-      "y": 4260,
-      "page": "history"
-    },
-    "FinalIcons.dc.html": {
-      "h": 1000,
-      "title": "13 定稿 · 图标 36 + 4",
-      "w": 1440,
-      "x": 5030,
-      "y": 4260,
-      "page": "history"
-    },
-    "FinalMobile.dc.html": {
-      "h": 1560,
-      "title": "12 定稿 · 手机 390",
-      "w": 390,
-      "x": 4560,
-      "y": 4260,
-      "page": "history"
-    },
-    "FinalOverlays.dc.html": {
-      "h": 3440,
-      "title": "15 定稿 · 弹层 v2",
-      "w": 1440,
-      "x": 8070,
-      "y": 4260,
-      "page": "history"
-    },
-    "FinalSpec.dc.html": {
-      "h": 1180,
-      "title": "14 定稿 · 规范总表",
-      "w": 1440,
-      "x": 6550,
-      "y": 4260,
-      "page": "history"
-    },
-    "Foundations.dc.html": {
-      "h": 1120,
-      "title": "04 视觉基础",
-      "w": 1440,
-      "x": 4560,
-      "y": 13320,
-      "page": "history"
-    },
-    "Icons.dc.html": {
-      "h": 1120,
-      "title": "03 图标盘点",
-      "w": 1440,
-      "x": 3040,
-      "y": 13320,
-      "page": "history"
-    },
-    "IconsNext.dc.html": {
-      "h": 1240,
-      "title": "07 图标 · 语义重排",
-      "w": 1440,
-      "x": 3040,
-      "y": 15180,
-      "page": "history"
-    },
-    "Main.dc.html": {
-      "h": 1180,
-      "title": "01 功能分布",
-      "w": 1440,
-      "x": 0,
-      "y": 13320,
-      "page": "history"
-    },
-    "MobileProto.dc.html": {
-      "h": 940,
-      "is_interactive": true,
-      "title": "19 定稿 · 手机交互（可滑动，导航胶囊）",
-      "w": 860,
-      "x": 1520,
-      "y": 280,
-      "page": "history"
-    },
-    "MotionProto.dc.html": {
-      "h": 960,
-      "is_interactive": true,
-      "title": "16 定稿 · 弹出动效（可点击，导航胶囊）",
-      "w": 1440,
-      "x": 9590,
-      "y": 4260,
-      "page": "history"
-    },
-    "Onboarding.dc.html": {
-      "h": 1500,
-      "title": "24 首次打开与导入",
-      "w": 1440,
-      "x": 0,
-      "y": 10920,
-      "page": "history"
-    },
     "ScrollWait.dc.html": {
       "h": 2240,
       "title": "18 定稿 · 下滑与等待 v2",
@@ -202,93 +23,12 @@
       "x": 4720,
       "y": 15040
     },
-    "SearchArchive.dc.html": {
-      "h": 1400,
-      "title": "30 搜索与归档",
-      "w": 1440,
-      "x": 6080,
-      "y": 10920,
-      "page": "history"
-    },
-    "Settings.dc.html": {
-      "h": 1900,
-      "title": "32 设置",
-      "w": 1440,
-      "x": 1520,
-      "y": 4260,
-      "page": "history"
-    },
-    "Sitemap.dc.html": {
-      "h": 1000,
-      "title": "28 页面地图",
-      "w": 1440,
-      "x": 3040,
-      "y": 10920,
-      "page": "history"
-    },
-    "SourcesImport.dc.html": {
-      "h": 1360,
-      "title": "31 来源与导入",
-      "w": 1440,
-      "x": 7600,
-      "y": 10920,
-      "page": "history"
-    },
-    "TextLimits.dc.html": {
-      "h": 1508,
-      "title": "23 文字长度",
-      "w": 1440,
-      "x": 0,
-      "y": 4260,
-      "page": "history"
-    },
-    "Trust.dc.html": {
-      "h": 1060,
-      "title": "26 来源与信任",
-      "w": 1440,
-      "x": 1520,
-      "y": 10920,
-      "page": "history"
-    },
     "Volume.dc.html": {
       "h": 1700,
       "title": "25 量大与去重",
       "w": 1440,
       "x": 3200,
       "y": 15040
-    },
-    "WebProto.dc.html": {
-      "h": 960,
-      "is_interactive": true,
-      "title": "20 定稿 · 桌面交互（可滚动，导航胶囊）",
-      "w": 1440,
-      "x": 11110,
-      "y": 4260,
-      "page": "history"
-    },
-    "GlassRail.dc.html": {
-      "h": 2380,
-      "title": "34 定稿 v3 · 玻璃底栏与工具条",
-      "w": 1440,
-      "x": 0,
-      "y": 7860,
-      "page": "history"
-    },
-    "NavCapsule.dc.html": {
-      "h": 2310,
-      "title": "35 定稿 v4 · 底部导航胶囊",
-      "w": 1440,
-      "x": 3980,
-      "y": 280,
-      "page": "history"
-    },
-    "MobileHome.dc.html": {
-      "h": 2420,
-      "title": "36 定稿 v5 · 手机主页（X 的密度）",
-      "w": 1440,
-      "x": 2460,
-      "y": 280,
-      "page": "history"
     },
     "CardDetail.dc.html": {
       "h": 5810,
@@ -318,14 +58,6 @@
       "x": 0,
       "y": 34384
     },
-    "NavigationState.dc.html": {
-      "h": 3820,
-      "title": "39 定稿 · 导航当前项保留镜片",
-      "w": 1440,
-      "x": 5500,
-      "y": 280,
-      "page": "history"
-    },
     "PhotoTools.dc.html": {
       "h": 1840,
       "title": "40 定稿 · 照片通用操作",
@@ -339,22 +71,6 @@
       "w": 1440,
       "x": 1680,
       "y": 15040
-    },
-    "DesktopHomeFilters.dc.html": {
-      "h": 1820,
-      "title": "42 定稿 · 桌面主页分栏",
-      "w": 1440,
-      "x": 1520,
-      "y": 7860,
-      "page": "history"
-    },
-    "SearchFilters.dc.html": {
-      "h": 1820,
-      "title": "43 定稿 · 搜索条件分行",
-      "w": 1440,
-      "x": 7020,
-      "y": 280,
-      "page": "history"
     },
     "CardTypeA.dc.html": {
       "h": 2000,
@@ -440,14 +156,6 @@
       "x": 6080,
       "y": 6060
     },
-    "ScreenWebSession.dc.html": {
-      "h": 900,
-      "title": "网页 · AI 会话（接入后）",
-      "w": 1440,
-      "x": 0,
-      "y": 280,
-      "page": "history"
-    },
     "Login.dc.html": {
       "h": 900,
       "w": 1440,
@@ -516,33 +224,6 @@
       "w": 1600,
       "x": 4640,
       "y": 18160
-    },
-    "expanded-podcast.dc.html": {
-      "w": 1440,
-      "h": 900,
-      "x": 1520,
-      "y": 280,
-      "title": "播客阅读",
-      "is_interactive": true,
-      "page": "expanded-reading"
-    },
-    "expanded-video.dc.html": {
-      "w": 1440,
-      "h": 900,
-      "x": 3040,
-      "y": 280,
-      "title": "视频对照",
-      "is_interactive": true,
-      "page": "expanded-reading"
-    },
-    "expanded-article.dc.html": {
-      "w": 1440,
-      "h": 900,
-      "x": 0,
-      "y": 280,
-      "title": "资讯阅读 · 目录与专注阅读",
-      "is_interactive": true,
-      "page": "expanded-reading"
     },
     "ScreenMobileAIChat.dc.html": {
       "h": 1180,
@@ -633,60 +314,12 @@
       "x": 0,
       "y": 34104
     },
-    "history1": {
-      "kind": "title1",
-      "maxW": 12550,
-      "text": "已被取代的定稿 · 不作依据",
-      "x": 0,
-      "y": 0,
-      "page": "history"
-    },
-    "history2": {
-      "kind": "title1",
-      "maxW": 10560,
-      "text": "早期概念稿 · 不作依据",
-      "x": 0,
-      "y": 10640,
-      "page": "history"
-    },
-    "history3": {
-      "kind": "title1",
-      "maxW": 6000,
-      "text": "过程 1 · 现状盘点",
-      "x": 0,
-      "y": 13040,
-      "page": "history"
-    },
-    "history4": {
-      "kind": "title1",
-      "maxW": 4480,
-      "text": "过程 2 · 优化方向",
-      "x": 0,
-      "y": 14900,
-      "page": "history"
-    },
-    "history5": {
-      "kind": "title1",
-      "maxW": 4480,
-      "text": "过程 3 · 卡片重构",
-      "x": 0,
-      "y": 16820,
-      "page": "history"
-    },
     "current6": {
       "kind": "title1",
       "maxW": 5890,
       "text": "账号 · 登录与授权",
       "x": 0,
       "y": 39744
-    },
-    "expanded-reading-title": {
-      "kind": "title1",
-      "maxW": 4480,
-      "text": "放大页探索 · 资讯、播客与视频",
-      "x": 0,
-      "y": 0,
-      "page": "expanded-reading"
     }
   },
   "order": [
@@ -725,59 +358,12 @@
     "LoginMobile.dc.html",
     "AuthorizationMobile.dc.html",
     "SettingsDesktop.dc.html",
-    "SettingsMobile.dc.html",
-    "ScreenWebSession.dc.html",
-    "MobileProto.dc.html",
-    "MobileHome.dc.html",
-    "NavCapsule.dc.html",
-    "NavigationState.dc.html",
-    "SearchFilters.dc.html",
-    "CardBlocks.dc.html",
-    "CardRecipes.dc.html",
-    "TextLimits.dc.html",
-    "Settings.dc.html",
-    "FinalFeed.dc.html",
-    "FinalMobile.dc.html",
-    "FinalIcons.dc.html",
-    "FinalSpec.dc.html",
-    "FinalOverlays.dc.html",
-    "MotionProto.dc.html",
-    "WebProto.dc.html",
-    "GlassRail.dc.html",
-    "DesktopHomeFilters.dc.html",
-    "Onboarding.dc.html",
-    "Trust.dc.html",
-    "Sitemap.dc.html",
-    "Details.dc.html",
-    "SearchArchive.dc.html",
-    "SourcesImport.dc.html",
-    "Capture.dc.html",
-    "Main.dc.html",
-    "Cards.dc.html",
-    "Icons.dc.html",
-    "Foundations.dc.html",
-    "AppleCompare.dc.html",
-    "CardsNext.dc.html",
-    "IconsNext.dc.html",
-    "CardSystem.dc.html",
-    "CardForms.dc.html",
-    "CardSizing.dc.html",
-    "expanded-article.dc.html",
-    "expanded-podcast.dc.html",
-    "expanded-video.dc.html"
+    "SettingsMobile.dc.html"
   ],
   "pages": [
     {
       "id": "page-1",
       "name": "现行"
-    },
-    {
-      "id": "history",
-      "name": "历史"
-    },
-    {
-      "id": "expanded-reading",
-      "name": "放大页探索"
     }
   ],
   "title": "Sill · 设计"

@@ -13,6 +13,7 @@ const statuses = {
 	rate_limited: 429,
 	backup_auth_failed: 403,
 	backup_unknown: 503,
+	backup_provider_retired: 410,
 };
 
 /** Preserve definite server rejections, so invalid input never becomes an unknown write. */

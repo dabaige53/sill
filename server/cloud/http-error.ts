@@ -17,6 +17,7 @@ const codes = new Set([
 	"current_password",
 	"backup_auth_failed",
 	"backup_unknown",
+	"backup_provider_retired",
 	"unavailable",
 ]);
 

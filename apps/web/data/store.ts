@@ -41,11 +41,9 @@ export type StoreState = {
 	preferences: Preferences;
 	storageAvailable: boolean;
 };
-/** Existing load guards decide what legacy JSON can restore; this type adds no validation. */
-type Backup = Partial<StoreState> & {
+/** Only the explicit synthetic preview reads browser-local fixture state. */
+type PreviewState = Partial<StoreState> & {
 	version?: number;
-	sources?: unknown;
-	sort?: Preferences["sort"];
 };
 
 type Snapshot = Omit<StoreState, "storageAvailable"> & { version: number } & Record<
@@ -56,7 +54,6 @@ type Stats = { read: number; saved: number; done: number; overdue: Card[] };
 interface CardStore {
 	key: string;
 	state: StoreState;
-	legacyFields: Record<string, unknown>;
 	fresh(): StoreState;
 	sanitizeItem(input?: Record<string, unknown>): CardItem;
 	load(): StoreState;
@@ -79,7 +76,7 @@ interface CardStore {
 	stats(since?: number): Stats;
 }
 
-/** Browser backup; local mode synchronizes it with the agent-readable repository. */
+/** Defaults are shared by account memory state and synthetic previews. */
 const DefaultPreferences: Preferences = {
 	...defaultAppearance,
 	singleKeyShortcuts: true,
@@ -97,9 +94,8 @@ const DefaultPreferences: Preferences = {
 	hiddenActions: [],
 };
 const Store: CardStore = {
-	key: "sill-v1",
+	key: "sill-preview",
 	state: {} as StoreState,
-	legacyFields: {} as Record<string, unknown>,
 	fresh(this: CardStore): StoreState {
 		return {
 			cards: [],
@@ -137,36 +133,19 @@ const Store: CardStore = {
 	},
 	load(this: CardStore): StoreState {
 		this.state = this.fresh();
-		let raw: Backup = null;
+		if (!window.__SILL_PREVIEW__) return this.state;
+		let raw: PreviewState = null;
 		try {
-			// Copy once; preserve old backups and never replace newer Sill data.
-			if (!localStorage.getItem("sill-storage-migrated")) {
-				for (const suffix of ["v1", "live-v1", "unsynced", "sync-revision"]) {
-					const value = localStorage.getItem("quiet-glass-" + suffix);
-					if (value !== null && localStorage.getItem("sill-" + suffix) === null)
-						localStorage.setItem("sill-" + suffix, value);
-				}
-				localStorage.setItem("sill-storage-migrated", "1");
-			}
 			raw = JSON.parse(localStorage.getItem(this.key) || "null");
 		} catch {
 			this.state.storageAvailable = false;
-			try {
-				raw = JSON.parse(
-					localStorage.getItem(this.key) ||
-						localStorage.getItem(this.key.replace(/^sill-/, "quiet-glass-")) ||
-						"null",
-				);
-			} catch {}
 		}
 		const valid =
 			raw &&
-			[1, 2, 3, 4].includes(raw.version) &&
+			raw.version === 4 &&
 			raw.items &&
 			typeof raw.items === "object" &&
 			!Array.isArray(raw.items);
-		// Keep retired connection metadata in backups without using it as product state.
-		this.legacyFields = valid && Object.hasOwn(raw, "sources") ? { sources: raw.sources } : {};
 		if (valid) {
 			if (Number.isFinite(raw.demoStartedAt) && raw.demoStartedAt > 0)
 				this.state.demoStartedAt = raw.demoStartedAt;
@@ -174,10 +153,7 @@ const Store: CardStore = {
 				? [...new Set<string>(raw.freshIds.filter((id) => FreshCards.some((c) => c.id === id)))]
 				: [];
 			this.state.seconds = Math.max(0, Math.min(1e7, Number(raw.seconds) || 0));
-			const prefs =
-				raw.preferences && typeof raw.preferences === "object"
-					? raw.preferences
-					: { sort: raw.sort };
+			const prefs = raw.preferences && typeof raw.preferences === "object" ? raw.preferences : {};
 			for (const key of Object.keys(DefaultPreferences) as (keyof Preferences)[])
 				if (prefs[key] !== undefined && typeof prefs[key] === typeof DefaultPreferences[key])
 					(this.state.preferences as Record<string, unknown>)[key] = prefs[key];
@@ -200,7 +176,7 @@ const Store: CardStore = {
 				files: c.files?.map((f) => ({ ...f })),
 			}),
 		);
-		if (valid && raw.version >= 3 && Array.isArray(raw.cards)) this.state.cards = raw.cards;
+		if (valid && Array.isArray(raw.cards)) this.state.cards = raw.cards;
 		const items = valid
 			? raw.items
 			: Object.fromEntries(
@@ -209,11 +185,7 @@ const Store: CardStore = {
 						{ ...x, readAt: x.readAt ? x.readAt + offset : 0 },
 					]),
 				);
-		// Live cards arrive after authentication; restore their browser-local notes too.
-		const restored: { id: string; time?: number }[] = window.__QG_RUNTIME__
-			? Object.keys(items).map((id) => ({ id }))
-			: this.state.cards;
-		for (const c of restored) {
+		for (const c of this.state.cards) {
 			const x = items[c.id];
 			if (!x || typeof x !== "object" || Array.isArray(x)) continue;
 			this.state.items[c.id] = this.sanitizeItem(x);
@@ -313,7 +285,6 @@ const Store: CardStore = {
 			demoStartedAt: this.state.demoStartedAt,
 			freshIds: this.state.freshIds,
 			preferences: this.state.preferences,
-			...this.legacyFields,
 		};
 	},
 	bytes(this: CardStore) {
@@ -324,6 +295,7 @@ const Store: CardStore = {
 		}
 	},
 	save(this: CardStore) {
+		if (!window.__SILL_PREVIEW__) return;
 		try {
 			localStorage.setItem(this.key, JSON.stringify(this.serialized()));
 		} catch {

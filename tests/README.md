@@ -1,7 +1,6 @@
 # 测试目录
 
-
-以下命令是按需入口，不是默认执行清单。运行前按 [测试与验证](../docs/agent/test.md) 确认授权、范围和结果边界。
+更新：2026-11-29。维护测试入口、覆盖范围与隔离方式。程序验证、浏览器测试和构建由 GitHub Actions 执行；以下命令用于选择检查范围，本地默认只做文件、差异等轻量检查。针对性排查按 [测试与验证](../docs/agent/test.md) 执行。
 
 ## 目录与默认范围
 
@@ -11,12 +10,12 @@
 | Web 非浏览器 | `web/` | `npm run test:core` |
 | 服务端与集成 | `server/` | `npm run test:server`；真实 Postgres 单独运行 |
 | 浏览器交互、布局与性能 | `e2e/` | 按下表选择专项，不默认执行 |
-| Apple 数据与桌面状态 | `apps/apple/Tests/`、`apps/apple/DesktopTests/` | `npm run test:macos` |
+| Apple 数据与桌面状态 | `apps/apple/Tests/`、`apps/apple/DesktopTests/` | `node tests/apple/run.ts` |
 | 性能报告 | `apple/performance-report.test.ts` | `npm run test:performance-report` |
 
+CI 自动入口为 `ci.yml`：先运行分流自检及文件检查，纯文档改动到此结束；产品改动分为 Web、数据与 Apple 三类，具体范围见 [CI 说明](../docs/implementation/CI.md#文档变更分流)。`verify.yml` 执行 Web 格式、完整 `npm test`、构建一致性、插件包装和三组专项浏览器流程；授权策略包含在服务端测试中。`supabase.yml` 负责真实 Postgres 和云端浏览器流程。`macos.yml` 在相关输入变更时执行 Apple lint 与 Swift 非界面测试，Mac 构建及签名检查由发布或手动打包调用。人工性能录制与离线报告按性能指南执行。
 
-CI 自动入口为 `ci.yml`：先运行分流自检及文件检查，纯文档改动到此结束；产品改动调用后续工作流，具体范围见 [CI 说明](../docs/implementation/CI.md#文档变更分流)。`test.yml` 执行默认 Node 检查和本地浏览器流程；`verify.yml` 负责 Web 格式、构建一致性和三组专项浏览器流程；`supabase.yml` 负责真实 Postgres 和云端浏览器流程。`consent-policy.yml` 保留快速授权策略反馈，因此这项安全检查与默认 Node 检查有意重叠。`macos.yml` 在相关输入变更时执行 Apple lint 与 Swift 非界面测试，Mac 构建及签名检查由发布或手动打包调用。人工性能录制与离线报告按性能指南执行。
-
+浏览器界面测试使用 `npm run build` 生成的 `dist/web/index.html` 与隔离合成数据；账号流程使用 `npm run build:cloud` 和测试专用云端服务。合成预览只服务于开发与测试，产品工作区使用服务器端账号数据。
 
 Mac 的工作区、搜索、信息流、选择、设置、归档等测试分别在同名 Swift 文件中；共用合成后端、样例与观察辅助在 `apps/apple/DesktopTests/WorkspaceTestSupport.swift`。套件名和测试入口保持。
 
@@ -33,7 +32,7 @@ Mac 的工作区、搜索、信息流、选择、设置、归档等测试分别�
 | 明确字段、MCP 和数据库一致 | `npm test`（`server/explicit-card-fields.test.ts`） | 3.0.0 字段、完整与局部写入、未知扩展、旧 meta 拒绝、日期精度、时长清空及过期防护；隔离 PGlite / HTTP / MCP，不操作线上 |
 | 刷新手势 | `node --import tsx --test tests/web/gesture-refresh.test.ts` | 合成输入：刷新触发、取消、忙碌锁和输入归属；从通用手势测试独立拆分 |
 | Web 核心 | `npm run test:core`（`web/app.test.ts`、`web/app-display.test.ts` 等） | Node/JSDOM 与字符串打包，不代替浏览器视觉验收 |
-| 浏览器交互与布局 | `npm run test:browser`、`npm run test:local-browser`、`npm run test:navigation-recovery` | 按改动选择；输出放被忽略的 `artifacts/` |
+| 浏览器交互与布局 | `npm run test:e2e -- <group>`、`npm run test:browser`、`npm run test:navigation-recovery` | 分组为 motion、navigation、layout；省略 group 运行全部分组。专项按改动选择，输出放被忽略的 `artifacts/` |
 | 卡片字段显示边界 | `npm run build && node tests/e2e/card-fields-browser.ts` | 隔离合成卡片，390/1440 浅深色；缺发件人、未知与零时长、缺正文、段落和章节数分别显示，媒体没有模拟播放或进度写入 |
 | 内容自适应抽屉、边界阻尼与背景锁定 | `npm run build && node tests/e2e/drawer-browser.ts` | 合成卡片：短内容高度、长文上限及滚动扩展、PWA 按钮、边界阻尼与位置还原；不代替 iPhone 实测 |
 | 搜索和主页独立、详情返回 | `npm run build && node tests/e2e/search-browser.ts` | 合成卡片；查询和类型不改主页、搜索卡片组件、抽屉下方保留结果、前进后退与滚动还原 |

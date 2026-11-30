@@ -12,7 +12,6 @@ usage() {
   build                  从变量、产品代码重新生成：tokens、组件包、图标、组件示例、画板目录
   check                  检查印记、变量名、画板、组件示例和文件规范
   trace <编号或变量名>   反查：规则、变量取值、ADR、画板和代码位置
-  retire <画板> ...      把现行画板移到历史（连同它专用的图片），重排画布
   layout                 按分组重排画布并重建本地画板目录
   stage [说明]           build + check，然后在 dist/design/ 准备发布文件和 plan.json
   record <DS 版本> <画布版本> [ADR]
@@ -25,7 +24,6 @@ build() {
 	npm run --silent contracts:generate
 	node design-system/scripts/generate.ts design-system .
 	node --import tsx design-system/scripts/previews.ts
-	node --import tsx design-system/scripts/expanded-reading.ts
 	node design-system/scripts/canvas.ts layout
 }
 
@@ -84,7 +82,6 @@ case "$1" in
 	build) build ;;
 	check) check ;;
 	trace) shift; trace "$@" ;;
-	retire) shift; node design-system/scripts/canvas.ts retire "$@"; echo "在 design-system/history/README.md 写一行去向。" ;;
 	layout) node design-system/scripts/canvas.ts layout ;;
 	stage) shift; build; check; node design-system/scripts/stage.ts "$*" ;;
 	record) shift; node design-system/scripts/stage.ts record "$@" ;;

@@ -1,5 +1,4 @@
 import { createElement } from "react";
-import { paintCloudDraft, stashCloudDraft } from "./cloud-compose.ts";
 import { app, Cloud, callbackFailed, messages, sync } from "./cloud-entry.ts";
 import { copy } from "./copy.ts";
 import { cloudCard, keepUnchanged, projectedCard, storedCard } from "./data/cloud-card.ts";
@@ -66,7 +65,7 @@ export function accountView() {
 	window.__SILL_ACCOUNT__ = Cloud.user ? Cloud.displayName || "" : "";
 	app.paintAccount?.();
 }
-export function clearCloud({ retainDrafts = false }: any = {}) {
+export function clearCloud({ retainPending = false }: any = {}) {
 	systemReminders.bind(null);
 	app.drag?.cancel();
 	app.modalToken++;
@@ -96,50 +95,27 @@ export function clearCloud({ retainDrafts = false }: any = {}) {
 	// Account-bound snapshots must never be restored when the foreground view closes.
 	app.discardSearchBackground();
 	app.updateSelection();
-	if (retainDrafts) stashCloudDraft();
-	const keepEditor =
-		retainDrafts && app.modalKind === "cloud-editor" && Cloud.drafts.has(Cloud.edit?.id || "new");
 	Cloud.lastOwner = Cloud.user || Cloud.lastOwner;
 	Cloud.epoch++;
 	Cloud.user = null;
 	Cloud.displayName = "";
-	Cloud.pending = null;
-	Cloud.connectionError = retainDrafts;
+	Cloud.connectionError = retainPending;
 	Cloud.records.clear();
-	if (retainDrafts && sync.pending.length) sync.suspended = true;
+	if (retainPending && sync.pending.length) sync.suspended = true;
 	else sync.reset();
 	Store.load();
-	if (retainDrafts) {
-		for (const draft of Cloud.drafts.values()) draft.locked = true;
-		Cloud.editLocked = true;
-	} else {
-		Cloud.edit = null;
-		Cloud.editOwner = null;
-		Cloud.editLocked = false;
-		Cloud.drafts.clear();
-	}
-	if (!keepEditor) {
-		Cloud.edit = null;
-		// Finish immediately, even if a drawer dismissal was already animating.
-		app.sheetLeaving = false;
-		app.closeNative(false);
-		app.dialog.replaceChildren();
-		app.currentId = "";
-		app.previewTrail = [];
-		app.lastFocus = null;
-		history.replaceState({ glass: true, prev: null }, "", "#feed");
-		app.lastRouteHash = "#feed";
-	}
+	// Close account-owned surfaces after clearing the view; pending writes remain in CloudSync.
+	app.sheetLeaving = false;
+	app.closeNative(false);
+	app.dialog.replaceChildren();
+	app.currentId = "";
+	app.previewTrail = [];
+	app.lastFocus = null;
+	history.replaceState({ glass: true, prev: null }, "", "#feed");
+	app.lastRouteHash = "#feed";
 	app.searchScroll = 0;
 	app.renderCurrent(true);
 	accountView();
-	if (keepEditor) {
-		document.querySelectorAll("#cloud-editor input,#cloud-editor textarea").forEach((e?: any) => {
-			e.disabled = false;
-		});
-		document.getElementById("cloud-save-status").textContent = copy("web.cloudentry.9f5803dd5a71");
-		paintCloudDraft();
-	}
 }
 export function cloudConnection() {
 	// Loading shows as the thin arc around the face; there is no refresh button.
@@ -301,8 +277,7 @@ export async function loadCloud(options: any = {}) {
 export async function loadCloudOnce({ initial = false, quiet = false }: any = {}) {
 	if (
 		Cloud.loading ||
-		Cloud.busy ||
-		Cloud.pending ||
+		Cloud.discarding ||
 		sync.busy ||
 		(sync.pending.length && !sync.suspended) ||
 		app.editorLayer?.open
@@ -351,7 +326,6 @@ export async function loadCloudOnce({ initial = false, quiet = false }: any = {}
 			checkingSession &&
 			error.status === 401 &&
 			!window.__SILL_HOST__ &&
-			!Cloud.drafts.size &&
 			!sync.pending.length
 		) {
 			Cloud.redirecting = true;
@@ -360,7 +334,7 @@ export async function loadCloudOnce({ initial = false, quiet = false }: any = {}
 		}
 		endBoot();
 		if (!Cloud.user) app.renderCurrent(false);
-		if (error.status === 401 || error.status === 403) clearCloud({ retainDrafts: true });
+		if (error.status === 401 || error.status === 403) clearCloud({ retainPending: true });
 		if (!quiet && !Cloud.refreshFeedback && !(initial && checkingSession && error.status === 401))
 			app.alert(error.message);
 		return false;

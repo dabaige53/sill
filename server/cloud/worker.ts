@@ -56,10 +56,6 @@ export function createWorker({ runtimeFactory = createSillRuntime }: any = {}) {
 				emailLoginEnabled: env.EMAIL_LOGIN_ENABLE === "true",
 				oauthClientIds,
 				backupEncryptionKey: env.BACKUP_ENCRYPTION_KEY,
-				backupWebdavHosts: (env.BACKUP_WEBDAV_HOSTS || "dav.jianguoyun.com")
-					.split(",")
-					.map((v: string) => v.trim())
-					.filter(Boolean),
 			};
 			const key = JSON.stringify(config);
 			if (key !== activeKey) {

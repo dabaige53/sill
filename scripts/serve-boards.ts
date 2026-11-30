@@ -3,11 +3,7 @@ import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { copy } from "../design-system/copy.ts";
 
-// Current boards first; history boards share the same flat paths as the online canvas.
-const directories = ["boards", "history"].map((name) =>
-	resolve(import.meta.dirname, "../design-system", name),
-);
-const generatedDesign = resolve(import.meta.dirname, "../dist/design/expanded-reading");
+const directory = resolve(import.meta.dirname, "../design-system/boards");
 const types = {
 	".html": "text/html; charset=utf-8",
 	".css": "text/css",
@@ -26,23 +22,14 @@ createServer(async (request, response) => {
 			response.end(request.method === "HEAD" ? undefined : content);
 			return;
 		}
-		if (path === "/dist/design/expanded-reading/interactions.js") {
-			const content = await readFile(resolve(generatedDesign, "interactions.js"));
-			response.writeHead(200, {
-				"Content-Type": types[".js"],
-				"X-Content-Type-Options": "nosniff",
-			});
-			response.end(request.method === "HEAD" ? undefined : content);
-			return;
-		}
 		const relative = "." + (path.endsWith("/") ? path + "index.html" : path);
-		const files = directories.map((directory) => resolve(directory, relative));
-		if (files.some((file, index) => !file.startsWith(directories[index] + sep))) {
+		const file = resolve(directory, relative);
+		if (!file.startsWith(directory + sep)) {
 			response.writeHead(403);
 			response.end();
 			return;
 		}
-		const content = await readFile(files[0]).catch(() => readFile(files[1]));
+		const content = await readFile(file);
 		response.writeHead(200, {
 			"Content-Type": types[extname(relative)] || "application/octet-stream",
 			"X-Content-Type-Options": "nosniff",

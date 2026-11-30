@@ -53,7 +53,6 @@ export function isExempt(path: string): boolean {
 		lockfiles.has(basename(path)) ||
 		outputs.has(path) ||
 		path.startsWith("design-system/assets/Icons/") ||
-		path.startsWith("deploy/releases/") ||
 		path.startsWith(".agents/skills/") ||
 		/^design-system\/boards\/.*\.dc\.html$/.test(path) ||
 		/^docs\/records\/.*\.(json|log|html)$/.test(path) ||

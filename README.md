@@ -35,6 +35,9 @@ Mac 安装包目前供内部测试，采用临时签名且未经公证；以 Rel
 
 ## 数据与边界
 
+Web/PWA 与 Mac 使用同一套云端账号数据。卡片正文与结构由助手维护，应用提供阅读、搜索、标签、备注和状态操作。AI 对话界面、会话状态、卡片引用与宿主交接继续保留；内置模型与可靠执行器仍在路线图中。
+
+账号备份使用 R2。旧 WebDAV 位置和备份登记仍可查看，并标记为停用；已有远端文件不删除。独立本地文件工作区、整卡手工编辑和日历文件导出已经退役。
 
 产品范围见 [PRODUCT.md](docs/agent/PRODUCT.md)，后续方向见[路线图](docs/plans/roadmap.md)。图标与截图的使用说明见[品牌素材](docs/implementation/brand-assets.md)。
 
@@ -44,17 +47,16 @@ Node.js 版本按 `package.json` 的 `engines` 要求。Mac 构建另需 Xcode �
 
 ```sh
 npm ci
-npm run build
-npm start
+npm run dev
 ```
 
-打开[本地卡片页面](http://127.0.0.1:4318/#feed)。服务只监听本机，数据保存在 `.sill/local/cards.json`。它与 Mac 本地测试数据、云端账号数据分别存储。
+打开 http://localhost:5173。开发入口默认运行云端界面，API 代理到隔离的开发 Worker `http://127.0.0.1:8787`；可通过 `SILL_DEV_API` 指定测试服务。启动方法见[开发与合成预览](docs/implementation/operations/local-operations.md)。
 
-开发 Web 界面时，在本地服务运行后另开终端执行 `npm run dev`，访问 http://localhost:5173。Web 使用 React、TypeScript 和 Vite，Mac 使用 SwiftUI；Web 构建输出供本地网页、云端网页和 MCP 宿主使用。
+只检查界面时运行 `npm run dev:preview`，使用隔离的合成卡片，不需要本地数据服务或账号。预览与云端开发服务共用 5173 端口，按需要启动其中一个。Web 使用 React、TypeScript 和 Vite，Mac 使用 SwiftUI；例行测试和构建由 GitHub Actions 执行。
 
 ## AI 操作
 
-本地 CLI 的读取、能力查询与批量写入方法见[本地操作](docs/implementation/operations/local-operations.md)。云端工具、权限和限制见[Agent 与 MCP](docs/implementation/agent-mcp.md)。
+助手通过账号授权的 MCP 创建、修改和整理卡片，工具、权限和限制见[Agent 与 MCP](docs/implementation/agent-mcp.md)。开发预览不提供独立的文件写入协议或 CLI。
 
 ## 开发与文档
 

@@ -1,17 +1,18 @@
 # 外部备份与设备提醒
 
-更新：2026-10-29。本文说明备份、恢复、通知的操作和部署依赖。能力定义见 `contracts/backup.ts`，工具范围见[Agent 与 MCP](../agent-mcp.md)。
+更新：2026-11-29。本文说明备份、恢复、通知的操作和部署依赖。能力定义见 `contracts/backup.ts`，工具范围见[Agent 与 MCP](../agent-mcp.md)。
 
 
 ## 备份账号
 
 登录 Sill 后，在设置的数据区域配置自己的备份位置。保存前会检查连接。Mac 和独立网页直接提交给账号接口。助手中的内嵌页面只操作已经配置的位置，不接收密码或密钥。
 
-- WebDAV／坚果云：先在网盘中建立备份文件夹，再填写该文件夹的完整 HTTPS 地址、用户名和应用密码。服务端默认允许 `dav.jianguoyun.com`，其他 WebDAV 主机需由部署配置明确允许。
 - Cloudflare R2：先建立 Bucket，再填写 Account ID、Bucket 名称、Access Key ID 和 Secret Access Key。凭据需允许该 Bucket 的读取与对象写入。
-- 更换密码或访问密钥时，选择已有位置，填写相同位置和新凭据，然后点“更新所选位置的凭据”。修改地址或 Bucket 时创建新位置，已有记录仍属于原位置。
+- 更换访问密钥时，打开已有位置的“连接设置”，填写新凭据，再点“验证并保存”。修改 Account ID 或 Bucket 时创建新位置，已有记录仍属于原位置。
 
-服务端按账号和位置加密保存凭据。界面不会回填秘密；快照、MCP 参数与结果均不包含这些凭据。供应商说明见[坚果云 WebDAV](https://help.jianguoyun.com/?tag=webdav)和 [R2 S3 API](https://developers.cloudflare.com/r2/api/s3/api/)。
+服务端按账号和位置加密保存凭据。界面不会回填秘密；快照、MCP 参数与结果均不包含这些凭据。供应商说明见 [R2 S3 API](https://developers.cloudflare.com/r2/api/s3/api/)。
+
+WebDAV 已停用。历史配置、加密凭据、备份登记和原存储中的文件均不删除；界面显示停用状态，不再提供配置、上传、核对、下载或恢复操作。HTTP/MCP 操作旧位置返回 `backup_provider_retired`，不会解密凭据或请求原服务器。旧文件需要从原存储服务自行取回；当前账号可添加 R2 位置并创建新备份。既有恢复回执仍可核对。
 
 ## 备份、下载与恢复
 
@@ -37,6 +38,6 @@
 1. `supabase/migrations/20261023020000_https_images.sql`：HTTPS 封面与照片。
 2. `supabase/migrations/20261023114649_sill_external_backups.sql`：备份目标、快照登记、恢复回执和权限受控的 RPC。
 
-Worker 需要 `BACKUP_ENCRYPTION_KEY`（64 位十六进制的 256 位密钥），并可配置 `BACKUP_WEBDAV_HOSTS`（逗号分隔的允许主机）。密钥缺失时不发现备份 MCP 工具。更换该密钥会使旧凭据无法解密，现有用户需重新填写备份凭据。生产配置使用部署平台的秘密入口。
+Worker 需要 `BACKUP_ENCRYPTION_KEY`（64 位十六进制的 256 位密钥）。密钥缺失时不发现备份 MCP 工具。更换该密钥会使旧凭据无法解密，现有用户需重新填写备份凭据。生产配置使用部署平台的秘密入口。
 
 同时发布云端网页、Worker 和 Mac 构建。网页需要 `/reminders-worker.js` 路由及同源 Worker 权限；MCP 页面需要宿主接受官方 YouTube 框架与当前卡片资源域名。新增域名后重新打开内嵌页面；不接受嵌入视频的宿主仍可打开来源链接。

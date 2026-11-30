@@ -27,6 +27,37 @@ private actor BackupTransportStub {
     ])
   }
 
+  // @wu-test type=behavior | scope=Backup retired locations | protects=Keep legacy records visible while selecting only supported R2 targets
+  @Test func retiredTargetsRemainVisibleAndCannotBecomeTheSelectedLocation() async throws {
+    let model = BackupModel()
+    model.selected = "legacy"
+    model.configure { _, _, _ in
+      .object([
+        "targets": .array([
+          .object([
+            "id": .string("legacy"), "retired": .bool(true),
+            "config": .object(["provider": .string("webdav")]),
+          ]),
+          .object([
+            "id": .string("active"), "retired": .bool(false),
+            "config": .object(["provider": .string("r2")]),
+          ]),
+        ]),
+        "backups": .array([
+          .object(["id": .string("old"), "targetId": .string("legacy")])
+        ]),
+      ])
+    }
+    try await model.refresh()
+    #expect(model.targets.count == 2)
+    #expect(model.retiredTargets.count == 1)
+    #expect(model.activeTargets.count == 1)
+    #expect(model.selected == "active")
+    #expect(model.isRetired(model.backups[0]))
+    await model.run { throw CloudWorkspaceError.service("backup_provider_retired", 410) }
+    #expect(model.message == BackupModel.text("retiredHint"))
+  }
+
   // @wu-test type=integration | scope=Backup restore reconciliation | protects=Replay the identical restore request after an unknown result
   @Test func uncertainRestoreRetainsExactRequestUntilVerifiedOrReplayed() async throws {
     let transport = BackupTransportStub()

@@ -1,15 +1,5 @@
 import { createElement } from "react";
-import {
-	cloudDraftValues,
-	confirmCloud,
-	discardWorkspace,
-	editCloud,
-	logoutCloud,
-	paintCloudDraft,
-	refreshWorkspace,
-	saveCloud,
-	stashCloudDraft,
-} from "./cloud-compose.ts";
+import { confirmCloud, discardWorkspace, logoutCloud, refreshWorkspace } from "./cloud-compose.ts";
 import {
 	accountView,
 	adoptWorkspace,
@@ -18,7 +8,6 @@ import {
 	cloudConnection,
 	endBoot,
 	loadCloud,
-	paintRecords,
 	syncStatus,
 	workspaceState,
 } from "./cloud-workspace.ts";
@@ -26,7 +15,7 @@ import { copy } from "./copy.ts";
 import { Store } from "./data/store.ts";
 import { MotionEngine } from "./interactions/motion.ts";
 import { agentFailure } from "./services/agent-handoff.ts";
-import { CloudSync, clone } from "./services/cloud-sync.ts";
+import { CloudSync } from "./services/cloud-sync.ts";
 import { AppController } from "./views/app.ts";
 import { CloudBoot, CloudSettings, CloudWelcome } from "./views/cloud-views.tsx";
 
@@ -34,8 +23,6 @@ import { CloudBoot, CloudSettings, CloudWelcome } from "./views/cloud-views.tsx"
 // Invitation/legacy implicit fragments are never accepted as app sessions.
 if (/(?:access_token|refresh_token|error_description)=/.test(location.hash))
 	history.replaceState(null, "", location.pathname);
-window.__QG_LOCAL__ = false;
-window.__QG_RUNTIME__ = false;
 Store.load = function () {
 	this.state = this.fresh();
 	this.state.preferences.onboarded = true;
@@ -46,12 +33,6 @@ Store.save = () => {};
 const Cloud: Record<string, any> = {
 	user: null,
 	records: new Map<any, any>(),
-	drafts: new Map<any, any>(),
-	edit: null,
-	editOwner: null,
-	editLocked: false,
-	pending: null,
-	busy: false,
 	epoch: 0,
 	writeVersion: 0,
 	loading: false,
@@ -68,7 +49,6 @@ function cloudWelcome() {
 		host: !!window.__SILL_HOST__,
 		connectionError: Cloud.connectionError,
 		callbackFailed,
-		drafts: [...Cloud.drafts],
 	});
 }
 const app = new AppController();
@@ -107,16 +87,12 @@ const sync = new CloudSync({
 		});
 	},
 	canSave: () =>
-		!!Cloud.user &&
-		!Cloud.busy &&
-		!Cloud.pending &&
-		!Cloud.discarding &&
-		(!Cloud.scopes || Cloud.scopes.includes("content:write")),
+		!!Cloud.user && !Cloud.discarding && (!Cloud.scopes || Cloud.scopes.includes("content:write")),
 	status: syncStatus,
 	failure: (error) => {
 		if (error.status === 401 || error.status === 403) {
 			sync.suspended = true;
-			clearCloud({ retainDrafts: true });
+			clearCloud({ retainPending: true });
 			if (!Cloud.refreshFeedback) app.alert(error.message);
 		}
 	},
@@ -151,51 +127,15 @@ const messages: Record<string, any> = {
 	not_found: copy("web.cloudentry.118d8bd2ba6f"),
 	unavailable: copy("web.cloudentry.e88edcc61c1f"),
 };
-const originalOpen = app.openModal.bind(app);
-app.openModal = (...args: any[]) => {
-	if (Cloud.pending) {
-		app.toast(copy("web.cloudentry.30298242da3c"));
-		return;
-	}
-	stashCloudDraft();
-	return originalOpen(...args);
-};
-const originalClose = app.closeNative.bind(app);
-app.closeNative = (...args: any[]) => {
-	if (Cloud.pending) {
-		app.toast(copy("web.cloudentry.af697013918b"));
-		return;
-	}
-	const dirty = stashCloudDraft();
-	const result = originalClose(...args);
-	if (dirty) app.toast(copy("web.cloudentry.8cf11b3b983f"));
-	return result;
-};
 const originalAction = app.action.bind(app);
 app.action = (name?: any, id?: any, ...args: any[]) => {
-	if (Cloud.pending) {
-		app.toast(copy("web.cloudentry.30298242da3c"));
-		return;
-	}
 	if (name === "capture" || name === "capture-save") return;
-	if (name === "resume-draft") {
-		editCloud(id === "new" ? null : id);
-		return;
-	}
-	if (name === "edit-content") {
-		editCloud(id);
-		return;
-	}
 	if (name === "sync-retry") {
 		refreshWorkspace();
 		return;
 	}
 	if (name === "refresh") {
 		app.gestures.refresh();
-		return;
-	}
-	if (Cloud.pending && ["close", "back"].includes(name)) {
-		app.toast(copy("web.cloudentry.af697013918b"));
 		return;
 	}
 	const writes = [
@@ -262,17 +202,6 @@ app.action = (name?: any, id?: any, ...args: any[]) => {
 	}
 	return originalAction(name, id, ...args);
 };
-// Keep the original menus and light actions. A note opens for reading, not content editing.
-const localOpenPanel = app.openPanel.bind(app);
-app.openPanel = (kind?: any, ...args: any[]) => {
-	// Reject navigation before search can change history or bind a blocked panel.
-	if (Cloud.pending) {
-		app.toast(copy("web.cloudentry.30298242da3c"));
-		return;
-	}
-	if (kind === "capture") return;
-	return localOpenPanel(kind, ...args);
-};
 app.cloudSavedAccount = true;
 for (const section of ["data", "backup"] as const)
 	Object.defineProperty(
@@ -291,7 +220,7 @@ for (const section of ["data", "backup"] as const)
 							throw agentFailure("account_changed", copy("web.agent.accountChanged"));
 						if (options.method === "POST") {
 							await sync.flush();
-							if (sync.pending.length || Cloud.busy || Cloud.pending)
+							if (sync.pending.length || Cloud.discarding)
 								throw agentFailure("save_pending", copy("web.cloudentry.30298242da3c"));
 							Cloud.writeVersion++;
 						}
@@ -328,42 +257,6 @@ document.addEventListener("click", async (e?: any) => {
 		if (action) await action();
 		return;
 	}
-	if (target.id === "cloud-discard") {
-		if (Cloud.pending || Cloud.busy) return;
-		const id = Cloud.edit.id;
-		confirmCloud(
-			copy("web.cloudentry.436015258157"),
-			copy("web.cloudentry.ce2d975f61a5"),
-			copy("web.cloudentry.70403791a994"),
-			() => {
-				Cloud.drafts.delete(id || "new");
-				Cloud.edit = null;
-				app.closeNative();
-				app.renderCurrent(false);
-			},
-			() => editCloud(id),
-		);
-		return;
-	}
-	if (target.id === "cloud-delete") {
-		const id = Cloud.edit?.id;
-		if (!id || Cloud.editLocked) return;
-		confirmCloud(
-			copy("web.cloudentry.555c7eeaf5f8"),
-			copy("web.cloudentry.5009f055e04d"),
-			copy("web.cloudentry.92d8b5e3dc99"),
-			async () => {
-				editCloud(id);
-				await saveCloud(true);
-			},
-			() => editCloud(id),
-		);
-		return;
-	}
-	if (window.__SILL_HOST__ && target.id === "cloud-save") {
-		if (target.form.reportValidity()) await saveCloud();
-		return;
-	}
 	if (target.id === "cloud-logout") {
 		if (window.__SILL_HOST__) {
 			try {
@@ -373,7 +266,7 @@ document.addEventListener("click", async (e?: any) => {
 			}
 			return;
 		}
-		if (Cloud.drafts.size || sync.pending.length) {
+		if (sync.pending.length) {
 			confirmCloud(
 				copy("web.cloudentry.2c31c713d7a9"),
 				copy("web.cloudentry.c255fa10f746"),
@@ -388,47 +281,24 @@ document.addEventListener("click", async (e?: any) => {
 	if (target.id === "cloud-logout-all") {
 		confirmCloud(
 			copy("auth.logoutAllConfirm"),
-			copy(
-				Cloud.drafts.size || sync.pending.length ? "auth.logoutAllDrafts" : "auth.logoutAllDetail",
-			),
+			copy(sync.pending.length ? "auth.logoutAllDrafts" : "auth.logoutAllDetail"),
 			copy("auth.logoutAll"),
 			() => logoutCloud("global"),
 			() => app.openPanel("settings"),
 		);
 	}
 });
-// A sign-out in another tab cleared this browser's cookies. Unsaved drafts stay until the next read fails.
+// A sign-out in another tab clears the shared cookies. Pending light actions stay recoverable.
 if (!window.__SILL_HOST__)
 	try {
 		new BroadcastChannel("sill-auth").onmessage = (event) => {
 			if (event.data !== "signed-out" || !Cloud.user) return;
-			if (Cloud.drafts.size || sync.pending.length) void loadCloud({ quiet: true });
+			if (sync.pending.length) void loadCloud({ quiet: true });
 			else location.assign("/auth/login");
 		};
 	} catch {}
-document.addEventListener("submit", async (e?: any) => {
-	if (e.target.id === "cloud-editor") {
-		e.preventDefault();
-		await saveCloud();
-	}
-});
-document.addEventListener("input", (e?: any) => {
-	if (e.target.closest("#cloud-editor")) paintCloudDraft();
-});
-document.addEventListener("keydown", (e?: any) => {
-	if (
-		app.modalKind === "cloud-editor" &&
-		!e.isComposing &&
-		(e.metaKey || e.ctrlKey) &&
-		["Enter", "s"].includes(e.key)
-	) {
-		e.preventDefault();
-		if ((document.getElementById("cloud-editor") as HTMLFormElement).reportValidity()) saveCloud();
-	}
-});
 window.addEventListener("beforeunload", (e?: any) => {
-	stashCloudDraft();
-	if (Cloud.pending || Cloud.drafts.size || sync.pending.length) {
+	if (sync.pending.length) {
 		e.preventDefault();
 		e.returnValue = "";
 	}
@@ -454,15 +324,6 @@ setInterval(() => {
 	if (!document.hidden && Cloud.user && !sync.failed) void loadCloud();
 }, 5000);
 
-// MCP App sandboxes can block native form submission; keep saves inside the bridge.
-if (window.__SILL_HOST__)
-	document.addEventListener("keydown", (e?: any) => {
-		if (e.key === "Enter" && !e.isComposing && e.target.matches("#cloud-title")) {
-			e.preventDefault();
-			if (e.target.form.reportValidity()) saveCloud();
-		}
-	});
-
 export {
 	accountView,
 	app,
@@ -471,21 +332,12 @@ export {
 	clearCloud,
 	cloudApi,
 	cloudConnection,
-	cloudDraftValues,
 	cloudWelcome,
 	confirmCloud,
-	editCloud,
 	loadCloud,
-	localOpenPanel,
 	logoutCloud,
 	messages,
 	originalAction,
-	originalClose,
 	originalDeskView,
-	originalOpen,
-	paintCloudDraft,
-	paintRecords,
-	saveCloud,
-	stashCloudDraft,
 	sync,
 };

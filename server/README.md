@@ -1,12 +1,13 @@
 # 服务端
 
-更新：2026-10-16。现行运行代码，通用规则见 [代码规范](../docs/agent/code-standards.md)。
+更新：2026-11-29。现行云端服务；通用规则见 [代码规范](../docs/agent/code-standards.md)。
 
-- `local/index.ts`：只绑定 loopback 的 HTTP 服务；数据在项目 `.sill/local/`，不读取 Mac 应用数据。
-- `local/repository.ts`：版本检查、批量操作和原子替换。
-- `cloud/worker.ts`：云端入口；沿用用户 JWT、scope、工具和资源所有权限制。
-- 卡片与操作定义统一位于 `contracts/`；本地与云端互不引用客户端或彼此实现。
+- `cloud/worker.ts`：HTTP 与 MCP 的云端入口，统一应用用户 JWT、scope、账号与资源所有权限制。
+- 工作区、卡片、备份和提醒由云端服务按账号处理；共享定义位于 `contracts/`，客户端不直接读取服务端实现。
+- 独立本地 HTTP 服务与文件仓库已经退役。界面开发使用云端开发服务或不带数据 API 的合成预览，见[开发与合成预览](../docs/implementation/operations/local-operations.md)。
 
-本地启动：`npm run build && npm start`。云端构建：`npm run build:cloud`。构建不读取秘密、不部署。秘密由宿主或部署环境提供，不能进入卡片和前端包。
+云端构建入口为 `npm run build:cloud`，例行构建与测试由 GitHub Actions 执行。构建不读取秘密、不部署；秘密由宿主或部署环境提供，不能进入卡片和前端包。
+
+备份仅配置和执行 R2。历史 WebDAV 登记保留为停用记录，服务在解密凭据或访问外部地址前拒绝操作，见[备份与提醒](../docs/implementation/operations/backup-and-reminders.md)。
 
 未知字段保留；读取旧来源仅转换内存副本。真实用户数据迁移不属于构建步骤。

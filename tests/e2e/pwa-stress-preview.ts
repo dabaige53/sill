@@ -32,7 +32,7 @@ const server = createServer((request, response) => {
 			readerTextSize: url.searchParams.get("text") === "large" ? "large" : "standard",
 		},
 	}).replaceAll("<", "\\u003c");
-	const init = `<script>localStorage.setItem('sill-v1',${JSON.stringify(state)});Object.defineProperty(navigator,'standalone',{value:true});</script>`;
+	const init = `<script>localStorage.setItem('sill-preview',${JSON.stringify(state)});Object.defineProperty(navigator,'standalone',{value:true});</script>`;
 	// Text-only stress deliberately scales content, never container geometry.
 	const large =
 		url.searchParams.get("text") === "double"

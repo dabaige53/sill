@@ -83,22 +83,13 @@ function stage(note: string) {
 				`icon ${name} changed; upload it as an asset and update its blob id in the index`,
 			);
 	}
-	// Canvas: every board on both pages and their image folders, flat under project/ as online.
+	// Canvas: current boards and their image folders, flat under project/ as online.
 	const canvasFiles = new Map<string, string>();
-	for (const folder of ["boards", "history"])
-		for (const f of walk(resolve(ds, folder))) {
-			const path = relative(resolve(ds, folder), f);
-			// support.js comes from the canvas type online; index.html is the local board index.
-			if (/^(index\.html|canvas\.json|README\.md|support\.js)$/.test(path)) continue;
-			canvasFiles.set("project/" + path, f);
-		}
-	// The local board loader resolves the generated bundle through serve-boards.
-	// Publishing carries the bundle at that loader's relative URL instead.
-	const readingBundle = resolve(out, "expanded-reading/interactions.js");
-	if (canvasFiles.has("project/expanded-reading/interactions.js")) {
-		if (!existsSync(readingBundle))
-			throw new Error("Run design-init.sh build before staging boards");
-		canvasFiles.set("project/expanded-reading/interactions.js", readingBundle);
+	for (const f of walk(resolve(ds, "boards"))) {
+		const path = relative(resolve(ds, "boards"), f);
+		// support.js comes from the canvas type online; index.html is the local board index.
+		if (/^(index\.html|canvas\.json|README\.md|support\.js)$/.test(path)) continue;
+		canvasFiles.set("project/" + path, f);
 	}
 	canvasFiles.set("project/assets/sill-icon.png", resolve(repo, "assets/sill-icon.png"));
 	const plan = {
@@ -141,7 +132,6 @@ function part(name: "ds" | "canvas", files: Map<string, string>, url: string) {
 			content = Buffer.from(
 				content
 					.toString("utf8")
-					.replaceAll("/dist/design/expanded-reading/interactions.js", "interactions.js")
 					.replaceAll("../../../assets/sill-icon.png", "../assets/sill-icon.png"),
 			);
 		}
@@ -181,13 +171,7 @@ function record(dsVersion?: string, canvasVersion?: string, adrNumber?: string) 
 		if (path.startsWith("project/assets/Icons/") && !next.ds[path]) next.ds[path] = value;
 	for (const f of walk(resolve(ds, "assets/Icons")))
 		next.ds["project/assets/Icons/" + relative(resolve(ds, "assets/Icons"), f)] = hash(f);
-	const reading = Object.fromEntries(
-		Object.entries(next.canvas).filter(([path]) => path.startsWith("project/expanded-reading/")),
-	);
-	const canvas = Object.fromEntries(
-		Object.entries(next.canvas).filter(([path]) => !path.startsWith("project/expanded-reading/")),
-	);
-	for (const [name, entries] of Object.entries({ ds: next.ds, canvas, "canvas-reading": reading }))
+	for (const [name, entries] of Object.entries(next))
 		writeFileSync(resolve(ds, `published-${name}.json`), JSON.stringify(entries, null, 2) + "\n");
 	writeFileSync(
 		publishedFile,
@@ -195,12 +179,13 @@ function record(dsVersion?: string, canvasVersion?: string, adrNumber?: string) 
 			{
 				note: "上次发布到线上的文件指纹，由 design-init.sh record 写入。",
 				ds: "published-ds.json",
-				canvas: ["published-canvas.json", "published-canvas-reading.json"],
+				canvas: "published-canvas.json",
 			},
 			null,
 			2,
 		) + "\n",
 	);
+	rmSync(resolve(ds, "published-canvas-reading.json"), { force: true });
 	copyFileSync(resolve(out, "ds/project/design-system.json"), resolve(ds, "design-system.json"));
 	const versions = resolve(repo, "docs/records/design-changelog.md");
 	const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });

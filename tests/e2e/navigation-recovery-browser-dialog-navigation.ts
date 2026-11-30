@@ -9,92 +9,33 @@ export async function runDialogNavigation({
 	open: any;
 	scenario: any;
 }) {
-	// @wu-test type=integration | scope=local write conflict recovery | protects=prevent retrying an offline note from overwriting a newer note
-	await scenario(
-		"Same-session failed write retry cannot overwrite another client card",
-		async (page?: any, apply?: any, origin?: any) => {
-			await apply([
-				{
-					op: "card.upsert",
-					card: {
-						id: "offline-note",
-						type: "note",
-						kind: "capture",
-						title: "合成原稿",
-						body: "原文",
-					},
-				},
-			]);
-			await page.locator("[data-card=offline-note] .card-title-button").click();
-			await page.route("**/api/local/operations", (r?: any) =>
-				r.fulfill({
-					status: 503,
-					contentType: "application/json",
-					body: '{"error":"fixture write outage"}',
-				}),
-			);
-			await page.evaluate(() => __store.patch("offline-note", { note: "本机离线修改" }));
-			await page.waitForFunction(
-				() => (document.querySelector("#feed-grid") as HTMLElement).dataset.sync === "error",
-			);
-			await page.keyboard.press("Escape");
-			await apply([{ op: "item.patch", id: "offline-note", values: { note: "另一会话的新稿" } }]);
-			await page.unroute("**/api/local/operations");
-			if (!(await page.locator("[data-action=sync-retry]").isVisible()))
-				await page.locator("#sync-status [popovertarget]").click();
-			await page.locator("[data-action=sync-retry]").click();
-			await page.waitForFunction(
-				() =>
-					!__app.refreshBusy &&
-					(document.querySelector("#feed-grid") as HTMLElement).dataset.sync === "error",
-			);
-			assert.equal(
-				(await fetch(`${origin}/api/local/state`).then((r?: any) => r.json())).state.items[
-					"offline-note"
-				].note,
-				"另一会话的新稿",
-			);
-			assert.equal(await page.evaluate(() => __store.item("offline-note").note), "本机离线修改");
-			assert.ok(await page.locator("[data-action=sync-export]").count());
-		},
-	);
-	// @wu-test type=integration | scope=detail dismissal during update | protects=prevent a delayed update from reopening a dismissed detail | debt=flaky
+	// @wu-test type=behavior | scope=detail dismissal during update | protects=prevent a delayed update from reopening a dismissed detail | debt=flaky
 	await scenario(
 		"Update arriving during phone dismissal cannot revive the sheet",
-		async (page?: any, apply?: any) => {
+		async (page?: any) => {
 			await open(page, "article-01");
-			await page.waitForFunction(
-				() => (document.querySelector("#feed-grid") as HTMLElement).dataset.sync === "saved",
-			);
-			await apply([
-				{ op: "item.patch", id: "article-01", values: { note: "关闭过程中的合成更新" } },
-			]);
-			let release: any, arrived: any;
-			const gate = new Promise((r?: any) => (release = r)),
-				ready = new Promise((r?: any) => (arrived = r));
-			await page.route("**/api/local/state", async (route?: any) => {
-				const response = await route.fetch();
-				arrived();
-				await gate;
-				await route.fulfill({ response });
+			await page.evaluate(() => {
+				(document.querySelector('[aria-label="关闭预览"]') as HTMLButtonElement).click();
+				__app.withFeedAnchor(
+					() => __store.patch("article-01", { note: "关闭过程中的合成更新" }),
+					true,
+				);
 			});
-			await ready;
-			await page.getByRole("button", { name: "关闭预览", exact: true }).click();
-			release();
 			await page.waitForFunction(
 				() =>
 					!document.querySelector("dialog").open &&
 					__store.item("article-01").note === "关闭过程中的合成更新",
 			);
+
 			assert.equal(await page.evaluate(() => document.documentElement.style.overflow), "");
 			assert.equal(await page.evaluate(() => location.hash), "#feed");
 		},
 		{ viewport: { width: 390, height: 844 } },
 	);
-	// @wu-test type=integration | scope=detail state during remote update | protects=prevent remote updates from losing detail scroll or keyboard focus | debt=impl-detail,flaky
+	// @wu-test type=behavior | scope=detail state during feed update | protects=prevent background feed updates from losing detail scroll or keyboard focus | debt=impl-detail,flaky
 	await scenario(
-		"Remote updates preserve preview scroll, focus, full sheet and renewed scroll behavior",
-		async (page?: any, apply?: any) => {
+		"Background feed updates preserve preview scroll, focus and continued scrolling",
+		async (page?: any, applyItem?: any) => {
 			await open(page, "article-01");
 			await page.evaluate(() => {
 				(window as Window & { originalScroll?: Element }).originalScroll =
@@ -102,7 +43,7 @@ export async function runDialogNavigation({
 				document.querySelector(".sheet-scroll").scrollTop = 160;
 				(document.querySelector("[data-action=bookmark]") as HTMLElement).focus();
 			});
-			await apply([{ op: "item.patch", id: "note-01", values: { note: "无关更新" } }]);
+			await applyItem("note-01", { note: "无关更新" });
 			await page.waitForFunction(() => __store.item("note-01").note === "无关更新");
 			assert.equal(
 				await page.evaluate(
@@ -112,13 +53,6 @@ export async function runDialogNavigation({
 				),
 				true,
 			);
-			assert.equal(
-				await page.evaluate(() => (document.activeElement as HTMLElement).dataset.action),
-				"bookmark",
-			);
-			assert.ok((await page.locator(".sheet-scroll").evaluate((n?: any) => n.scrollTop)) > 100);
-			await apply([{ op: "item.patch", id: "article-01", values: { note: "相关更新" } }]);
-			await page.getByText("相关更新", { exact: true }).waitFor();
 			assert.equal(
 				await page.evaluate(() => (document.activeElement as HTMLElement).dataset.action),
 				"bookmark",

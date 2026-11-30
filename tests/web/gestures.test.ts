@@ -16,7 +16,7 @@ test("touchcancel resets desk pull, sheet drag, reader swipes, toast and read-en
 	for (const scenario of scenarios) {
 		const f = fixture(scenario);
 		try {
-			const before = f.w.localStorage.getItem("sill-v1"),
+			const before = f.w.localStorage.getItem("sill-preview"),
 				target = f.document.querySelector(scenario.selector);
 			f.fire(target, "touchstart");
 			f.fire(target, "touchmove", scenario.x, scenario.y);
@@ -25,7 +25,7 @@ test("touchcancel resets desk pull, sheet drag, reader swipes, toast and read-en
 			f.flush();
 			assert.equal(f.app.refreshes, 0, `${scenario.selector}: canceled gesture refreshed`);
 			assert.equal(f.app.closed, 0, `${scenario.kind}: canceled gesture closed a panel`);
-			assert.equal(f.w.localStorage.getItem("sill-v1"), before);
+			assert.equal(f.w.localStorage.getItem("sill-preview"), before);
 			assert.equal(f.document.querySelector(".is-drag, .is-pulling"), null);
 			assert.equal(f.dialog.style.getPropertyValue("--backdrop"), "");
 			for (const node of f.document.querySelectorAll(
@@ -173,7 +173,7 @@ test("text selection and field scrolling do not dismiss a reader or finish its c
 			const field = f.document.createElement("textarea");
 			field.readOnly = true;
 			f.scroll.appendChild(field);
-			const before = f.w.localStorage.getItem("sill-v1");
+			const before = f.w.localStorage.getItem("sill-preview");
 			for (const [x, y] of [
 				[400, 200],
 				[120, 500],
@@ -188,7 +188,7 @@ test("text selection and field scrolling do not dismiss a reader or finish its c
 			f.flush();
 			assert.equal(f.app.closed, 0);
 			assert.equal(f.document.querySelector(".is-drag"), null);
-			assert.equal(f.w.localStorage.getItem("sill-v1"), before);
+			assert.equal(f.w.localStorage.getItem("sill-preview"), before);
 		} finally {
 			f.dom.window.close();
 		}

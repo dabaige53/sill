@@ -230,7 +230,7 @@ export async function runMaterialFocus({
 			});
 			const handle = await page.locator("[data-vaul-handle]").boundingBox();
 			const initial = await page.locator(".phone-drawer").boundingBox();
-			const saved = await page.evaluate(() => localStorage.getItem("sill-v1"));
+			const saved = await page.evaluate(() => localStorage.getItem("sill-preview"));
 			const session = await context.newCDPSession(page);
 			await touch(session, "touchStart", 195, handle.y + 2);
 			await touch(session, "touchMove", 195, handle.y + 65);
@@ -252,7 +252,7 @@ export async function runMaterialFocus({
 			assert.equal(await page.locator("#modal").evaluate((node) => node.open), true);
 			const final = await page.locator(".phone-drawer").boundingBox();
 			assert.ok(Math.abs(final.y - initial.y) < 2, "cancel restores the drawer position");
-			assert.equal(await page.evaluate(() => localStorage.getItem("sill-v1")), saved);
+			assert.equal(await page.evaluate(() => localStorage.getItem("sill-preview")), saved);
 		},
 		phone,
 	);

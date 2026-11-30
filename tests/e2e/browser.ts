@@ -114,7 +114,7 @@ async function recordLayout(page?: any, width?: any) {
 				[name, id, extra],
 			);
 		const state = (page?: any, id?: any) =>
-			page.evaluate((id?: any) => JSON.parse(localStorage.getItem("sill-v1")).items[id], id);
+			page.evaluate((id?: any) => JSON.parse(localStorage.getItem("sill-preview")).items[id], id);
 		const card = (page?: any, id?: any) => page.locator(`[data-card="${id}"]`);
 		const openCard = (page?: any, id?: any) => card(page, id).locator(".card-title-button").click();
 		// @wu-test type=behavior | scope=inline card action checks | protects=prevent inline actions from opening details or changing reading state

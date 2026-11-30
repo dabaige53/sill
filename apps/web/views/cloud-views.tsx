@@ -1,5 +1,4 @@
 import React from "react";
-import { Icon } from "../atoms/react-primitives.tsx";
 import { copy } from "../copy.ts";
 import { type BackupApi, BackupSettings } from "../interactions/backup-settings.tsx";
 import { WelcomeView } from "../interactions/panels-components.tsx";
@@ -11,32 +10,15 @@ export function CloudWelcome({
 	host,
 	connectionError,
 	callbackFailed,
-	drafts,
 }: {
 	user: boolean;
 	host: boolean;
 	connectionError: boolean;
 	callbackFailed: boolean;
-	drafts: [string, { locked?: boolean; values: { title?: string } }][];
 }) {
-	const recovery = drafts
-		.filter(([, draft]) => draft.locked)
-		.map(([key, draft]) => (
-			<button
-				key={key}
-				type="button"
-				className="soft-button"
-				data-action="resume-draft"
-				data-id={key}
-			>
-				{copy("web.cloudentry.b9e8d3a1bc64")}
-				{draft.values.title || copy("web.unnamedNote")}
-			</button>
-		));
 	if (host && !user && !connectionError)
 		return (
 			<WelcomeView
-				actions={recovery}
 				detail={
 					<p className="cloud-detail" role="status">
 						{copy("web.cloudentry.c4b63bd25d98")}
@@ -52,7 +34,6 @@ export function CloudWelcome({
 						<button type="button" className="solid-button" data-action="refresh">
 							{copy("web.cloudentry.b31296c9c33e")}
 						</button>
-						{recovery}
 					</>
 				}
 				detail={<p className="cloud-detail">{copy("web.cloudentry.8b8a45a6a4a2")}</p>}
@@ -70,13 +51,10 @@ export function CloudWelcome({
 							{copy("auth.loginTitle")}
 						</a>
 					)}
-					{recovery}
 				</>
 			}
 			detail={
-				recovery.length ? (
-					<p className="cloud-detail">{copy("web.cloudentry.a7c0c329d7a1")}</p>
-				) : user ? (
+				user ? (
 					<p className="cloud-detail">{copy("web.cloudentry.4da32c150cfa")}</p>
 				) : (
 					<p className="cloud-detail">{copy("web.onboarding.introduction")}</p>
@@ -173,84 +151,6 @@ export function CloudSettings({
 		</>
 	);
 }
-export function CloudCompose({
-	id,
-	host,
-	canDelete,
-	values,
-}: {
-	id?: string;
-	host: boolean;
-	canDelete: boolean;
-	values: { title: string; body: string; read: boolean };
-}) {
-	return (
-		<div className="sheet cloud-compose">
-			<header className="cloud-compose-head">
-				<h1 id="modal-title">
-					{id ? copy("web.cloudentry.b1c46471ae91") : copy("web.cloudentry.d3d2d99f6003")}
-				</h1>
-				<span id="cloud-draft-state" role="status" />
-				<button
-					type="button"
-					className="icon-button "
-					aria-label={copy("web.cloudentry.48ada7873f17")}
-					data-action="close"
-				>
-					<Icon name="x" size={18} />
-				</button>
-			</header>
-			<form id="cloud-editor">
-				<div className="cloud-compose-body">
-					<label className="sr-only" htmlFor="cloud-title">
-						{copy("web.title")}
-					</label>
-					<input
-						id="cloud-title"
-						required
-						maxLength={1000}
-						placeholder={copy("web.cloudentry.a90371571cc7")}
-						defaultValue={values.title}
-					/>
-					<label className="sr-only" htmlFor="cloud-body">
-						{copy("web.body")}
-					</label>
-					<textarea
-						id="cloud-body"
-						rows={10}
-						placeholder={copy("web.cloudentry.cbef01d0a3d3")}
-						defaultValue={values.body}
-					/>
-					<div className="cloud-compose-meta">
-						<label>
-							<input id="cloud-read" type="checkbox" defaultChecked={values.read} />
-							{copy("web.cloudentry.419893e7d756")}
-						</label>
-						<span id="cloud-word-count" className="num" />
-					</div>
-					<p id="cloud-save-status" role="status" />
-				</div>
-				<footer className="cloud-compose-actions">
-					<button className="solid-button" type={host ? "button" : "submit"} id="cloud-save">
-						{copy("web.cloudentry.c6a1f219cdc8")}
-					</button>
-					<button type="button" className="soft-button" data-action="close">
-						{copy("web.close")}
-					</button>
-					<button type="button" className="text-link" id="cloud-discard" hidden>
-						{copy("web.cloudentry.70403791a994")}
-					</button>
-					{id && canDelete && (
-						<button className="text-link cloud-delete" type="button" id="cloud-delete">
-							{copy("web.cloudentry.92d8b5e3dc99")}
-						</button>
-					)}
-					<span className="cloud-save-hint">⌘ / Ctrl + Enter</span>
-				</footer>
-			</form>
-		</div>
-	);
-}
 export function ConfirmActions({
 	label,
 	action,
@@ -288,9 +188,9 @@ export function RecoveryNotice({ message, cloud = false }: { message: string; cl
 					{copy(
 						(
 							[
-								"web.localsync.87d53fea3f05",
-								"web.localsync.9d43037aecb7",
-								"web.localsync.169c72a6d254",
+								"web.recovery.retrySync",
+								"web.recovery.exportPending",
+								"web.recovery.useServer",
 							] as const
 						)[index],
 					)}

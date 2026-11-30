@@ -2,15 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "start",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "start"
-      ],
-      "port": 4318
-    },
-    {
       "name": "boards",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
@@ -29,24 +20,13 @@
       "port": 5173
     },
     {
-      "name": "tag-layer-check",
-      "runtimeExecutable": "node",
+      "name": "dev:preview",
+      "runtimeExecutable": "npm",
       "runtimeArgs": [
-        "--input-type=module",
-        "-e",
-        "import { startLocal } from './server/local/index.ts'; const s = await startLocal({ port: 4391, file: '/private/tmp/sill-local-test.GRlL9H/web/cards.json' }); console.log('http://127.0.0.1:' + s.address().port + '/#feed');"
+        "run",
+        "dev:preview"
       ],
-      "port": 4391
-    },
-    {
-      "name": "local-test",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "--input-type=module",
-        "-e",
-        "import { startLocal } from './server/local/index.ts'; const s = await startLocal({ port: 4392, file: '/private/tmp/sill-local-test.TGy9iu/web/cards.json' }); console.log('http://127.0.0.1:' + s.address().port + '/#feed');"
-      ],
-      "port": 4392
+      "port": 5173
     }
   ]
 }

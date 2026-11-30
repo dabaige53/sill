@@ -36,38 +36,8 @@ function external(this: AppController, { id }: ActionContext) {
 	});
 }
 
-function downloadCalendar(this: AppController, { id }: ActionContext) {
-	const c = Store.card(id),
-		date = (x?: any) =>
-			new Date(x)
-				.toISOString()
-				.replace(/[-:]/g, "")
-				.replace(/\.\d{3}/, "");
-	const escapeText = (text: string) =>
-		text
-			.replace(/\\/g, "\\\\")
-			.replace(/;/g, "\\;")
-			.replace(/,/g, "\\,")
-			.replace(/\r\n|\n/g, "\\n");
-	const lines = [
-		"BEGIN:VCALENDAR",
-		"VERSION:2.0",
-		"PRODID:-//Sill//Local//ZH",
-		"BEGIN:VEVENT",
-		`UID:${c.id}@sill.local`,
-		`DTSTAMP:${date(Date.now())}`,
-		`DTSTART:${date(c.start)}`,
-		`DTEND:${date(c.end)}`,
-		`SUMMARY:${escapeText(c.title)}`,
-	];
-	if (c.location) lines.push(`LOCATION:${escapeText(c.location)}`);
-	lines.push("END:VEVENT", "END:VCALENDAR");
-	this.download("sill.ics", lines.join("\r\n") + "\r\n", "text/calendar");
-}
-
 export const externalActions = {
 	"agent-handoff": agentHandoff,
 	join: join,
 	external: external,
-	"download-calendar": downloadCalendar,
 } satisfies Record<string, ActionHandler>;

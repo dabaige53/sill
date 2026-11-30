@@ -1,63 +1,37 @@
-# 本地操作
+# 开发与合成预览
 
-更新：2026-10-28。
+更新：2026-11-29。说明 Web 开发入口与数据边界；隔离验收见[开发测试](local-testing.md)，生产发布见[发布流程](release-runbook.md)。
 
-## 页面入口与更新
+## 页面入口
 
-本地产品查看与验收统一使用 `http://127.0.0.1:4318/#feed`，只保留这一个常驻预览服务。隔离测试使用独立端口和合成数据，方法见[本地测试](local-testing.md)。
+Web 使用 React、TypeScript 和 Vite，Mac 使用 SwiftUI。开发服务只监听本机。云端开发和合成预览共用 5173 端口，按需要启动其中一个。
 
-Web 使用 React + TypeScript + Vite；macOS 保留 SwiftUI。5173 仅供开发时临时使用，结束开发后关闭，不作为另一套产品版本或验收入口：
-
-| 入口 | 用途 | 如何更新 |
+| 命令 | 入口与用途 | 数据来源 |
 | --- | --- | --- |
-| `http://127.0.0.1:4318/#feed` | `npm start` 提供构建后的本地产品页面 | 修改源码后运行 `npm run build`，再刷新浏览器 |
-| `http://localhost:5173/#feed` | 另开终端运行 `npm run dev`，用于界面开发 | Vite 热更新；本地 API 仍需 4318 服务 |
+| `npm run dev` | `http://localhost:5173`，开发云端产品界面 | API 默认代理到 `http://127.0.0.1:8787` 的隔离开发 Worker |
+| `npm run dev:preview` | `http://localhost:5173`，检查卡片、阅读、布局和轻操作 | 合成卡片与专用浏览器存储 `sill-preview` |
+| `npm run boards` | 终端打印的画板地址 | 当前设计画板、组件和样例 |
 
+初次准备依赖执行 `npm ci`。源码由 Vite 热更新，不需要常驻文件数据服务。全量测试、Web 构建、Apple 测试和打包按 [CI 说明](../CI.md)在 GitHub Actions 执行。
 
-```sh
-npm run build
-node scripts/build.ts --check
-npm start
-```
+## 云端开发
 
-已有本地服务运行时跳过最后一条，刷新页面即可。`--check` 会重新构建并比较现有产物；出现 `stale_build` 时重新执行 `npm run build`。若报告 `Stale design data`，先运行 `npm run contracts:generate` 更新设计数据导出，再构建。
+先准备隔离的开发 Worker 和测试账号，再执行 `npm run dev`。设置 `SILL_DEV_API` 可更换 API 服务地址；默认地址只指向本机，不自动使用生产服务。Vite 代理 API、登录、授权、健康检查与提醒 Worker 请求，账号权限与写入保护仍由云端处理。
 
-## 数据与 AI 操作
+仅启动 Vite 不会自动配置数据库、部署 Worker、创建账号或连接外部服务。没有开发后端时使用合成预览检查界面；云端登录、会话和写入验收使用 CI 的隔离环境，或已准备好的测试服务。
 
-本地页面和 CLI 共用 `server/local/index.ts` 与 `.sill/local/cards.json`。云端已有独立的内容与工作区 MCP，按账号操作云端数据，不共用此本地文件。外部应用由宿主 AI 使用；Webhook、内置助手与可靠执行器仍待实现，范围见 [Agent 与 MCP](../agent-mcp.md)。
+## 合成预览与 AI
 
-下表是当前本地状态操作，不是外部 MCP 执行回执；`taskDone` / `read` 的本地更新不证明外部任务或邮件状态已经改变。目标意图协议尚未实现，见 [Agent 与 MCP](../agent-mcp.md)。
+`npm run dev:preview` 不需要账号。预览只读写 `sill-preview`，不读取、迁移或删除原本地工作区键和磁盘文件；预览修改不上传云端。不要向合成预览导入真实个人数据。
 
-| 产品能力 | AI 操作 |
-| --- | --- |
-| 展示、搜索、查看正文与来源 | `list [关键词]`、`get <id>`、`open <id>`；返回链接后由宿主打开 |
-| 创建、修改卡片，关联卡片，待办与日程内容 | `card.upsert`；支持 `capabilities.types` 列出的卡片类型 |
-| 删除卡片 | `card.delete` |
-| 已读、收藏、稍后读 | `item.patch` 的 `read / seen / bookmarked / later / progress` |
-| 标签与备注 | 标签使用 `card.upsert`，备注使用 `item.patch.note` |
-| 完成或恢复任务 | `item.patch` 的 `taskDone`，填写已完成任务的 ID 数组 |
-| 提醒延后、忽略、完成、恢复 | `item.patch` 的 `snoozedUntil / dismissed / reminderDone`；时间使用毫秒 |
-| 阅读计时 | `reading.add`，累加秒数 |
-| 排序与排版 | `preferences.patch` 的 `sort / density`；排版字段见[跨端数据约定](../../../contracts/README.md#内容排版偏好) |
-| 导出、备份、批量同步 | `state` 返回完整 JSON；`apply` 原子提交多个操作；数据文件可在服务停止后备份 |
+在该开发入口打开 `http://localhost:5173/?ai-preview`，可检查 AI 展开面板、完整会话和手机 AI 页。设计样例只在开发服务加载，发送、停止和重试仍不代表真实模型执行。产品中的 AI 会话状态、卡片引用和宿主上下文交接继续保留，内置助手仍是后续方向。
 
-`card.upsert` 是完整替换。读取现有卡片后修改需要的字段，连同完整卡片写回；保留未要求修改的内容。任务 ID 必须唯一；任务完成状态只能使用卡片内的任务 ID。来源链接只接受 HTTP / HTTPS。
+## 助手与卡片操作
 
-HTTP 同源入口：`GET /api/local/state`、`GET /api/local/capabilities`、`GET /api/local/open?id=...`、`POST /api/local/operations`。写入格式：`{operations:[...],expectedRevision?:number}`。CLI 默认使用 4318；隔离测试可用 `QG_LOCAL_PORT` 指定本机端口。
+实际卡片统一由账号授权的 MCP 和云端 API 创建、修改与整理，能力、权限和冲突处理见 [Agent 与 MCP](../agent-mcp.md)。正文和结构交给助手；客户端保留收藏、稍后读、勾选、提醒、标签、备注与阅读状态等轻操作。
 
-同批操作先校验全部内容，成功后原子写入文件。提供 `expectedRevision` 或受支持字段的 `before` 才有相应冲突保护，冲突返回409。页面整卡保存和删除现在携带原卡片 `before`，新建携带 `before:null`；服务端比较当前卡片，不匹配则拒绝整批操作。行内编辑期间不吸收轮询的新卡片作为编辑基准；备注和批量标签编辑也保留原始字段，包括原本没有值的字段。无关的阅读状态可以独立合并。CLI 旧调用保持兼容，未提供条件的调用仍没有并发保护。失败的页面修改会提示，并把草稿留在浏览器 `sill-unsynced` 中；重新读取最新版本后由 AI 协助合并。
+原独立本地 CLI、`/api/local/*` 和文件后端已经退役。已有 `.sill/local/` 与旧 Mac 数据目录不自动上传或删除。合成预览也不承担备份、定时执行或持久任务队列的职责。
 
-卡片由 AI 通过本协议创建与修改。卡片内的 `sources` 记录内容出处；兼容数据中的顶层 `sources` 不参与产品操作。
+## Mac 性能追踪
 
-页面的筛选条件、选中状态和滚动位置属于当前视图；播放位置作为卡片状态单独保存。AI 可以从完整卡片状态完成相同的查询、选择与阅读，使用返回链接在自己的宿主打开。
-
-网页关闭后不执行后台提醒或采集。需要定时操作时，由用户正在使用的 AI 环境安排本地命令。
-
-## 卡片字段
-
-
-PR 使用独立的 `pullRequest` 快照；播客音频地址、带时间点的章节和文字稿、邮件附件（`files`）见字段字典。播放位置写入 `item.patch.values.playbackPosition`，以秒为单位，不改变阅读进度或已读状态。
-
-## Mac 本地性能追踪
-
-菜单栏「性能追踪」的使用、日志位置和指标口径见 [Mac 性能追踪与自动化测试](macos-performance.md)。
+Mac 连接测试账号，桌面状态自动测试使用内存合成后端。菜单栏性能追踪的使用、日志位置和指标口径见 [Mac 性能追踪与自动化测试](macos-performance.md)。

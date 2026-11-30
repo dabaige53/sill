@@ -42,7 +42,7 @@ jobs:
         run: npm run ci:verify:card-content
       - name: Run Swift tests without UI automation
         if: ${{ !cancelled() }}
-        run: npm run ci:test:apple
+        run: node tests/apple/run.ts
       - uses: ./.github/actions/swift-cache
         if: ${{ success() && steps.swift-cache.outputs.cache-hit != 'true' }}
         with:

@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import { copy } from "../../copy.ts";
 import { PanelViews as Panels } from "../../interactions/panels-components.tsx";
-import { LocalSync } from "../../services/local-sync.ts";
 import type { AppController } from "../app.ts";
 import { ConfirmActions } from "../cloud-views.tsx";
 import type { ActionHandler } from "./types.ts";
@@ -42,12 +41,6 @@ function syncDiscard(this: AppController) {
 	);
 }
 
-function syncDiscardConfirm(this: AppController) {
-	LocalSync.discard()
-		.then(() => this.closeNative())
-		.catch((error?: any) => this.alert(error.message));
-}
-
 function toastClose(this: AppController) {
 	this.hideToast();
 }
@@ -59,6 +52,5 @@ export const feedbackActions = {
 	"sync-retry": syncRetry,
 	"sync-export": syncExport,
 	"sync-discard": syncDiscard,
-	"sync-discard-confirm": syncDiscardConfirm,
 	"toast-close": toastClose,
 } satisfies Record<string, ActionHandler>;

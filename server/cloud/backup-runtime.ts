@@ -30,30 +30,47 @@ export class BackupRuntime {
 		return this.repo.rpc("sill_backup_operation", { op, p });
 	}
 	async list() {
-		return this.rpc("list");
+		const result = await this.rpc("list");
+		const targets = result.targets.map((target: any) => ({
+			...target,
+			retired: target.config.provider !== "r2",
+		}));
+		const retired = new Set(
+			targets.filter((target: any) => target.retired).map((target: any) => target.id),
+		);
+		return {
+			...result,
+			targets,
+			backups: result.backups.map((backup: any) => ({
+				...backup,
+				retired: retired.has(backup.targetId),
+			})),
+		};
 	}
-	async target(id: string) {
-		return this.rpc("target", { id: backupId.parse(id) });
+	async target(id: unknown) {
+		const target = await this.rpc("target", { id: backupId.parse(id) });
+		if (target.config.provider !== "r2") throw serviceError("backup_provider_retired", 410);
+		return target;
 	}
 	async provider(id: string): Promise<BackupProvider> {
 		const target = await this.target(id);
 		const key = await backupEncryptionKey(this.config.backupEncryptionKey);
 		const secret = JSON.parse(await openBackupSecret(key, this.owner, id, target.sealed));
-		return this.providerFactory(backupTarget.parse(target.config), secret, this.owner, this.config);
+		return this.providerFactory(backupTarget.parse(target.config), secret, this.owner);
 	}
 	async save(input: unknown) {
+		if (input && typeof input === "object" && "id" in input && input.id !== undefined)
+			await this.target(input.id);
+		if (input && typeof input === "object" && "provider" in input && input.provider === "webdav")
+			throw serviceError("backup_provider_retired", 410);
 		const data = backupSetup.parse(input);
-		const { id, username, password, accessKeyId, secretAccessKey, ...config } = data as any;
-		return this.saveTarget(
-			config,
-			data.provider === "webdav" ? { username, password } : { accessKeyId, secretAccessKey },
-			id,
-		);
+		const { id, accessKeyId, secretAccessKey, ...config } = data;
+		return this.saveTarget(config, { accessKeyId, secretAccessKey }, id);
 	}
 	async saveTarget(config: any, secret: any, existingId?: string) {
 		config = backupTarget.parse(config);
 		const key = await backupEncryptionKey(this.config.backupEncryptionKey);
-		const provider = this.providerFactory(config, secret, this.owner, this.config);
+		const provider = this.providerFactory(config, secret, this.owner);
 		await provider.check();
 		const id = existingId ? backupId.parse(existingId) : crypto.randomUUID();
 		return this.rpc("save_target", {

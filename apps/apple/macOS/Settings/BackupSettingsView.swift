@@ -25,10 +25,6 @@ struct BackupSettingsView: View {
   @Environment(\.backupRequest) private var request
   @Environment(\.backupRestored) private var restored
   @State private var model = BackupModel()
-  @State private var provider = "webdav"
-  @State private var endpoint = ""
-  @State private var username = ""
-  @State private var password = ""
   @State private var accountID = ""
   @State private var bucket = ""
   @State private var accessKey = ""
@@ -89,7 +85,8 @@ struct BackupSettingsView: View {
                 Icon("file", size: AppleMetrics.font18).foregroundStyle(AppleColors.secondary)
                 Text(backupDate(backup["createdAt"]?.string ?? ""))
                   .frame(maxWidth: .infinity, alignment: .leading)
-                Text(text(backup["status"]?.string ?? "pending"))
+                Text(
+                  text(model.isRetired(backup) ? "retired" : backup["status"]?.string ?? "pending"))
                   .font(.sans(AppleMetrics.font12)).foregroundStyle(AppleColors.secondary)
               }
               SettingLine {
@@ -122,6 +119,7 @@ struct BackupSettingsView: View {
                 }
                 .buttonStyle(TextLinkStyle(padded: false))
               }
+              .disabled(model.isRetired(backup))
             }
           }
           if let preview = model.preview {
@@ -160,7 +158,6 @@ struct BackupSettingsView: View {
         await model.run { try await model.refresh() }
       }
       .onDisappear {
-        password = ""
         secretKey = ""
         drafts.removeAll()
       }
@@ -174,7 +171,7 @@ struct BackupSettingsView: View {
         .padding(.bottom, AppleMetrics.space16)
       SettingsCard {
         SettingLine(first: true) {
-          if model.targets.isEmpty {
+          if model.activeTargets.isEmpty {
             Button {
               openEditor(.add)
             } label: {
@@ -189,21 +186,16 @@ struct BackupSettingsView: View {
             .focused($focusedField, equals: "addTarget")
           } else {
             Icon("folder", size: AppleMetrics.font20).foregroundStyle(AppleColors.secondary)
-            if model.targets.count == 1, let target = model.targets.first {
-              Text(
-                target["config"]?["endpoint"]?.string ?? "R2 · "
-                  + (target["config"]?["bucket"]?.string ?? "")
-              )
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .fixedSize(horizontal: false, vertical: true)
+            if model.activeTargets.count == 1, let target = model.activeTargets.first {
+              Text("R2 · " + (target["config"]?["bucket"]?.string ?? ""))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             } else {
               Picker(text("target"), selection: $model.selected) {
-                ForEach(model.targets.indices, id: \.self) { index in
-                  let target = model.targets[index]
-                  Text(
-                    target["config"]?["endpoint"]?.string ?? "R2 · "
-                      + (target["config"]?["bucket"]?.string ?? "")
-                  ).tag(target["id"]?.string ?? "")
+                ForEach(model.activeTargets.indices, id: \.self) { index in
+                  let target = model.activeTargets[index]
+                  Text("R2 · " + (target["config"]?["bucket"]?.string ?? ""))
+                    .tag(target["id"]?.string ?? "")
                 }
               }
               .labelsHidden()
@@ -222,7 +214,7 @@ struct BackupSettingsView: View {
           }
         }
         SettingLine {
-          if !model.targets.isEmpty {
+          if !model.activeTargets.isEmpty {
             Button {
               Task {
                 await model.run {
@@ -245,7 +237,23 @@ struct BackupSettingsView: View {
           .disabled(model.selected.isEmpty || model.restore != nil)
         }
       }
-      if !model.targets.isEmpty {
+      if !model.retiredTargets.isEmpty {
+        SettingsCard {
+          Text(text("retiredHint"))
+            .font(.sans(AppleMetrics.font13)).foregroundStyle(AppleColors.secondary)
+          ForEach(model.retiredTargets.indices, id: \.self) { index in
+            let target = model.retiredTargets[index]
+            SettingLine {
+              Text(
+                target["config"]?["endpoint"]?.string ?? target["config"]?["provider"]?.string ?? "")
+                .frame(maxWidth: .infinity, alignment: .leading)
+              Text(text("retired"))
+                .font(.sans(AppleMetrics.font12)).foregroundStyle(AppleColors.secondary)
+            }
+          }
+        }
+      }
+      if !model.activeTargets.isEmpty {
         Button {
           openEditor(.add)
         } label: {
@@ -271,22 +279,12 @@ struct BackupSettingsView: View {
         .accessibilityAddTraits(.isHeader)
       SettingsCard {
         SettingLine(first: true) {
-          SettingSegmented(
-            label: text("provider"), options: [("webdav", text("webdav")), ("r2", text("r2"))],
-            selection: provider
-          ) { provider = $0 }
-          .disabled(editor == .update)
+          Text(text("r2"))
         }
-        if provider == "webdav" {
-          field("endpoint", $endpoint)
-          field("username", $username)
-          secret("password", $password)
-        } else {
-          field("accountId", $accountID)
-          field("bucket", $bucket)
-          field("accessKeyId", $accessKey)
-          secret("secretAccessKey", $secretKey)
-        }
+        field("accountId", $accountID)
+        field("bucket", $bucket)
+        field("accessKeyId", $accessKey)
+        secret("secretAccessKey", $secretKey)
       }
       HStack(spacing: AppleMetrics.space16) {
         Spacer(minLength: 0)
@@ -301,10 +299,7 @@ struct BackupSettingsView: View {
       }
     }
     .onAppear {
-      focusedField =
-        editor == .update
-        ? (provider == "webdav" ? "username" : "accessKeyId")
-        : (provider == "webdav" ? "endpoint" : "accountId")
+      focusedField = editor == .update ? "accessKeyId" : "accountId"
     }
   }
 
@@ -312,18 +307,13 @@ struct BackupSettingsView: View {
     let context = mode == .add ? "add" : model.selected
     if context != formContext {
       drafts[formContext] = [
-        "provider": provider, "endpoint": endpoint, "username": username, "password": password,
         "accountId": accountID, "bucket": bucket, "accessKeyId": accessKey,
         "secretAccessKey": secretKey,
       ]
       let config = model.targets.first(where: { $0["id"]?.string == context })?["config"]
       let draft = drafts[context] ?? [:]
-      provider = draft["provider"] ?? config?["provider"]?.string ?? "webdav"
-      endpoint = draft["endpoint"] ?? config?["endpoint"]?.string ?? ""
       accountID = draft["accountId"] ?? config?["accountId"]?.string ?? ""
       bucket = draft["bucket"] ?? config?["bucket"]?.string ?? ""
-      username = draft["username"] ?? ""
-      password = draft["password"] ?? ""
       accessKey = draft["accessKeyId"] ?? ""
       secretKey = draft["secretAccessKey"] ?? ""
       formContext = context
@@ -358,29 +348,18 @@ struct BackupSettingsView: View {
   }
 
   private var valid: Bool {
-    let fields =
-      provider == "webdav"
-      ? [endpoint, username, password] : [accountID, bucket, accessKey, secretKey]
+    let fields = [accountID, bucket, accessKey, secretKey]
     return fields.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
   }
 
   private func save(_ update: Bool) async throws {
     guard valid else { return }
-    var fields: [String: JSONValue] =
-      provider == "webdav"
-      ? [
-        "provider": .string(provider), "endpoint": .string(endpoint), "username": .string(username),
-        "password": .string(password),
-      ]
-      : [
-        "provider": .string(provider), "accountId": .string(accountID), "bucket": .string(bucket),
-        "accessKeyId": .string(accessKey), "secretAccessKey": .string(secretKey),
-      ]
+    var fields: [String: JSONValue] = [
+      "provider": .string("r2"), "accountId": .string(accountID), "bucket": .string(bucket),
+      "accessKeyId": .string(accessKey), "secretAccessKey": .string(secretKey),
+    ]
     if update { fields["id"] = .string(model.selected) }
     let saved = try await model.call("/targets", "POST", .object(fields))
-    endpoint = ""
-    username = ""
-    password = ""
     accountID = ""
     bucket = ""
     accessKey = ""
@@ -396,7 +375,7 @@ struct BackupSettingsView: View {
     SettingRow(label: text(key)) {
       TextField(text(key), text: value).textFieldStyle(.plain).font(.sans(AppleMetrics.font13))
         .focused($focusedField, equals: key)
-        .disabled(editor == .update && ["endpoint", "accountId", "bucket"].contains(key))
+        .disabled(editor == .update && ["accountId", "bucket"].contains(key))
     }
   }
   private func secret(_ key: String, _ value: Binding<String>) -> some View {

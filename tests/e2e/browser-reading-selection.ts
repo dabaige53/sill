@@ -130,9 +130,9 @@ export async function runReadingSelection({
 		"Search keeps home unchanged and reaches archived cards with shared card components",
 		async (page?: any) => {
 			await page.addInitScript(() => {
-				const state = JSON.parse(localStorage.getItem("sill-v1"));
+				const state = JSON.parse(localStorage.getItem("sill-preview"));
 				state.items["old-01"].archived = true;
-				localStorage.setItem("sill-v1", JSON.stringify(state));
+				localStorage.setItem("sill-preview", JSON.stringify(state));
 			});
 			await page.reload();
 			await page.waitForFunction(() => window.__app);
@@ -238,9 +238,9 @@ export async function runReadingSelection({
 					`${id} remains on the desk despite reading or age`,
 				);
 			await page.addInitScript(() => {
-				const state = JSON.parse(localStorage.getItem("sill-v1"));
+				const state = JSON.parse(localStorage.getItem("sill-preview"));
 				state.items["old-01"].archived = true;
-				localStorage.setItem("sill-v1", JSON.stringify(state));
+				localStorage.setItem("sill-preview", JSON.stringify(state));
 			});
 			await page.reload();
 			await page.waitForFunction(() => window.__app);

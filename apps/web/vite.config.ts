@@ -7,7 +7,7 @@ import copy from "../../design-system/copy/zh-Hans.json" with { type: "json" };
 
 export const repositoryRoot = resolve(import.meta.dirname, "../..");
 const webRoot = resolve(repositoryRoot, "apps/web");
-const localApi = "http://127.0.0.1:4318";
+const developmentApi = process.env.SILL_DEV_API || "http://127.0.0.1:8787";
 const escapeHtml = (value: string) =>
 	value.replace(
 		/[&<>"']/g,
@@ -37,7 +37,7 @@ function pageMetadata(cloud: boolean): Plugin {
 		},
 		transformIndexHtml: {
 			order: "pre",
-			async handler(html, context) {
+			async handler(html) {
 				const paths: string[] = JSON.parse(
 					await readFile(resolve(webRoot, "styles/styles.json"), "utf8"),
 				);
@@ -45,7 +45,7 @@ function pageMetadata(cloud: boolean): Plugin {
 					(path) => `<link rel="stylesheet" href="/${path.replace(/^apps\/web\//, "")}">`,
 				);
 				if (cloud) links.push('<link rel="stylesheet" href="/cloud.css">');
-				// Local and cloud pages install alike; only the embedded MCP page strips this block.
+				// The embedded MCP page strips installation metadata.
 				const homeScreen = `<!-- home-screen:start -->
 <link rel="icon" type="image/png" sizes="256x256" href="/assets/sill-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="256x256" href="/assets/sill-icon.png">
@@ -64,11 +64,7 @@ function pageMetadata(cloud: boolean): Plugin {
 						escapeHtml(copy[cloud ? "web.pageTitle.cloud" : "web.pageTitle.local"]),
 					)
 					.replace("</head>", `${homeScreen}\n${links.join("\n")}\n</head>`)
-					.replace('src="/index.ts"', `src="/${cloud ? "cloud-entry.ts" : "index.ts"}"`)
-					.replace(
-						'window.__PAGE__="feed";',
-						`window.__PAGE__="feed";${context.server && !cloud ? "window.__QG_LOCAL__=true;window.__QG_RUNTIME__=true;" : ""}`,
-					);
+					.replace('src="/index.ts"', `src="/${cloud ? "cloud-entry.ts" : "index.ts"}"`);
 			},
 		},
 	};
@@ -135,19 +131,26 @@ export function webConfig({ cloud = false }: { cloud?: boolean } = {}): UserConf
 			strictPort: true,
 			allowedHosts: ["localhost"],
 			fs: { allow: [repositoryRoot] },
-			proxy: {
-				"/api/local": {
-					target: localApi,
-					changeOrigin: true,
-					configure(proxy) {
-						proxy.on("proxyReq", (request, incoming) => {
-							// Only the same-origin development page may forward browser writes.
-							if (incoming.headers.origin === "http://localhost:5173")
-								request.setHeader("Origin", localApi);
-						});
-					},
-				},
-			},
+			proxy: cloud
+				? Object.fromEntries(
+						["/api", "/auth", "/oauth", "/.well-known", "/health", "/reminders-worker.js"].map(
+							(path) => [
+								path,
+								{
+									target: developmentApi,
+									changeOrigin: true,
+									autoRewrite: true,
+									configure(proxy) {
+										proxy.on("proxyReq", (request, incoming) => {
+											if (incoming.headers.origin === "http://localhost:5173")
+												request.setHeader("Origin", developmentApi);
+										});
+									},
+								},
+							],
+						),
+					)
+				: undefined,
 		},
 		build: {
 			outDir: resolve(repositoryRoot, cloud ? "dist/cloud" : "dist/web"),
@@ -163,4 +166,4 @@ export function webConfig({ cloud = false }: { cloud?: boolean } = {}): UserConf
 	};
 }
 
-export default defineConfig(({ mode }) => webConfig({ cloud: mode === "cloud" }));
+export default defineConfig(({ mode }) => webConfig({ cloud: mode !== "preview" }));

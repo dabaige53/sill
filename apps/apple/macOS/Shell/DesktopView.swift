@@ -482,8 +482,6 @@ struct DesktopView: View {
           ExternalLink.open(url, workspace: workspace)
         }
       case .tag: panels.open(.editor([id]))
-      case .download:
-        if let card = workspace.model(id) { CalendarFile.save(card, workspace: workspace) }
       }
     }
     reader.onClosed = { origin in

@@ -30,5 +30,6 @@ Shell 不能写 claude.ai。`scripts/design-init.sh` 准备文件和计划，Cla
 有人在线上页面直接改了设计时，把改动拉回仓库：
 
 1. `action: "list"` 列出两份 Artifact 的文件，对照 `design-system/published.json` 找出线上新增或变化的文件（必要时 `action: "read"` 读取比较）。
-2. 映射：Design System 的 `project/<路径>` → `design-system/<路径>`；画布 `project/<画板>` → 「现行」页写到 `design-system/boards/`，「历史」页写到 `design-system/history/`；`project/canvas.json` 整份写到 `design-system/boards/canvas.json`。
-3. 运行 `scripts/design-init.sh build` 和 `check`，再按需要发布一次，让两边一致。
+2. 映射：Design System 的 `project/<路径>` → `design-system/<路径>`；画布只同步「现行」页到 `design-system/boards/`。对照本地 `canvas.json` 与发布计划核实文件，线上历史页、已退役探索原型和产品样式副本不写回仓库；旧版本从 Git 查阅。
+3. 合并 `project/canvas.json` 中现行画板的改动，保留本地已确认的删除决定；不整份覆盖索引，不恢复已移除的历史页。
+4. 运行 `scripts/design-init.sh build` 和 `check`，再按需要发布一次，让两边一致。

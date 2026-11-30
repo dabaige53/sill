@@ -13,9 +13,9 @@ export async function runRecoveryLayout({
 }) {
 	// @wu-test type=boundary | scope=settings navigation and removed imports | protects=Keep removed import and source controls out of settings
 	await scenario(
-		"Keyboard navigation reaches settings Add, persists a note, and exposes no removed source or import entries",
+		"Keyboard navigation reaches data settings and exposes no removed source or import entries",
 		async (page?: any) => {
-			// ADR 0033 removes sources and imports; the main rail has three destinations and Add stays in avatar settings.
+			// ADR 0033 removes sources and imports; the main rail retains home, AI and search.
 			const removed = page.locator(
 				'#file-input,[data-action="sources"],[data-action="source-toggle"],[data-action="import"],[data-action="import-run"],[data-action="import-toggle"],[data-action="settings-group"][data-extra="sources"]',
 			);
@@ -42,21 +42,16 @@ export async function runRecoveryLayout({
 	// @wu-test type=behavior | scope=archive recovery from empty feed | protects=prevent an empty feed from making archived cards inaccessible | debt=flaky
 	await scenario(
 		"Empty desk retains an actionable archive",
-		async (page?: any, apply?: any, origin?: any) => {
-			const state = (await fetch(`${origin}/api/local/state`).then((r?: any) => r.json())).state;
-			await apply([
-				...state.cards
-					.filter((c?: any) => c.id !== "article-01")
-					.map((c?: any) => ({ op: "card.delete", id: c.id })),
-				{
-					op: "item.patch",
-					id: "article-01",
-					values: { read: true, readAt: Date.now() - 10 * 86400000 },
-				},
-			]);
+		async (page?: any, applyItem?: any) => {
+			await page.evaluate(() => {
+				__app.withFeedAnchor(() => {
+					__store.state.cards = __store.state.cards.filter((card) => card.id === "article-01");
+					__store.patch("article-01", { read: true, readAt: Date.now() - 10 * 86400000 });
+				}, true);
+			});
 			// Reading and age do not archive a card; only the explicit action empties the desk.
 			await page.locator("[data-card=article-01]").waitFor();
-			await apply([{ op: "item.patch", id: "article-01", values: { archived: true } }]);
+			await applyItem("article-01", { archived: true });
 			await page.getByText("桌面上都处理完了", { exact: true }).waitFor();
 			await page.locator("[data-action=archive]").click();
 			await page.locator("[data-action=restore-card]").click();

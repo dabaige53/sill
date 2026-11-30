@@ -93,7 +93,7 @@ struct SettingsView: View {
 
   private var nav: some View {
     VStack(alignment: .leading, spacing: AppleMetrics.space2) {
-      ForEach(Group.allCases.filter { $0 != .backup || !workspace.isLocal }, id: \.self) { item in
+      ForEach(Group.allCases, id: \.self) { item in
         Button {
           PerformanceTrace.shared.event(
             .settingsChanged, values: ["index": Double(Group.allCases.firstIndex(of: item) ?? 0)])

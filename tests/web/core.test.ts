@@ -23,7 +23,7 @@ const bundle = buildSync({
 function fixture(raw: any = null, at: any = 1800000000000) {
 	let now = at;
 	const data = new Map<any, any>(
-		raw === null ? [] : [["sill-v1", typeof raw === "string" ? raw : JSON.stringify(raw)]],
+		raw === null ? [] : [["sill-preview", typeof raw === "string" ? raw : JSON.stringify(raw)]],
 	);
 	const nodes = new Map<any, any>();
 	const context = vm.createContext({
@@ -42,7 +42,7 @@ function fixture(raw: any = null, at: any = 1800000000000) {
 		structuredClone,
 		queueMicrotask,
 		matchMedia: () => ({ matches: false }),
-		window: { scrollTo() {} },
+		window: { __SILL_PREVIEW__: true, scrollTo() {} },
 		CSS: { escape: (value?: any) => String(value) },
 		document: {
 			head: { appendChild() {} },
