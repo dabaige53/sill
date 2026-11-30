@@ -242,6 +242,85 @@ test("a cover that loads under a card drawer or off screen shows without a fade"
 	}
 });
 
+// @wu-test type=regression | scope=Feed image loading | protects=Prioritize the first row without eagerly downloading the rest of the feed
+test("the first feed row requests its covers immediately and later rows remain lazy", () => {
+	const f = fixture();
+	try {
+		const { app, Store, w } = f;
+		Store.state.cards = Array.from({ length: 8 }, (_, i) => ({
+			id: `cover-${i}`,
+			type: "article",
+			title: `Synthetic cover ${i}`,
+			images: [`https://synthetic.test/cover-${i}.png`],
+		}));
+		app.filter = { type: "all", status: "all", query: "", tag: "" };
+		app.pendingCards = [];
+		app.openStacks = new Set();
+		app.pageLimit = 40;
+		let columns = 3;
+		app.layout = { geometry: () => ({ columns }) };
+		const render = () => {
+			w.ControllerTest.renderView(app.grid, app.deskView());
+			return [...app.grid.querySelectorAll("img.card-image")];
+		};
+		const desktop = render();
+		assert.equal(desktop.length, 8);
+		assert.deepEqual(
+			desktop.map((image) => image.getAttribute("loading")),
+			["eager", "eager", "eager", "lazy", "lazy", "lazy", "lazy", "lazy"],
+		);
+		assert.equal(desktop[0].getAttribute("fetchpriority"), "high");
+		assert.equal(desktop[3].getAttribute("fetchpriority"), "auto");
+		columns = 1;
+		const phone = render();
+		assert.equal(phone[0] === desktop[0], true, "changing priority keeps the image node");
+		assert.equal(phone.filter((image) => image.getAttribute("loading") === "eager").length, 1);
+	} finally {
+		f.dom.window.close();
+	}
+});
+
+// @wu-test type=regression | scope=Feed image loading | protects=Reveal fixed-size covers without repeated feed reflow or stale callbacks after replacing a source
+test("loaded covers do not reflow the feed and old completion cannot reveal a new source", () => {
+	const f = fixture();
+	try {
+		const { app, w } = f;
+		const frames: (() => void)[] = [];
+		w.requestAnimationFrame = (callback: () => void) => frames.push(callback);
+		app.loadedImages = new Set();
+		app.layout = { schedule: () => assert.fail("fixed-size cover loading must not reflow cards") };
+		w.document.body.classList.add("is-drawer-scaled");
+		app.grid.innerHTML = '<img class="card-image" src="https://synthetic.test/first.png">';
+		const image = app.grid.firstElementChild;
+		let complete = true;
+		let naturalWidth = 100;
+		Object.defineProperties(image, {
+			complete: { get: () => complete },
+			naturalWidth: { get: () => naturalWidth },
+		});
+		app.revealImages(app.grid);
+		image.src = "https://synthetic.test/second.png";
+		complete = false;
+		naturalWidth = 0;
+		for (let i = 0; i < 4; i++) app.revealImages(app.grid);
+		for (const frame of frames.splice(0)) frame();
+		assert.equal(image.classList.contains("is-loaded"), false);
+		assert.equal(app.loadedImages.size, 0, "the stale frame cannot cache either image as loaded");
+		complete = true;
+		naturalWidth = 200;
+		image.dispatchEvent(new w.Event("load"));
+		assert.equal(image.classList.contains("is-loaded"), true);
+		assert.deepEqual([...app.loadedImages], [image.src]);
+		image.src = "https://synthetic.test/removed.png";
+		app.revealImages(app.grid);
+		image.remove();
+		for (const frame of frames.splice(0)) frame();
+		assert.equal(app.loadedImages.has(image.src), false, "unmounted covers do no reveal work");
+	} finally {
+		f.dom.window.close();
+	}
+});
+
 // @wu-test type=behavior | scope=task completion in card detail | protects=Preserve detail, focus and scroll while toggling a task
 test("task completion retains the detail, toolbar, checklist focus and scroll", () => {
 	const f = fixture();

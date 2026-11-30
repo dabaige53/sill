@@ -24,6 +24,7 @@ export interface CardViewOptions {
 	state?: Record<string, any>;
 	passive?: boolean;
 	compact?: boolean;
+	priorityImages?: boolean;
 	now?: number;
 	taskPreviewOrder?: string[];
 }
@@ -32,6 +33,7 @@ export interface Context {
 	tasks: Card[];
 	taskPreviewOrder: string[];
 	passive: boolean;
+	priorityImages: boolean;
 	now: number;
 }
 export interface BlockProps {
@@ -326,7 +328,15 @@ export function DetailSummary({ card }: { card: Card }) {
 		</section>
 	);
 }
-export function Cover({ card: c, children }: { card: Card; children?: ReactNode }) {
+export function Cover({
+	card: c,
+	children,
+	priority = false,
+}: {
+	card: Card;
+	children?: ReactNode;
+	priority?: boolean;
+}) {
 	const image = cardCover(c);
 	return (
 		<div className="card-cover" style={{ background: AssetTones[image] || "var(--surface)" }}>
@@ -337,8 +347,10 @@ export function Cover({ card: c, children }: { card: Card; children?: ReactNode 
 					src={assetURL(image)}
 					alt=""
 					draggable={false}
-					loading="lazy"
+					loading={priority ? "eager" : "lazy"}
+					fetchPriority={priority ? "high" : "auto"}
 					decoding="async"
+					referrerPolicy="no-referrer"
 				/>
 			)}
 			{children}

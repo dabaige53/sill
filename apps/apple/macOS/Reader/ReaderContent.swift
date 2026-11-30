@@ -253,7 +253,7 @@ struct ReaderContent: View {
     switch entry.name {
     case "cover":
       if page, card.cover != nil, entry.string("preview") != "hoist" {
-        CoverImage(name: card.cover)
+        CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels)
           .aspectRatio(16 / 9, contentMode: .fit)
           .frame(maxWidth: .infinity)
           .clipShape(
@@ -396,10 +396,10 @@ struct ReaderContent: View {
       Color.clear
         .aspectRatio(AppleMetrics.readerCoverRatio, contentMode: .fit)
         .frame(maxWidth: .infinity)
-        .overlay { CoverImage(name: card.cover) }
+        .overlay { CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels) }
         .clipShape(RoundedRectangle(cornerRadius: AppleMetrics.previewCoverRadius))
     } else {
-      CoverImage(name: card.cover)
+      CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels)
         .frame(height: AppleMetrics.space220)
         .frame(maxWidth: .infinity)
         .clipped()

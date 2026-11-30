@@ -63,12 +63,26 @@ struct MasonryLayout: Layout {
     var geometry: ColumnGeometry?
     var minimums: [String: CGFloat] = [:]
     var measuredWidth: CGFloat = 0
+    var measuredAppearance: ContentAppearance?
+    var measuredPadding: CGFloat?
     var measuredHeights: [CGFloat] = []
 
     mutating func height(_ measured: CGFloat, for id: String) -> CGFloat {
       let height = max(measured, minimums[id] ?? 0)
       if !id.isEmpty { minimums[id] = height }
       return height
+    }
+
+    mutating func prepare(_ geometry: ColumnGeometry) {
+      guard
+        measuredWidth != geometry.columnWidth || measuredAppearance != geometry.appearance
+          || measuredPadding != geometry.paddingScale
+      else { return }
+      minimums.removeAll()
+      measuredHeights.removeAll(keepingCapacity: true)
+      measuredWidth = geometry.columnWidth
+      measuredAppearance = geometry.appearance
+      measuredPadding = geometry.paddingScale
     }
   }
 
@@ -101,11 +115,7 @@ struct MasonryLayout: Layout {
   }
 
   private func measure(_ subviews: Subviews, _ cache: inout Cache) {
-    if cache.measuredWidth != geometry.columnWidth {
-      cache.minimums.removeAll()
-      cache.measuredHeights.removeAll(keepingCapacity: true)
-      cache.measuredWidth = geometry.columnWidth
-    }
+    cache.prepare(geometry)
     let ids = Set(subviews.map { $0[FeedItemID.self] })
     cache.minimums = cache.minimums.filter { ids.contains($0.key) }
     let columns = Swift.max(1, geometry.columns)

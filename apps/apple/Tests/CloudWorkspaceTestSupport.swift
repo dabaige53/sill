@@ -75,4 +75,15 @@ extension CloudWorkspaceTests {
     default: return nil
     }
   }
+
+  func withSession(
+    _ workspace: JSONValue, request: URLRequest, owner: String = "synthetic-owner"
+  ) -> JSONValue {
+    guard request.value(forHTTPHeaderField: "X-Sill-Session") == "1" else { return workspace }
+    var value = workspace
+    value["session"] = .object([
+      "userId": .string(owner), "workspaceRead": .bool(true), "workspaceWrite": .bool(true),
+    ])
+    return value
+  }
 }

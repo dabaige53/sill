@@ -1,10 +1,12 @@
 # 浏览器端
 
-更新：2026-11-29。现行运行代码；通用规则见 [代码规范](../../docs/agent/code-standards.md)。
+更新：2026-11-30。现行运行代码；通用规则见 [代码规范](../../docs/agent/code-standards.md)。
 
 `cloud-entry.ts` 是产品与默认开发入口，`index.ts` 仅启动合成界面预览。两者共用同一套卡片、状态与交互模块；模块通过 ES imports 声明依赖。预览不提供独立本地工作区或 HTTP 数据服务。
 
 `data/assets.ts` 统一解析图片地址，四份 `data/artwork-*.ts` 分别保存原有 WebP 素材。手机样式按 `phone.css`（页面与导航）、`phone-details.css`（详情与设置）、`phone-search.css`（搜索）和 `phone-overrides.css`（最终覆盖）依次加载；顺序只在 `styles/styles.json` 维护。
+
+普通 Web/PWA 首次读取和轮询在一次工作区请求中取得当前会话与卡片；MCP 内嵌页面仍由宿主管理会话。信息流按实际列数优先请求首行图片，后续图片由浏览器懒加载。封面已预留尺寸，完成加载只更新显现，不重新测量信息流。连续窗口或容器缩放按最新宽度逐帧布局，不重播卡片位移与正文淡入。
 
 `views/app.ts` 保留状态和公开入口，`views/app-*.ts` 按启动、信息流、选择、弹层、反馈、卡片动作、采集、堆叠与输入拆分方法；`app-types.ts` 保存共用类型。方法仍安装到原控制器的原型上。设置保存与重绘位于 `views/settings-controller.ts`，详情打开和定位位于 `views/preview-controller.ts`。`views/actions/` 按导航筛选、卡片、多选、设置、外链交接、提醒媒体、反馈恢复分组；`action()` 只按原名称分发。
 

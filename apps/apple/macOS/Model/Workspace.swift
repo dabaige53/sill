@@ -42,6 +42,8 @@ import SillKit
   @ObservationIgnored private(set) var backend: (any WorkspaceBackend)?
   @ObservationIgnored private var acceptChain: Task<Void, Never>?
   @ObservationIgnored private var generation = 0
+  @ObservationIgnored private var pendingPreferences: [String: (token: UUID, value: JSONValue)] =
+    [:]
   @ObservationIgnored lazy var recorder = ActivityRecorder(workspace: self)
   @ObservationIgnored var catalogChanged: (() -> Void)?
   @ObservationIgnored var sessionCleared: (() -> Void)?
@@ -164,8 +166,7 @@ import SillKit
     for id in diff.removed { items[id] = nil }
     baseline = .init(raw: diff.raw, items: items, order: diff.order)
     storedPreferences = diff.preferences
-    let next = Preferences(diff.preferences)
-    if next != preferences { preferences = next }
+    drawPreferences()
     if diff.catalogChanged {
       catalogVersion += 1
       catalogChanged?()
@@ -243,7 +244,38 @@ import SillKit
   }
 
   func setPreference(_ key: String, _ value: JSONValue, completion: ((Bool) -> Void)? = nil) {
-    write([.preferences([key: value])], completion: completion)
+    setPreferences([key: value], completion: completion)
+  }
+
+  /// Layout changes draw immediately. Receipts replace only the preview that produced them;
+  /// a newer choice stays visible while its own write waits in the existing serial queue.
+  func setPreferences(_ values: [String: JSONValue], completion: ((Bool) -> Void)? = nil) {
+    guard phase == .ready, !values.isEmpty else {
+      completion?(false)
+      return
+    }
+    let token = UUID()
+    let session = generation
+    for (key, value) in values { pendingPreferences[key] = (token, value) }
+    drawPreferences()
+    write([.preferences(values)]) { [weak self] success in
+      guard let self, self.generation == session else {
+        completion?(false)
+        return
+      }
+      for key in values.keys where self.pendingPreferences[key]?.token == token {
+        self.pendingPreferences[key] = nil
+      }
+      self.drawPreferences()
+      completion?(success)
+    }
+  }
+
+  private func drawPreferences() {
+    var values = storedPreferences
+    for (key, change) in pendingPreferences { values[key] = change.value }
+    let next = Preferences(values)
+    if next != preferences { preferences = next }
   }
 
   // MARK: Card actions (Web `views/actions`)
@@ -507,12 +539,14 @@ import SillKit
     revision = 0
     seconds = 0
     storedPreferences = [:]
+    pendingPreferences = [:]
     preferences = Preferences()
     notice = nil
     catalogVersion += 1
   }
 
   func signOutLocally(preservingReminders: Bool = false) {
+    RemoteImageLoader.shared.clear()
     preservesUnresolvedReminders = preservingReminders
     clearSnapshot()
     phase = .signedOut

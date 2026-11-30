@@ -289,16 +289,29 @@ export async function loadCloudOnce({ initial = false, quiet = false }: any = {}
 		writeVersion = Cloud.writeVersion;
 	let checkingSession = true;
 	try {
-		const session = await cloudApi("/auth/session");
-		checkingSession = false;
-		const value = await cloudApi("/api/v1/workspace", {
-			headers: {
-				"X-Sill-Owner": session.userId,
-				...(sync.baseline && sync.owner === session.userId && !sync.suspended
-					? { "X-Sill-Revision": String(sync.revision) }
-					: {}),
-			},
-		});
+		let session: any, value: any;
+		if (window.__SILL_HOST__) {
+			// The host owns its tool session; keep its explicit owner handoff.
+			session = await cloudApi("/auth/session");
+			checkingSession = false;
+			value = await cloudApi("/api/v1/workspace", {
+				headers: { "X-Sill-Owner": session.userId },
+			});
+		} else {
+			// Read identity and cards together instead of delaying every image by a session round trip.
+			value = await cloudApi("/api/v1/workspace", {
+				headers: {
+					"X-Sill-Session": "1",
+					...(Cloud.user && sync.baseline && sync.owner === Cloud.user && !sync.suspended
+						? { "X-Sill-Revision": String(sync.revision) }
+						: {}),
+				},
+			});
+			session = value.session;
+			if (!session?.userId || (Cloud.user && session.userId !== Cloud.user))
+				throw Object.assign(new Error(messages.forbidden), { status: 403, code: "forbidden" });
+			checkingSession = false;
+		}
 		if (epoch !== Cloud.epoch || writeVersion !== Cloud.writeVersion) return false;
 		Cloud.connectionError = false;
 		Cloud.scopes = session.scopes || null;

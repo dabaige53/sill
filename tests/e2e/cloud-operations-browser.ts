@@ -51,6 +51,11 @@ try {
 	const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 	const errors: string[] = [];
 	page.on("pageerror", (e) => errors.push(e.message));
+	const startupReads: string[] = [];
+	page.on("request", (request) => {
+		const path = new URL(request.url()).pathname;
+		if (["/auth/session", "/api/v1/workspace"].includes(path)) startupReads.push(path);
+	});
 	await page.goto(fixture.config.appOrigin + "/auth/login");
 	await page.evaluate(async () => {
 		const r = await fetch("/auth/password", {
@@ -62,6 +67,8 @@ try {
 	});
 	await page.reload();
 	await page.locator("body.cloud-signed-in").waitFor();
+	// @wu-test type=integration | scope=cloud startup | protects=Do not delay the first cards behind a separate session request
+	assert.deepEqual(startupReads, ["/api/v1/workspace"]);
 	// @wu-test type=integration | scope=cloud | protects=Avoid writes for unchanged prefs
 	// A freshly loaded workspace is already saved, even before the first mutation.
 	await page.waitForFunction(() => __app.grid.dataset.sync === "saved");
@@ -351,7 +358,7 @@ try {
 	});
 	assert.equal(await page.locator('[data-action="selected-bookmark"]').isVisible(), true);
 	const requestsBeforeExpiry = batchRequests.length;
-	await page.route("**/auth/session", (route) =>
+	await page.route("**/api/v1/workspace", (route) =>
 		route.fulfill({
 			status: 401,
 			contentType: "application/json",
@@ -377,7 +384,7 @@ try {
 	// @wu-test type=boundary | scope=cloud | protects=Hide expired account drafts
 	// Retained search snapshots and local AI drafts are account-bound, including hidden menu clones.
 	for (const view of ["preview", "ai"]) {
-		await page.unroute("**/auth/session");
+		await page.unroute("**/api/v1/workspace");
 		await page.reload();
 		await page.locator("body.cloud-signed-in").waitFor();
 		await saved();
@@ -408,7 +415,7 @@ try {
 		assert.equal(await page.locator("#search-background").count(), 1);
 		assert.ok((await page.locator("#search-background [data-card]").count()) > 0);
 		const before = batchRequests.length;
-		await page.route("**/auth/session", (route) =>
+		await page.route("**/api/v1/workspace", (route) =>
 			route.fulfill({
 				status: 401,
 				contentType: "application/json",

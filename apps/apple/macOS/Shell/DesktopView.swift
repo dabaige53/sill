@@ -110,6 +110,7 @@ struct DesktopView: View {
         // Over an open detail too (Web moves `#toast` into the dialog).
         Toast(hidden: drag.active)
       }
+      .environment(\.imageViewport, CGRect(origin: .zero, size: proxy.size))
       .ignoresSafeArea(edges: .top)
     }
     .coordinateSpace(name: "card-workspace")

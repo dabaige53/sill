@@ -26,7 +26,6 @@ struct SettingsView: View {
   @Environment(Account.self) private var account
   @Environment(Panels.self) private var panels
   @State private var group = Group.desk
-  @State private var pending: [String: (value: JSONValue, count: Int)] = [:]
 
   var body: some View {
     GeometryReader { bounds in
@@ -158,7 +157,7 @@ struct SettingsView: View {
               ("away", Copy.text("web.settings.newContentHint.awayFromTop")),
               ("off", Copy.text("web.settings.newContentHint.off")),
             ],
-            selection: string("newHint", preferences.newHint.rawValue)
+            selection: preferences.newHint.rawValue
           ) { set("newHint", .string($0)) }
         }
       }
@@ -167,7 +166,7 @@ struct SettingsView: View {
   }
 
   private var look: some View {
-    let preferences = layoutPreferences
+    let preferences = workspace.preferences
     let theme = Copy.text("web.settings.theme.label")
     let width = Copy.text("web.settings.cardWidth.label")
     return VStack(alignment: .leading, spacing: AppleMetrics.space16) {
@@ -180,7 +179,7 @@ struct SettingsView: View {
               ("light", Copy.text("web.settings.theme.light")),
               ("dark", Copy.text("web.settings.theme.dark")),
             ],
-            selection: string("theme", preferences.theme.rawValue)
+            selection: preferences.theme.rawValue
           ) { set("theme", .string($0), announce: true) }
         }
         SettingRow(label: width) {
@@ -191,7 +190,7 @@ struct SettingsView: View {
               ("standard", Copy.text("web.settings.cardWidth.standard")),
               ("roomy", Copy.text("web.settings.cardWidth.roomy")),
             ],
-            selection: string("density", preferences.density.rawValue)
+            selection: preferences.density.rawValue
           ) { set("density", .string($0), announce: true) }
         }
         layoutRow(
@@ -224,12 +223,6 @@ struct SettingsView: View {
       Button(Copy.text("web.settings.layout.reset")) { resetLayout() }
         .buttonStyle(.plain).foregroundStyle(AppleColors.accent)
     }
-  }
-
-  private var layoutPreferences: Preferences {
-    var values = workspace.storedPreferences
-    for (key, entry) in pending { values[key] = entry.value }
-    return Preferences(values)
   }
 
   private func layoutLabel(_ key: String) -> some View {
@@ -284,11 +277,6 @@ struct SettingsView: View {
 
   // MARK: Values
 
-  private func bool(_ key: String, _ stored: Bool) -> Bool { pending[key]?.value.bool ?? stored }
-  private func string(_ key: String, _ stored: String) -> String {
-    pending[key]?.value.string ?? stored
-  }
-
   private func switchRow(
     _ label: String, _ key: String, _ stored: Bool, first: Bool = false
   ) -> some View {
@@ -302,7 +290,7 @@ struct SettingsView: View {
     let text = Copy.text(label)
     return SettingRow(label: text, first: first) {
       extra()
-      SettingSwitch(label: text, on: bool(key, stored)) { set(key, .bool($0)) }
+      SettingSwitch(label: text, on: stored) { set(key, .bool($0)) }
     }
   }
 
@@ -313,16 +301,7 @@ struct SettingsView: View {
   }
 
   private func setValues(_ values: [String: JSONValue], announce: Bool = false) {
-    for (key, value) in values { pending[key] = (value, (pending[key]?.count ?? 0) + 1) }
-    workspace.write([.preferences(values)]) { done in
-      for key in values.keys {
-        guard let entry = pending[key] else { continue }
-        if !done || entry.count <= 1 {
-          pending[key] = nil
-        } else {
-          pending[key] = (entry.value, entry.count - 1)
-        }
-      }
+    workspace.setPreferences(values) { done in
       if done, announce {
         AccessibilityNotification.Announcement(Copy.text("web.app.434203a723b4")).post()
       }

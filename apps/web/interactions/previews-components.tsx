@@ -119,6 +119,8 @@ function coverImage(c: PreviewCard) {
 		<div className={"preview-cover"}>
 			<img
 				referrerPolicy="no-referrer"
+				decoding="async"
+				fetchPriority="high"
 				onError={(event) => {
 					event.currentTarget.style.opacity = "0";
 				}}

@@ -173,3 +173,119 @@ test("phone reflow lays out immediately and cancels a running desktop FLIP", asy
 		dom.window.close();
 	}
 });
+
+// @wu-test type=behavior | scope=Live feed resizing | protects=Keep cards at the current width without replaying motion or losing focus
+test("live resizing uses the latest width once per frame and preserves the active card", async () => {
+	const { JSDOM } = await import("jsdom");
+	const { FeedLayout } = await import("../../apps/web/interactions/layout.ts");
+	const { MotionEngine } = await import("../../apps/web/interactions/motion.ts");
+	const dom = new JSDOM(
+		'<div id="feed-grid">' +
+			'<article class="feed-item"><input value="draft"></article>'.repeat(4) +
+			"</div>",
+	);
+	const frames = new Map<number, FrameRequestCallback>();
+	let frameId = 0;
+	let notifyResize: (entries: { contentRect: { width: number } }[]) => void;
+	const globals = {
+		window: dom.window,
+		document: dom.window.document,
+		getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+		requestAnimationFrame: (callback: FrameRequestCallback) => {
+			frames.set(++frameId, callback);
+			return frameId;
+		},
+		ResizeObserver: class {
+			constructor(callback: typeof notifyResize) {
+				notifyResize = callback;
+			}
+			observe() {}
+		},
+	};
+	const previous = Object.fromEntries(
+		Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+	);
+	for (const [key, value] of Object.entries(globals))
+		Object.defineProperty(globalThis, key, { configurable: true, value });
+	const originalFlip = MotionEngine.flip;
+	let flips = 0;
+	MotionEngine.flip = () => flips++;
+	try {
+		const grid = dom.window.document.querySelector("#feed-grid") as HTMLElement;
+		const cards = [...grid.children] as HTMLElement[];
+		const input = cards[0].querySelector("input")!;
+		let width = 1200;
+		let measurements = 0;
+		Object.defineProperty(grid, "clientWidth", { get: () => width });
+		for (const card of cards)
+			Object.defineProperty(card, "offsetHeight", {
+				get: () => {
+					measurements++;
+					return 120;
+				},
+			});
+		const layout = new FeedLayout(grid);
+		layout.layout();
+		input.focus();
+		input.setSelectionRange(1, 3);
+		let cancelled = false;
+		MotionEngine.layoutAnimations.set(cards[0], { cancel: () => (cancelled = true) });
+		let fadeCancelled = false;
+		MotionEngine.layoutFades.set(cards[0], { cancel: () => (fadeCancelled = true) });
+		let unrelatedCancelled = false;
+		MotionEngine.contentAnimations.set(input, { cancel: () => (unrelatedCancelled = true) });
+		measurements = 0;
+		layout.schedule(true);
+		for (const nextWidth of [1100, 1000, 900]) {
+			width = nextWidth;
+			dom.window.innerWidth = nextWidth + 24;
+			dom.window.dispatchEvent(new dom.window.Event("resize"));
+			notifyResize([{ contentRect: { width } }]);
+		}
+		layout.schedule(true);
+		assert.equal(frames.size, 1, "resize bursts should share one paint");
+		const paint = () => {
+			const pending = [...frames.values()];
+			frames.clear();
+			for (const callback of pending) callback(0);
+		};
+		paint();
+		assert.equal(measurements, cards.length, "each card is measured once at the latest width");
+		assert.equal(cards[0].style.width, "438px");
+		assert.equal(cards[3].style.left, "462px");
+		assert.equal(cards[3].style.top, "144px");
+		assert.equal(cancelled, true, "the previous layout animation must release the card");
+		assert.equal(fadeCancelled, true, "the previous width fade must release the card text");
+		assert.equal(unrelatedCancelled, false, "resizing must preserve unrelated feedback");
+		assert.equal(flips, 0, "live resizing must not restart movement or content fades");
+		notifyResize([{ contentRect: { width } }]);
+		assert.equal(frames.size, 0, "the observer must not repeat a completed resize");
+
+		width = 840;
+		notifyResize([{ contentRect: { width } }]);
+		paint();
+		assert.equal(cards[0].style.width, "408px", "embedded container changes also render");
+		layout.schedule(true);
+		paint();
+		assert.equal(flips, cards.length, "ordinary content reordering still animates");
+		flips = 0;
+		width = 358;
+		dom.window.innerWidth = 390;
+		dom.window.dispatchEvent(new dom.window.Event("resize"));
+		paint();
+		assert.equal(cards[3].style.left, "0px");
+		assert.equal(cards[3].style.top, "432px");
+		assert.equal(flips, 0);
+		assert.equal(grid.firstElementChild, cards[0]);
+		assert.equal(dom.window.document.activeElement, input);
+		assert.equal(input.value, "draft");
+		assert.deepEqual([input.selectionStart, input.selectionEnd], [1, 3]);
+	} finally {
+		MotionEngine.flip = originalFlip;
+		for (const [key, descriptor] of Object.entries(previous)) {
+			if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+			else Reflect.deleteProperty(globalThis, key);
+		}
+		dom.window.close();
+	}
+});

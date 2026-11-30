@@ -173,9 +173,9 @@ function fileIcon(name: string, size: number) {
 const topMedia = new Set(["cover", "videoCover", "mosaic"]);
 
 const blocks: Record<string, Block> = {
-	cover: (c) => (cardCover(c) ? <Cover card={c} /> : null),
+	cover: (c, ctx) => (cardCover(c) ? <Cover card={c} priority={ctx.priorityImages} /> : null),
 	videoCover: (c, ctx) => (
-		<Cover card={c}>
+		<Cover card={c} priority={ctx.priorityImages}>
 			<span className="media-play-mark" aria-hidden="true">
 				<Icon name="play" size={20} />
 			</span>
@@ -187,7 +187,7 @@ const blocks: Record<string, Block> = {
 			</div>
 		</Cover>
 	),
-	mosaic: (c) => {
+	mosaic: (c, ctx) => {
 		const photos = c.images || [];
 		return (
 			<div className={`card-cover photo-grid n${Math.min(3, photos.length)}`}>
@@ -199,8 +199,10 @@ const blocks: Record<string, Block> = {
 						src={assetURL(p)}
 						alt=""
 						draggable={false}
-						loading="lazy"
+						loading={ctx.priorityImages ? "eager" : "lazy"}
+						fetchPriority={ctx.priorityImages ? "high" : "auto"}
 						decoding="async"
+						referrerPolicy="no-referrer"
 						style={{ background: AssetTones[p] }}
 					/>
 				))}

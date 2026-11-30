@@ -54,6 +54,8 @@ export function feedView(
 	for (const [key, list] of stacks) for (const c of list) inStack.set(c.id, key);
 	const views: ReactNode[] = [],
 		done = new Set<string>();
+	// Start the visible top row before native lazy-loading waits for the masonry layout.
+	const firstRow = app.layout?.geometry?.().columns ?? 1;
 	for (const card of cards) {
 		const key = inStack.get(card.id);
 		if (!key) {
@@ -63,6 +65,7 @@ export function feedView(
 					card={card}
 					options={{
 						now: app.feedNow,
+						priorityImages: views.length < firstRow,
 						taskPreviewOrder: app.preserveFeed
 							? [
 									...app.grid.querySelectorAll<HTMLElement>(
@@ -81,7 +84,12 @@ export function feedView(
 		done.add(key);
 		views.push(
 			app.openStacks.has(key) ? (
-				<OpenStackView key={key} stackKey={key} cards={stacks.get(key)!} />
+				<OpenStackView
+					key={key}
+					stackKey={key}
+					cards={stacks.get(key)!}
+					priorityImages={views.length < firstRow}
+				/>
 			) : (
 				<StackView key={key} stackKey={key} cards={stacks.get(key)!} />
 			),

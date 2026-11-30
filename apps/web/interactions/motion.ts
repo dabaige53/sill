@@ -28,6 +28,7 @@ const MotionEngine: Record<string, any> = {
 	detailTransitions: new WeakMap(),
 	panelTasks: new WeakMap(),
 	layoutAnimations: new WeakMap(),
+	layoutFades: new WeakMap(),
 	visibilityAnimations: new WeakMap(),
 	contentAnimations: new WeakMap(),
 	layerFades: new WeakMap(),
@@ -418,7 +419,16 @@ const MotionEngine: Record<string, any> = {
 		const now = newRect || el.getBoundingClientRect(),
 			x = oldRect.left - now.left,
 			y = oldRect.top - now.top;
-		if (Math.abs(oldRect.width - now.width) > 1) this.fade(el.querySelector(".card-body") || el);
+		if (Math.abs(oldRect.width - now.width) > 1) {
+			const fade = this.fade(el.querySelector(".card-body") || el);
+			if (fade) {
+				this.layoutFades.set(el, fade);
+				const clear = () => {
+					if (this.layoutFades.get(el) === fade) this.layoutFades.delete(el);
+				};
+				fade.finished.then(clear, clear);
+			}
+		}
 		if (Math.abs(x) + Math.abs(y) > 1)
 			this.layoutAnimations.set(
 				el,

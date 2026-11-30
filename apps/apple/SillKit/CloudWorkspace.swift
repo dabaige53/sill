@@ -72,8 +72,7 @@ public actor CloudWorkspace {
     _ = try await request(
       "/auth/password", method: "POST",
       body: .object(["email": .string(email), "password": .string(password)]))
-    try await identify()
-    return try await fetchWorkspace()
+    return try await fetchSessionWorkspace()
   }
 
   public func requestLoginLink(email: String, setupPassword: Bool = false) async throws -> JSONValue
@@ -115,8 +114,7 @@ public actor CloudWorkspace {
     displayName = ""
     _ = try await request(
       callback.url!.path + "?" + callback.percentEncodedQuery!, nativeCallback: true)
-    try await identify()
-    return try await fetchWorkspace()
+    return try await fetchSessionWorkspace()
   }
 
   public func setPassword(password: String) async throws -> CloudWorkspaceState {
@@ -166,8 +164,7 @@ public actor CloudWorkspace {
       return nil
     }
     do {
-      try await identify()
-      return try await fetchWorkspace()
+      return try await fetchSessionWorkspace()
     } catch CloudWorkspaceError.unauthenticated {
       return nil
     }
@@ -270,9 +267,24 @@ public actor CloudWorkspace {
 
   private func identify() async throws {
     let identity = try await request("/auth/session")
+    try acceptIdentity(identity)
+  }
+
+  private func acceptIdentity(_ identity: JSONValue) throws {
     guard let id = identity["userId"]?.string, !id.isEmpty,
       identity["workspaceRead"]?.bool == true
-    else { throw CloudWorkspaceError.unauthenticated }
+    else {
+      owner = nil
+      displayName = ""
+      known = nil
+      throw CloudWorkspaceError.unauthenticated
+    }
+    if let owner, owner != id {
+      self.owner = nil
+      displayName = ""
+      known = nil
+      throw CloudWorkspaceError.service("forbidden", 403)
+    }
     if owner != id {
       pending = nil
       known = nil
@@ -280,6 +292,19 @@ public actor CloudWorkspace {
     owner = id
     displayName = identity["name"]?.string ?? identity["email"]?.string ?? ""
     needsPasswordSetup = cookies["__Host-sill-password-setup"] == "1"
+  }
+
+  /// Startup binds the account and its workspace in one authenticated response. An older server
+  /// omits session metadata; discard that unbound workspace and repeat the owner-checked read.
+  private func fetchSessionWorkspace() async throws -> CloudWorkspaceState {
+    var json = try await request("/api/v1/workspace", includeSession: true)
+    guard let identity = json["session"] else {
+      try await identify()
+      return try await fetchWorkspace()
+    }
+    try acceptIdentity(identity)
+    json["session"] = nil
+    return try state(json)
   }
   /// A conditional read sends the known revision; the server then answers "unchanged" without
   /// the cards, instead of the whole workspace every few seconds.
@@ -348,7 +373,8 @@ public actor CloudWorkspace {
 
   private func request(
     _ path: String, method: String = "GET", body: JSONValue? = nil,
-    key: String? = nil, nativeCallback: Bool = false, revision: Int? = nil
+    key: String? = nil, nativeCallback: Bool = false, revision: Int? = nil,
+    includeSession: Bool = false
   ) async throws -> JSONValue {
     guard let target = URL(string: path, relativeTo: origin)?.absoluteURL,
       target.scheme == origin.scheme, target.host == origin.host, target.port == origin.port,
@@ -363,6 +389,7 @@ public actor CloudWorkspace {
     if let owner { request.setValue(owner, forHTTPHeaderField: "X-Sill-Owner") }
     if let key { request.setValue(key, forHTTPHeaderField: "Idempotency-Key") }
     if let revision { request.setValue(String(revision), forHTTPHeaderField: "X-Sill-Revision") }
+    if includeSession { request.setValue("1", forHTTPHeaderField: "X-Sill-Session") }
     pruneCookies()
     if !cookies.isEmpty {
       request.setValue(

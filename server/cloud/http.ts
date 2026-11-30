@@ -510,7 +510,7 @@ export function createSillRuntime(
 					throw serviceError("forbidden");
 				if (path === "/api/v1/backups" || path.startsWith("/api/v1/backups/"))
 					return await backupHttp(request, { client, principal }, repository, config);
-				return await contentHttp(request, repository);
+				return await contentHttp(request, repository, principal.userId);
 			}
 			if (request.method === "GET" && path === "/") {
 				const etag = await shellTag;

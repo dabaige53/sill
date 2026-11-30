@@ -26,6 +26,7 @@ class FeedLayout {
 	declare container: any;
 	declare frame: any;
 	declare animateNext: any;
+	declare resizeNext: boolean;
 	declare onResize: any;
 	declare observedWidth: any;
 	declare observer: any;
@@ -34,15 +35,20 @@ class FeedLayout {
 		this.container = container;
 		this.frame = 0;
 		this.animateNext = false;
-		this.onResize = () => this.schedule(true);
+		this.resizeNext = false;
+		// A live resize follows the viewport; replaying FLIP makes cards trail the pointer
+		// and restarts their content fade for every new width.
+		this.onResize = () => {
+			this.resizeNext = true;
+			this.schedule(false);
+		};
 		window.addEventListener("resize", this.onResize, { passive: true });
 		// Embedded workspaces can resize without a window resize event.
 		this.observedWidth = container.clientWidth;
 		this.observer = new ResizeObserver((entries?: any) => {
 			const width = entries[0].contentRect.width;
 			if (Math.abs(width - this.observedWidth) < 1) return;
-			this.observedWidth = width;
-			this.schedule(true);
+			this.onResize();
 		});
 		this.observer.observe(container);
 	}
@@ -50,21 +56,15 @@ class FeedLayout {
 		this.animateNext = this.animateNext || animate;
 		if (this.frame) return;
 		this.frame = requestAnimationFrame(() => {
-			const next = this.animateNext;
+			const next = this.animateNext && !this.resizeNext;
 			this.frame = 0;
 			this.animateNext = false;
+			this.resizeNext = false;
 			this.layout(next);
 		});
 	}
-	layout(animate: any = false) {
-		const el = this.container,
-			width = el.clientWidth;
-		const items = [...el.querySelectorAll(":scope > .feed-item")];
-		if (!items.length) {
-			el.style.height = "";
-			return;
-		}
-		if (!width) return;
+	geometry(width: number = this.container.clientWidth) {
+		const el = this.container;
 		// Density changes readability and grouping, not just how many minimum-width cards fit.
 		const style = getComputedStyle(el);
 		const value = (name: string, fallback: number) =>
@@ -78,17 +78,30 @@ class FeedLayout {
 				width < min * 2 + value("--gap", 24) ? "--gap-sm" : width < 1000 ? "--gap-md" : "--gap",
 				24,
 			) * value("--card-space-scale", 1);
-		const {
-			columns: cols,
-			columnWidth: col,
-			inset,
-		} = columnGeometry(width, {
-			min,
-			ideal,
-			max,
+		return {
+			...columnGeometry(width, {
+				min,
+				ideal,
+				max,
+				gap,
+				fill: el.id === "feed-grid" && window.innerWidth > 650,
+			}),
 			gap,
-			fill: el.id === "feed-grid" && window.innerWidth > 650,
-		});
+		};
+	}
+	layout(animate: any = false) {
+		const el = this.container,
+			width = el.clientWidth;
+		// ResizeObserver follows the resize frame. Remember the width already laid out
+		// so that its notification does not repeat the same measurements next frame.
+		this.observedWidth = width;
+		const items = [...el.querySelectorAll(":scope > .feed-item")];
+		if (!items.length) {
+			el.style.height = "";
+			return;
+		}
+		if (!width) return;
+		const { columns: cols, columnWidth: col, inset, gap } = this.geometry(width);
 		if (el.id === "feed-grid") {
 			const header = document.getElementById("home-top");
 			if (header) {
@@ -107,8 +120,13 @@ class FeedLayout {
 		el.dataset.columns = cols;
 		items.forEach((n?: any) => {
 			// Heights held during a content update are only valid at that card width.
-			if (Math.abs(Number.parseFloat(n.style.width) - col) > 0.5)
+			if (Math.abs(Number.parseFloat(n.style.width) - col) > 0.5) {
 				n.style.removeProperty("min-height");
+				// Only finish the fade created by the previous width reflow. Selection,
+				// presses and newer content updates retain their own animation handles.
+				MotionEngine.layoutFades.get(n)?.cancel();
+				MotionEngine.layoutFades.delete(n);
+			}
 			n.style.width = col + "px";
 		});
 		// Measure once after setting every width, then write positions together.

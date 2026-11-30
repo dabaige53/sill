@@ -5,22 +5,104 @@ import Testing
 
 @Suite(.serialized)
 struct CloudWorkspaceTests {
-  // @wu-test type=integration | scope=CloudWorkspace | protects=Restore the saved account
-  @Test func loginUsesPasswordEndpointAndRestoresFromVault() async throws {
+  // @wu-test type=integration | scope=CloudWorkspace | protects=Load the restored account and cards with one workspace request
+  @Test func loginAndColdRestoreReadIdentityWithWorkspace() async throws {
     let vault = MemoryCloudVault()
-    let store = make(
-      { request in
-        if let result = auth(request) { return result }
-        #expect(request.url?.path == "/api/v1/workspace")
-        #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == "synthetic-owner")
-        return (200, [:], empty)
-      }, vault: vault)
+    var paths: [String] = []
+    let handler: (URLRequest) throws -> (Int, [String: String], JSONValue) = { request in
+      paths.append(request.url!.path)
+      if let result = auth(request) { return result }
+      #expect(request.url?.path == "/api/v1/workspace")
+      #expect(request.value(forHTTPHeaderField: "X-Sill-Session") == "1")
+      #expect(request.value(forHTTPHeaderField: "X-Sill-Revision") == nil)
+      return (200, [:], withSession(empty, request: request))
+    }
+    let store = make(handler, vault: vault)
     let result = try await store.login(email: "synthetic@example.com", password: "synthetic")
     #expect(result.owner == "synthetic-owner")
     #expect(result.revision == .number(0))
+    #expect(result.json == empty)
     #expect(try vault.load() != nil)
-    let restored = try await store.restoreSession()
+    let restored = try await make(handler, vault: vault).restoreSession()
     #expect(restored?.owner == result.owner)
+    #expect(restored?.json == empty)
+    #expect(paths == ["/auth/password", "/api/v1/workspace", "/api/v1/workspace"])
+  }
+
+  // @wu-test type=integration | scope=CloudWorkspace startup | protects=Support old servers without adopting a workspace before identifying its owner
+  @Test func oldServerRepeatsWorkspaceReadAfterIdentityCheck() async throws {
+    var paths: [String] = []
+    let store = make { request in
+      paths.append(request.url!.path)
+      if let result = auth(request) { return result }
+      #expect(request.url?.path == "/api/v1/workspace")
+      if request.value(forHTTPHeaderField: "X-Sill-Session") == "1" {
+        var unbound = empty
+        unbound["revision"] = .number(99)
+        return (200, [:], unbound)
+      }
+      #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == "synthetic-owner")
+      return (200, [:], empty)
+    }
+    let result = try await store.login(email: "synthetic@example.com", password: "synthetic")
+    #expect(result.owner == "synthetic-owner")
+    #expect(result.revision == .number(0))
+    #expect(paths == ["/auth/password", "/api/v1/workspace", "/auth/session", "/api/v1/workspace"])
+  }
+
+  // @wu-test type=boundary | scope=CloudWorkspace startup | protects=Reject changed owners in both combined and legacy session responses
+  @Test func startupRejectsOwnerChangesWithoutAdoptingTheirWorkspace() async throws {
+    for combined in [true, false] {
+      var switched = false
+      var requests = 0
+      let store = make { request in
+        requests += 1
+        if request.url?.path == "/auth/session", switched {
+          #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == "synthetic-owner")
+          return (
+            200, [:], .object(["userId": .string("other-owner"), "workspaceRead": .bool(true)])
+          )
+        }
+        if let result = auth(request) { return result }
+        if switched {
+          #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == "synthetic-owner")
+          return (
+            200, [:], combined ? withSession(empty, request: request, owner: "other-owner") : empty
+          )
+        }
+        return (200, [:], withSession(empty, request: request))
+      }
+      _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
+      switched = true
+      await #expect(throws: CloudWorkspaceError.service("forbidden", 403)) {
+        try await store.restoreSession()
+      }
+      let rejected = requests
+      await #expect(throws: CloudWorkspaceError.unauthenticated) { try await store.read() }
+      #expect(requests == rejected)
+    }
+  }
+
+  // @wu-test type=boundary | scope=CloudWorkspace startup | protects=Do not fall back or reuse cached cards after session access is revoked
+  @Test func startupRejectsSessionWithoutWorkspaceReadAccess() async throws {
+    var readable = true
+    var paths: [String] = []
+    let store = make { request in
+      paths.append(request.url!.path)
+      if let result = auth(request) { return result }
+      var workspace = withSession(empty, request: request)
+      if !readable {
+        workspace["session"] = .object([
+          "userId": .string("synthetic-owner"), "workspaceRead": .bool(false),
+        ])
+      }
+      return (200, [:], workspace)
+    }
+    _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
+    readable = false
+    #expect(try await store.restoreSession() == nil)
+    await #expect(throws: CloudWorkspaceError.unauthenticated) { try await store.read() }
+    #expect(paths == ["/auth/password", "/api/v1/workspace", "/api/v1/workspace"])
   }
 
   // @wu-test type=integration | scope=CloudWorkspace | protects=Return conflict without retry
@@ -33,7 +115,7 @@ struct CloudWorkspaceTests {
         #expect(request.value(forHTTPHeaderField: "Idempotency-Key") != nil)
         return (409, [:], .object(["error": .object(["code": .string("revision_conflict")])]))
       }
-      return (200, [:], empty)
+      return (200, [:], withSession(empty, request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     await #expect(throws: CloudWorkspaceError.service("revision_conflict", 409)) {
@@ -50,7 +132,7 @@ struct CloudWorkspaceTests {
     let store = make { request in
       if let result = auth(request) { return result }
       if request.httpMethod == "POST" { throw URLError(.timedOut) }
-      return (200, [:], empty)
+      return (200, [:], withSession(empty, request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     let operations: [JSONValue] = [.object(["op": .string("reading.add"), "seconds": .number(1)])]
@@ -74,7 +156,7 @@ struct CloudWorkspaceTests {
         if request.url?.path == "/auth/logout" {
           return (200, [:], .object(["revoked": .bool(true)]))
         }
-        return (200, [:], empty)
+        return (200, [:], withSession(empty, request: request))
       }, vault: vault)
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     try await store.logout()
@@ -97,8 +179,10 @@ struct CloudWorkspaceTests {
       }
       if let result = auth(request) { return result }
       if request.httpMethod == "POST" { throw URLError(.timedOut) }
-      #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == currentOwner)
-      return (200, [:], empty)
+      if request.value(forHTTPHeaderField: "X-Sill-Session") != "1" {
+        #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == currentOwner)
+      }
+      return (200, [:], withSession(empty, request: request, owner: currentOwner))
     }
     _ = try await store.login(email: "first@example.com", password: "synthetic")
     await #expect(throws: CloudWorkspaceError.unknownWrite) {
@@ -134,7 +218,7 @@ struct CloudWorkspaceTests {
         committed = true
         throw URLError(.timedOut)
       }
-      return (200, [:], committed ? updated : empty)
+      return (200, [:], withSession(committed ? updated : empty, request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     let result = try await store.apply(operations: [
@@ -171,7 +255,7 @@ struct CloudWorkspaceTests {
       if known == "3" {
         return (200, [:], .object(["revision": .number(answered), "unchanged": .bool(true)]))
       }
-      return (200, [:], full)
+      return (200, [:], withSession(full, request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     let read = try await store.read()
@@ -195,7 +279,7 @@ struct CloudWorkspaceTests {
         return (200, [:], synthetic(revision: Double(3 + writes)))
       }
       reads += 1
-      return (200, [:], synthetic(revision: 3))
+      return (200, [:], withSession(synthetic(revision: 3), request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     let operations: [JSONValue] = [.object(["op": .string("reading.add"), "seconds": .number(1)])]
@@ -246,7 +330,7 @@ struct CloudWorkspaceTests {
         server["state"] = state
         throw URLError(.timedOut)
       }
-      return (200, [:], server)
+      return (200, [:], withSession(server, request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     let created = try await store.apply(operations: [
@@ -280,7 +364,7 @@ struct CloudWorkspaceTests {
         #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == "synthetic-owner")
         return (failure, [:], .object(["error": .object(["code": .string("forbidden")])]))
       }
-      return (200, [:], empty)
+      return (200, [:], withSession(empty, request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     failure = 403
@@ -307,7 +391,7 @@ struct CloudWorkspaceTests {
         #expect(request.value(forHTTPHeaderField: "X-Sill-Owner") == "synthetic-owner")
         return (403, [:], .object(["error": .object(["code": .string("backup_auth_failed")])]))
       }
-      return (200, [:], empty)
+      return (200, [:], withSession(empty, request: request))
     }
     _ = try await store.login(email: "synthetic@example.com", password: "synthetic")
     await #expect(throws: CloudWorkspaceError.service("backup_auth_failed", 403)) {
@@ -326,6 +410,8 @@ struct CloudWorkspaceTests {
   @Test func nativeEmailRetainsPKCEAndRedeemsOnlyFixedCallback() async throws {
     let vault = MemoryCloudVault()
     var redeemed = false
+    var workspaceReads = 0
+    var sessionReads = 0
     let store = make(
       { request in
         switch request.url?.path {
@@ -355,8 +441,10 @@ struct CloudWorkspaceTests {
             ], .object([:])
           )
         default:
+          if request.url?.path == "/auth/session" { sessionReads += 1 }
           if let result = auth(request) { return result }
-          return (200, [:], empty)
+          if request.url?.path == "/api/v1/workspace" { workspaceReads += 1 }
+          return (200, [:], withSession(empty, request: request))
         }
       }, vault: vault)
     let link = try await store.requestLoginLink(email: "synthetic@example.com")
@@ -382,6 +470,7 @@ struct CloudWorkspaceTests {
       url: URL(string: "sill://auth/callback?code=synthetic-code")!)
     #expect(redeemed)
     #expect(result.owner == "synthetic-owner")
+    #expect(workspaceReads == 1 && sessionReads == 0)
     #expect(try JSONValue.decode(#require(try vault.load()))["__Host-sill-pkce"] == nil)
   }
   // @wu-test type=boundary | scope=CloudWorkspace | protects=Reject expired login verifiers
@@ -435,7 +524,7 @@ struct CloudWorkspaceTests {
         )
       default:
         if let result = auth(request) { return result }
-        return (200, [:], empty)
+        return (200, [:], withSession(empty, request: request))
       }
     }
     _ = try await store.requestLoginLink(email: "synthetic@example.com", setupPassword: true)

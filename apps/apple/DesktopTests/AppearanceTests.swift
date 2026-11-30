@@ -4,6 +4,24 @@ import Testing
 @testable import SillKit
 
 @MainActor struct AppearanceTests {
+  // @wu-test type=behavior | scope=Feed resizing | protects=Let cards shrink after reducing text or padding
+  @Test func reducingTextAndPaddingReleasesThePreviousCardHeight() {
+    var cache = MasonryLayout.Cache()
+    let large = Preferences(["cardTextSize": .string("large"), "cardPadding": .string("roomy")])
+    cache.prepare(ColumnGeometry(width: 1200, preferences: large))
+    #expect(cache.height(400, for: "card") == 400)
+    var smaller = large
+    smaller.cardTextSize = .small
+    cache.prepare(ColumnGeometry(width: 1200, preferences: smaller))
+    #expect(cache.height(300, for: "card") == 300)
+    smaller.cardPadding = .compact
+    cache.prepare(ColumnGeometry(width: 1200, preferences: smaller))
+    #expect(cache.height(240, for: "card") == 240)
+    // A read-state update at the same appearance still keeps the card's position stable.
+    cache.prepare(ColumnGeometry(width: 1200, preferences: smaller))
+    #expect(cache.height(200, for: "card") == 240)
+  }
+
   // @wu-test type=behavior | scope=Feed stack layout | protects=Release expanded stack height without shrinking existing cards | debt=impl-detail
   @Test func collapsingAnExpandedStackReleasesItsHeightWithoutShrinkingReadCards() {
     let closed = FeedEntry.stack(key: "source", cards: ["a", "b", "c"])
