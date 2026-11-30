@@ -260,7 +260,7 @@ test("the first feed row requests its covers immediately and later rows remain l
 		let columns = 3;
 		app.layout = { geometry: () => ({ columns }) };
 		const render = () => {
-			w.ControllerTest.renderContent(app.grid, app.deskView());
+			w.ControllerTest.renderView(app.grid, app.deskView());
 			return [...app.grid.querySelectorAll("img.card-image")];
 		};
 		const desktop = render();
@@ -273,7 +273,7 @@ test("the first feed row requests its covers immediately and later rows remain l
 		assert.equal(desktop[3].getAttribute("fetchpriority"), "auto");
 		columns = 1;
 		const phone = render();
-		assert.equal(phone[0], desktop[0], "changing priority keeps the image node");
+		assert.equal(phone[0] === desktop[0], true, "changing priority keeps the image node");
 		assert.equal(phone.filter((image) => image.getAttribute("loading") === "eager").length, 1);
 	} finally {
 		f.dom.window.close();
