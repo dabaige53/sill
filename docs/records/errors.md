@@ -4,6 +4,8 @@
 
 | 记录日期 | 平台或模块 | 症状与检索词 | 诊断正文 |
 | --- | --- | --- | --- |
+| 2026-12-01 | 发布检查 | Ubuntu 镜像超时、Install Chromium、浏览器导航组 | [1.2.46 发布检查重跑](2026-12-01-release-1.2.46/README.md#发布检查重跑) |
+| 2026-12-01 | Mac 刷新测试 | MotionFlowTests、refreshFailureRetryAndSuccess、固定等待 | [1.2.45 Swift 刷新测试](2026-12-01-release-1.2.45/diagnosis.md#swift-刷新测试) |
 | 2026-12-01 | 发布提交 | PreToolUse、超过大小限制、既有测试文件 | [发布提交被既有文件大小限制拦截](2026-12-01-release-1.2.45/diagnosis.md) |
 | 2026-11-30 | Web / Mac 加载与布局 | 打开慢、封面加载慢、AsyncImage、重复解码、resize、220ms、字号缩小、偏好保存等待 | [启动、图片与连续缩放性能](2026-11-30-loading-resize-performance/README.md) |
 | 2026-11-25 | Mac 信息流 | 卡片重叠、横向越界、宽封面、列宽 | [宽封面撑大卡片外框](2026-11-25-macos-feed-cover-overlap/README.md) |

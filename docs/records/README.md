@@ -8,6 +8,7 @@
 
 [设计变更日志](design-changelog.md)按次追加，不替代现行规范。
 
+- [1.2.46 发布记录](2026-12-01-release-1.2.46/README.md)
 - [1.2.45 发布记录](2026-12-01-release-1.2.45/README.md)
 - [启动、图片与连续缩放性能](2026-11-30-loading-resize-performance/README.md)
 - [1.2.44 发布记录](2026-11-30-release-1.2.44/README.md)
