@@ -1,5 +1,5 @@
 {
-  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "$schema": "https://unpkg.com/wrangler@4.151.0/config-schema.json",
   "name": "sill-web-preview",
   "account_id": "8dfc5765c957955fbcca0c22071c824d",
   "main": "../../dist/cloud/worker.mjs",
