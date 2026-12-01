@@ -121,7 +121,7 @@ const bodyMinutes = textMemo((body: string) => {
 });
 
 /** Minutes to read a Markdown body: 400 Chinese characters or 200 English words per minute (ADR 0086). */
-export function readingMinutes(body: string | undefined): number {
+function readingMinutes(body: string | undefined): number {
 	return body ? bodyMinutes(body) : 0;
 }
 

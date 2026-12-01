@@ -8,9 +8,7 @@ import type { PanelRenderers } from "./panel-contract.ts";
 import { icon, keyed } from "./panel-primitives.tsx";
 
 export type AIPageState = Pick<AppController, "aiSelectionIds"> &
-	Partial<
-		Pick<AppController, "aiDraft" | "aiSessions" | "aiSessionId" | "aiHistoryOpen" | "aiConnected">
-	>;
+	Partial<Pick<AppController, "aiDraft" | "aiSessions" | "aiSessionId" | "aiHistoryOpen">>;
 
 /**
  * The phone AI page (handbook ai-conversation.md). Without a session it is the empty page with
@@ -21,7 +19,6 @@ export const panelAI = {
 	ai(this: PanelRenderers, app?: AIPageState) {
 		const sessions: AISession[] = app?.aiSessions || [];
 		const session = sessions.find((s) => s.id === app?.aiSessionId) || sessions[0] || null;
-		const connected = Boolean(app?.aiConnected);
 		const cards = [...new Set<string>(app?.aiSelectionIds || [])]
 			.map((id) => Store.card(id))
 			.filter(Boolean);
@@ -55,8 +52,8 @@ export const panelAI = {
 				<button
 					type="button"
 					className="icon-button ai-head-button"
-					disabled={!connected}
-					aria-label={connected ? copy("ai.newChat") : copy("web.ai.newChat")}
+					disabled
+					aria-label={copy("web.ai.newChat")}
 				>
 					{icon("plus", 20)}
 				</button>
@@ -80,7 +77,7 @@ export const panelAI = {
 					</header>
 					{session ? (
 						<div className="ai-conversation-thread" id="ai-page-thread">
-							<AIMessages session={session} connected={connected} />
+							<AIMessages session={session} />
 						</div>
 					) : null}
 					<section
@@ -143,7 +140,7 @@ export const panelAI = {
 							<div className="ai-history" role="dialog" aria-label={copy("ai.history")}>
 								<span className="ai-history-grabber" aria-hidden="true" />
 								<h2>{copy("ai.history")}</h2>
-								<AISessionList sessions={sessions} currentId={session.id} connected={connected} />
+								<AISessionList sessions={sessions} currentId={session.id} />
 							</div>
 						</>
 					) : null}

@@ -1,8 +1,8 @@
 import { AwsClient } from "aws4fetch";
 import type { BackupTarget } from "../../contracts/backup.ts";
 import { serviceError } from "./supabase-repository.ts";
-export const backupMaxBytes = 32 * 1024 * 1024;
-export async function backupText(response: Response) {
+const backupMaxBytes = 32 * 1024 * 1024;
+async function backupText(response: Response) {
 	const reader = response.body?.getReader();
 	if (!reader) return "";
 	const chunks: Uint8Array[] = [];

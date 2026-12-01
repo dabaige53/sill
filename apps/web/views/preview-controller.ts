@@ -180,7 +180,7 @@ export function previewContent(app: AppController, c: Card) {
 	);
 }
 
-export function readerContent(app: AppController, c: Card) {
+function readerContent(app: AppController, c: Card) {
 	return createElement(Fragment, null, null, Panels.reader(app, c, false));
 }
 

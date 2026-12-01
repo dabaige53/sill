@@ -14,7 +14,7 @@ import { copy } from "./copy.ts";
 import { cloudCardChanges } from "./data/cloud-card.ts";
 import { PanelViews as Panels } from "./interactions/panels-components.tsx";
 import { CloudCompose, ConfirmActions } from "./views/cloud-views.tsx";
-export function cloudDraftValues() {
+function cloudDraftValues() {
 	const title = document.getElementById("cloud-title"),
 		body = document.getElementById("cloud-body"),
 		read = document.getElementById("cloud-read");

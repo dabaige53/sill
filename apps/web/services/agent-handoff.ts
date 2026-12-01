@@ -10,7 +10,7 @@ export type AgentCard = {
 	revision?: number;
 };
 export type AgentPayload = ReturnType<typeof agentPayload>;
-export type AgentHost = {
+type AgentHost = {
 	canDiscuss: () => boolean;
 	discuss: (payload: AgentPayload, current: () => boolean) => Promise<void>;
 };

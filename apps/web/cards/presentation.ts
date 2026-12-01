@@ -1,6 +1,3 @@
-import { icon } from "../atoms/icons.ts";
-import { button, esc } from "../atoms/primitives.ts";
-import { copy } from "../copy.ts";
 import { Store } from "../data/store.ts";
 import { sourceMarkHtml } from "./source-mark.tsx";
 
@@ -30,19 +27,6 @@ const CardPresentation: Record<string, any> = {
 			...t,
 			done: Array.isArray(state.taskDone) && state.taskDone.includes(t.id),
 		}));
-	},
-	action(
-		ctx?: any,
-		glyph?: any,
-		label?: any,
-		action?: any,
-		id: any = "",
-		extra: any = "",
-		className: any = "",
-	) {
-		return ctx.passive
-			? `<span class="icon-button ${className}" role="img" aria-label="${esc(label)}">${icon(glyph)}</span>`
-			: button(glyph, label, action, id, extra, className);
 	},
 	sourceIcon(c?: any, size: any = 16) {
 		return sourceMarkHtml(c, size);

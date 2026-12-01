@@ -298,7 +298,7 @@ export async function loadCloud(options: any = {}) {
 		if (Cloud.loadPromise === pending) Cloud.loadPromise = null;
 	}
 }
-export async function loadCloudOnce({ initial = false, quiet = false }: any = {}) {
+async function loadCloudOnce({ initial = false, quiet = false }: any = {}) {
 	if (
 		Cloud.loading ||
 		Cloud.busy ||

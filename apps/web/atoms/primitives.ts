@@ -17,17 +17,6 @@ function button(
 ) {
 	return `<button type="button" class="icon-button ${className}" aria-label="${esc(label)}" data-action="${esc(action)}"${id ? ` data-id="${esc(id)}"` : ""}${extra ? ` data-extra="${esc(extra)}"` : ""}>${icon(glyph)}</button>`;
 }
-/** A pill with words: timely actions on cards and the primary action in a toolbar. */
-function pill(
-	text?: any,
-	action?: any,
-	id: any = "",
-	className: any = "",
-	extra: any = "",
-	label: any = "",
-) {
-	return `<button type="button" class="pill ${className}" data-action="${esc(action)}"${id ? ` data-id="${esc(id)}"` : ""}${extra ? ` data-extra="${esc(extra)}"` : ""}${label ? ` aria-label="${esc(label)}"` : ""}>${text}</button>`;
-}
 function ring(progress: any = 0, size: any = 22) {
 	const p = Math.max(0, Math.min(1, Number(progress) || 0)),
 		c = 50.265;
@@ -61,12 +50,6 @@ function timeString(ts?: any) {
 function dateLabel(ts?: any) {
 	const d = new Date(ts);
 	return `${d.getMonth() + 1}${copy("web.primitives.1625179badc0")}${d.getDate()}${copy("web.primitives.453e841e7da3")}${d.toLocaleDateString("zh-CN", { weekday: "short" })}`;
-}
-/** A reminder's own time: the clock today, the date before it on any other day. */
-function reminderClock(at?: any, now: any = Date.now()) {
-	return new Date(at).toDateString() === new Date(now).toDateString()
-		? timeString(at)
-		: `${dateLabel(at)} ${timeString(at)}`;
 }
 function relativeDay(ts?: any, now: any = Date.now()) {
 	const day = 86400000,
@@ -117,41 +100,15 @@ function minutes(seconds?: any) {
 function tagChip(label?: any, active: any = false, action: any = "filter-tag") {
 	return `<button type="button" class="chip ${active ? "active" : ""}" data-action="${action}" data-extra="${esc(label)}" aria-pressed="${active}">${esc(label)}</button>`;
 }
-function segmented(name?: any, options?: any, value?: any, label?: any) {
-	return `<span class="segmented" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, t]: any) => `<button type="button" role="radio" tabindex="${v === value ? 0 : -1}" aria-checked="${v === value}" class="${v === value ? "on" : ""}" data-action="pref" data-id="${esc(name)}" data-extra="${esc(v)}">${esc(t)}</button>`).join("")}</span>`;
-}
-function toggle(
-	name?: any,
-	on?: any,
-	label?: any,
-	action: any = "pref-toggle",
-	descriptionId = "",
-) {
-	return `<button class="toggle" type="button" role="switch" aria-label="${esc(label)}"${descriptionId ? ` aria-describedby="${esc(descriptionId)}"` : ""} aria-checked="${!!on}" data-action="${action}" data-id="${esc(name)}"></button>`;
-}
-function highlight(text?: any, query?: any) {
-	const t = String(text || "");
-	if (!query) return esc(t);
-	const i = t.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
-	if (i < 0) return esc(t);
-	return (
-		esc(t.slice(0, i)) +
-		`<mark>${esc(t.slice(i, i + query.length))}</mark>` +
-		esc(t.slice(i + query.length))
-	);
-}
 function emptyState(title?: any, description: any = "", actions: any = "") {
 	return `<section class="empty-card feed-item"><h2>${esc(title)}</h2>${description ? `<p>${esc(description)}</p>` : ""}${actions}</section>`;
 }
 
 export {
-	AvatarTones,
-	avatar,
 	avatars,
 	avatarTone,
 	button,
 	checkItem,
-	checkMark,
 	dateLabel,
 	duration,
 	emptyState,
@@ -159,15 +116,10 @@ export {
 	eventEnded,
 	eventRelative,
 	eventTimely,
-	highlight,
 	minutes,
-	pill,
 	relativeDay,
-	reminderClock,
 	ring,
-	segmented,
 	shortDay,
 	tagChip,
 	timeString,
-	toggle,
 };

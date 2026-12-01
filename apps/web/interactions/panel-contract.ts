@@ -21,7 +21,7 @@ export type SearchApp = Pick<
 /** Legacy callers may retain an unrecognized display form; the renderer keeps its fallback. */
 export type PreviewCard = { [K in keyof Card]: K extends "form" ? string : Card[K] };
 
-export type Fragments = ReactNode[];
+type Fragments = ReactNode[];
 export interface PanelRenderers {
 	close(label?: string): ReactNode;
 	meta(card?: Card): ReactNode;

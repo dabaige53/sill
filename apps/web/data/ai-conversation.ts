@@ -6,7 +6,7 @@
 export type AIHeight = "line" | "panel" | "full";
 
 /** Only a Sill receipt makes a result "written"; an unknown outcome is checked, never resent. */
-export type AIResultState = "pending" | "running" | "written" | "failed" | "unknown";
+type AIResultState = "pending" | "running" | "written" | "failed" | "unknown";
 
 export type AIResult = {
 	cardId: string;
@@ -48,7 +48,7 @@ export function othersRunning(sessions: AISession[], currentId: string | null) {
 	return sessions.filter((s) => s.running && s.id !== currentId).length;
 }
 
-export type AISessionGroup = {
+type AISessionGroup = {
 	key: "running" | "today" | "yesterday" | "earlier";
 	sessions: AISession[];
 };

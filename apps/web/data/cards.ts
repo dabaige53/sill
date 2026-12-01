@@ -2,7 +2,6 @@ import type { Card } from "../../../contracts/card.ts";
 import { copy } from "../copy.ts";
 
 /** Demo data only. No connected account, live news, email or calendar is queried. */
-const DAY = 86400000;
 const demoBase = Date.now();
 const articleBody = [
 	copy("web.cards.0ed1e944b512"),
@@ -517,16 +516,4 @@ const FreshCards: Card[] = [
 	},
 ];
 
-export {
-	AssetTones,
-	articleBody,
-	CardTypes,
-	DAY,
-	demoBase,
-	FreshCards,
-	HOUR,
-	MIN,
-	SeedCards,
-	SeedItems,
-	SourceKinds,
-};
+export { AssetTones, CardTypes, demoBase, FreshCards, SeedCards, SeedItems, SourceKinds };

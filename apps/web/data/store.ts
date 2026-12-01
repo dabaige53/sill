@@ -32,7 +32,7 @@ export type CardItem = CardState &
 			| "restoredAt"
 		>
 	>;
-export type StoreState = {
+type StoreState = {
 	cards: Card[];
 	items: Record<string, CardState>;
 	seconds: number;
@@ -349,4 +349,4 @@ const Store: CardStore = {
 	},
 };
 
-export { DefaultPreferences, Store };
+export { Store };

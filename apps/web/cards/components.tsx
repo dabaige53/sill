@@ -8,9 +8,6 @@ import { type Card, type CardViewOptions, type Context, Head } from "./card-bloc
 import { RecipeFace } from "./card-face.tsx";
 import { CardPresentation } from "./presentation.ts";
 
-export type { CardViewOptions } from "./card-blocks.tsx";
-export { ReminderMark } from "./card-face.tsx";
-
 export function CardView({ card: c, options = {} }: { card: Card; options?: CardViewOptions }) {
 	options = options && typeof options === "object" ? options : {};
 	const s = CardPresentation.state(c, options),

@@ -17,7 +17,7 @@ import { Store } from "../data/store.ts";
 // (handbook ai-conversation.md). Buttons only carry data-action; the controller decides.
 
 /** A ring that turns while something runs; the controller starts the turn after paint. */
-export function AISpinner({ size = 18 }: { size?: number }) {
+function AISpinner({ size = 18 }: { size?: number }) {
 	return (
 		<svg className="ai-spin" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
 			<circle cx="12" cy="12" r="8" className="ai-spin-track" />
@@ -55,7 +55,7 @@ const resultIcon = (state: AIResult["state"]) => {
 };
 
 /** One changed card: type, title, what changed, and its real write state. */
-export function AIResultRow({ result, connected }: { result: AIResult; connected: boolean }) {
+function AIResultRow({ result }: { result: AIResult }) {
 	const warn = result.state === "failed" || result.state === "unknown";
 	const type = CardTypes[result.type] || CardTypes.note;
 	return (
@@ -81,10 +81,8 @@ export function AIResultRow({ result, connected }: { result: AIResult; connected
 				<button
 					type="button"
 					className="ai-result-action"
-					data-action="ai-result-retry"
-					data-id={result.cardId}
-					disabled={!connected}
-					aria-label={connected ? copy("ai.retry") : copy("ai.retryUnavailable")}
+					disabled
+					aria-label={copy("ai.retryUnavailable")}
 				>
 					{copy("ai.retry")}
 				</button>
@@ -106,7 +104,7 @@ export function AIResultRow({ result, connected }: { result: AIResult; connected
 	);
 }
 
-function Message({ message, connected }: { message: AIMessage; connected: boolean }) {
+function Message({ message }: { message: AIMessage }) {
 	if (message.role === "you") {
 		const cards = (message.cards || []).map((id) => Store.card(id)).filter(Boolean);
 		return (
@@ -131,11 +129,7 @@ function Message({ message, connected }: { message: AIMessage; connected: boolea
 			{message.results?.length ? (
 				<ul className="ai-results">
 					{message.results.map((result) => (
-						<AIResultRow
-							key={`${message.id}-${result.cardId}`}
-							result={result}
-							connected={connected}
-						/>
+						<AIResultRow key={`${message.id}-${result.cardId}`} result={result} />
 					))}
 				</ul>
 			) : null}
@@ -144,11 +138,11 @@ function Message({ message, connected }: { message: AIMessage; connected: boolea
 }
 
 /** The conversation, oldest first; the view keeps it pinned to the newest line. */
-export function AIMessages({ session, connected }: { session: AISession; connected: boolean }) {
+export function AIMessages({ session }: { session: AISession }) {
 	return (
 		<div className="ai-messages">
 			{session.messages.map((message) => (
-				<Message key={message.id} message={message} connected={connected} />
+				<Message key={message.id} message={message} />
 			))}
 		</div>
 	);
@@ -158,12 +152,10 @@ export function AIMessages({ session, connected }: { session: AISession; connect
 export function AISessionList({
 	sessions,
 	currentId,
-	connected,
 	now = Date.now(),
 }: {
 	sessions: AISession[];
 	currentId: string | null;
-	connected: boolean;
 	now?: number;
 }) {
 	const time = (at: number) => {
@@ -179,8 +171,8 @@ export function AISessionList({
 			<button
 				type="button"
 				className="ai-session ai-session-new"
-				disabled={!connected}
-				aria-label={connected ? copy("ai.newChat") : copy("ai.newChatUnavailable")}
+				disabled
+				aria-label={copy("ai.newChatUnavailable")}
 			>
 				<span className="ai-session-mark">
 					<Icon name="plus" size={18} />
