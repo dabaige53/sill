@@ -83,8 +83,7 @@
 		"playwright": "1.62.1",
 		"tsx": "4.23.15",
 		"typescript": "7.0.2",
-		"vite": "8.3.4",
-		"vite-plugin-singlefile": "2.3.4"
+		"vite": "8.3.4"
 	},
 	"type": "module",
 	"engines": {
