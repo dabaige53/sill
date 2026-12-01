@@ -1,6 +1,5 @@
 import { createElement } from "react";
 import {
-	cloudDraftValues,
 	confirmCloud,
 	discardWorkspace,
 	editCloud,
@@ -15,10 +14,8 @@ import {
 	adoptWorkspace,
 	clearCloud,
 	cloudApi,
-	cloudConnection,
 	endBoot,
 	loadCloud,
-	paintRecords,
 	syncStatus,
 	workspaceState,
 } from "./cloud-workspace.ts";
@@ -192,10 +189,6 @@ app.action = (name?: any, id?: any, ...args: any[]) => {
 	}
 	if (name === "refresh") {
 		app.gestures.refresh();
-		return;
-	}
-	if (Cloud.pending && ["close", "back"].includes(name)) {
-		app.toast(copy("web.cloudentry.af697013918b"));
 		return;
 	}
 	const writes = [
@@ -463,29 +456,4 @@ if (window.__SILL_HOST__)
 		}
 	});
 
-export {
-	accountView,
-	app,
-	Cloud,
-	callbackFailed,
-	clearCloud,
-	cloudApi,
-	cloudConnection,
-	cloudDraftValues,
-	cloudWelcome,
-	confirmCloud,
-	editCloud,
-	loadCloud,
-	localOpenPanel,
-	logoutCloud,
-	messages,
-	originalAction,
-	originalClose,
-	originalDeskView,
-	originalOpen,
-	paintCloudDraft,
-	paintRecords,
-	saveCloud,
-	stashCloudDraft,
-	sync,
-};
+export { app, Cloud, callbackFailed, messages, originalOpen, sync };
