@@ -40,7 +40,7 @@ export interface BlockProps {
 	card: Card;
 	ctx: Context;
 }
-export const SourceIcon = SourceMark;
+const SourceIcon = SourceMark;
 /** The card's date. The time it entered Sill carries no label; a dotted underline sets it apart. */
 export function cardTime(c: Card): ReactNode {
 	const label = cardDateLabel(c);

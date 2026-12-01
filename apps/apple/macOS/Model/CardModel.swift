@@ -91,9 +91,6 @@ struct CardModel: Identifiable, Equatable, Sendable {
   var displayDateIsAdded: Bool {
     !displayDate.isEmpty && publishedAt.flatMap { Format.publication($0) } == nil
   }
-  var headIcon: String {
-    kind.headIconByType ? kind.icon : SourceKind.icon(sourceKind) ?? kind.icon
-  }
   /// Source names plus reading time (Web `sourceLine`).
   var sourceLine: String { sourceLine(day: nil, now: .now) }
   /// Source names, an optional short day (今天, 昨天, 10/18) and reading time.

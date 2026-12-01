@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { eventEnded, eventRelative, eventTimely } from "../atoms/primitives.ts";
-import { copy } from "../copy.ts";
 import { Store } from "../data/store.ts";
 import { MotionEngine } from "../interactions/motion.ts";
 import { FeedPolicy } from "../services/feed-policy.ts";

@@ -5,7 +5,6 @@ import {
 	adoptWorkspace,
 	clearCloud,
 	cloudApi,
-	cloudConnection,
 	endBoot,
 	loadCloud,
 	syncStatus,
@@ -324,20 +323,4 @@ setInterval(() => {
 	if (!document.hidden && Cloud.user && !sync.failed) void loadCloud();
 }, 5000);
 
-export {
-	accountView,
-	app,
-	Cloud,
-	callbackFailed,
-	clearCloud,
-	cloudApi,
-	cloudConnection,
-	cloudWelcome,
-	confirmCloud,
-	loadCloud,
-	logoutCloud,
-	messages,
-	originalAction,
-	originalDeskView,
-	sync,
-};
+export { app, Cloud, callbackFailed, messages, sync };

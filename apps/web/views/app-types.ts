@@ -12,7 +12,7 @@ export type TargetEvent<E extends Event> = E & {
 	target: HTMLElement & { value?: string; disabled?: boolean };
 };
 /** Selectors in the injected app containers target HTML, with native tag overloads retained. */
-export interface ViewQueries {
+interface ViewQueries {
 	querySelector<K extends keyof HTMLElementTagNameMap>(selector: K): HTMLElementTagNameMap[K];
 	querySelector<K extends keyof SVGElementTagNameMap>(selector: K): SVGElementTagNameMap[K];
 	querySelector<E extends Element = HTMLElement>(selector: string): E;

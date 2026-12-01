@@ -14,7 +14,7 @@
 
 `cloud-entry.ts` 保留云端启动与事件接线；工作区读写在 `cloud-workspace.ts`，刷新、待同步操作确认与退出在 `cloud-compose.ts`。整卡编辑器已移除，标签与备注继续使用独立轻操作界面。样式清单 `styles/styles.json` 保持层叠顺序，并按预览媒体、弹层、动作、手势、卡片堆叠、控件、手机和无障碍分组。
 
-`interactions/panels.ts` 保留弹层入口，`interactions/previews.ts` 按卡片类型组织预览，共用外壳与工具栏。文案键按预览、阅读、照片、搜索、设置等用途命名，实际文字仍只从 `design-system/copy/zh-Hans.json` 读取。
+`interactions/panels.ts` 保留弹层入口，`interactions/previews-components.tsx` 按卡片类型组织预览，共用外壳与工具栏。文案键按预览、阅读、照片、搜索、设置等用途命名，实际文字仍只从 `design-system/copy/zh-Hans.json` 读取。
 
 
 卡片类型从 `contracts/` 导入。浏览器根据导出的 JSON Schema 检查写入，复用纯数据转换与业务规则，不打包 zod。未知卡片类型采用通用卡片；未知字段保持不变。zod 进入页面包时构建报错 `web_bundle_includes_zod`。
@@ -29,7 +29,7 @@ Web 使用 React + TypeScript + Vite，决策见 [ADR 0047](../../docs/adr/0047-
 
 - `views/shell.tsx` 与 `views/feed.tsx` 组成页面；卡片在 `cards/components.tsx`，弹层和详情在 `interactions/*-components.tsx`，云端欢迎与恢复提示在 `views/cloud-views.tsx`。
 - `views/react-renderer.ts` 管理 React 根与同步测量边界。信息流保留稳定 key；详情覆盖搜索时保留搜索容器及节点。控制器仍负责动作、手势、焦点和网络适配，新内容布局写成 TSX，不新增整页 HTML 模板。
-- `cards/templates.ts`、`interactions/panels.ts` 和 `interactions/previews.ts` 保留静态 HTML 兼容出口，供 Node 测试和画板使用。浏览器运行时直接导入组件，避免包含服务端渲染器。
+- `cards/templates.ts` 和 `interactions/panels.ts` 保留静态 HTML 兼容出口，供 Node 测试和画板使用。浏览器运行时直接导入组件，避免包含服务端渲染器。
 - `npm run dev` 默认运行云端界面，打开 http://localhost:5173。Vite 提供 TSX Fast Refresh，将 API、登录与授权请求代理到 `SILL_DEV_API`（默认 `http://127.0.0.1:8787`），需另行准备隔离的开发 Worker；不会自动连接生产账号。
 - `npm run dev:preview` 使用合成卡片，只读写专用的 `sill-preview` 浏览器存储，不读取、迁移或删除旧本地工作区。预览服务中打开 http://localhost:5173/?ai-preview 可加载 AI 设计样例会话，检查展开面板、完整视图和手机 AI 页；样例只在开发服务生效，发送仍禁用。AI 产品界面、会话与上下文交接不受预览拆分影响。
 - `apps/web/index.html` 是 Vite 页面入口，`vite.config.ts` 读取样式清单及文案。生产构建把样式和脚本写入同一个 HTML 文件，保留云端 MCP 的宿主脚本注入顺序。

@@ -10,11 +10,6 @@ extension CardModel {
     ]
     .filter { !$0.isEmpty }.joined(separator: " · ")
   }
-  /// The detail shows the publication date only where the source line does not carry it.
-  var detailDate: String? {
-    [.article, .media, .mail, .event, .task, .reminder, .note, .file, .suggestion].contains(kind)
-      ? nil : publicationDate
-  }
 }
 
 struct DetailFiles: View {

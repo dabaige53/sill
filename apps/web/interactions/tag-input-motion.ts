@@ -7,7 +7,7 @@ import { MotionEngine } from "./motion.ts";
 const timing = tokens.motion.tagInput;
 const SLOT = "\u0000input";
 
-export type TagSnapshot = { rects: Map<string, DOMRect>; leaving?: HTMLElement; removed?: string };
+type TagSnapshot = { rects: Map<string, DOMRect>; leaving?: HTMLElement; removed?: string };
 
 const chips = (list: HTMLElement | null) => [
 	...(list?.querySelectorAll<HTMLElement>(":scope > .tag-pill") || []),

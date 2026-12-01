@@ -143,11 +143,6 @@ import SwiftUI
     }
   }
 
-  func toggleFull() {
-    guard let top else { return }
-    open(top.card, full: !top.full)
-  }
-
   /// Drop the old reading layer without returning focus or writing into the next account.
   func invalidateSession() {
     token += 1

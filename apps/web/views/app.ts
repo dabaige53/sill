@@ -181,8 +181,6 @@ class AppController {
 	searchFocus?: HTMLElement;
 	aiSelectionIds: string[] = [];
 	aiDraft = "";
-	/** The built-in AI is not connected: no sessions arrive, nothing is sent. */
-	aiConnected = false;
 	aiSessions: AISession[] = [];
 	aiSessionId: string | null = null;
 	aiHeight: AIHeight = "line";

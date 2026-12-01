@@ -69,7 +69,6 @@ export const appAIMethods = {
 							height: this.aiHeight,
 							others: othersRunning(this.aiSessions, session.id),
 							listOpen: this.aiListOpen,
-							connected: this.aiConnected,
 						})
 					: null,
 			);
@@ -84,7 +83,6 @@ export const appAIMethods = {
 					? createElement(AIDockSessions, {
 							sessions: this.aiSessions,
 							currentId: session.id,
-							connected: this.aiConnected,
 						})
 					: null,
 			);

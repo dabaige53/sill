@@ -12,12 +12,6 @@ const catalog = read("mcp-tools.json");
 const fixtures = read("fixtures.json");
 const validator = new Ajv2020({ strict: false });
 (formats as unknown as (validator: Ajv2020) => void)(validator);
-export function validateDesign(schemaName: string, value: unknown) {
-	const schema = { $ref: "#/$defs/" + schemaName, $defs: normalizeRefs(spec.components.schemas) };
-	const check = validator.compile(schema);
-	assert.ok(check(value), JSON.stringify(check.errors));
-}
-
 if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
 	if (process.argv[2] === "sample") {
 		const sample = fixtures.cases.find((entry: any) => entry.name === process.argv[3]);

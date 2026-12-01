@@ -5,7 +5,7 @@ type Appearance = { [K in keyof typeof defaultAppearance]?: string };
 const metrics = tokens.apple;
 
 /** Only content changes size; navigation and controls keep their existing dimensions. */
-export function appearanceVariables(preferences: Appearance) {
+function appearanceVariables(preferences: Appearance) {
 	const size = (value?: string) =>
 		value === "small" ? metrics.layoutTextSmall : value === "large" ? metrics.layoutTextLarge : 1;
 	const spacing = (value?: string) =>

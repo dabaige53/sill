@@ -4,5 +4,3 @@ import { AppController } from "./views/app.ts";
 window.__SILL_PREVIEW__ = true;
 const app = new AppController();
 app.init();
-
-export { app };

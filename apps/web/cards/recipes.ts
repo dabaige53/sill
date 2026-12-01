@@ -23,7 +23,7 @@ interface Recipe {
 const types = recipes.types as Record<string, Recipe>;
 
 /** The recipe key: the card type, or a variant for media subtypes and quote notes. */
-export function recipeKey(card: Record<string, any>): string {
+function recipeKey(card: Record<string, any>): string {
 	const type = Object.hasOwn(CardTypes, card.type) ? card.type : "default";
 	if (type === "media") return card.media === "podcast" ? "media.podcast" : "media.video";
 	if (type === "note" && card.form === "quote") return "note.quote";

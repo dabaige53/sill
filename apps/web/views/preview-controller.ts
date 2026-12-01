@@ -1,6 +1,5 @@
 import { createElement, Fragment } from "react";
 import type { Card } from "../../../contracts/card.ts";
-import { esc } from "../atoms/primitives.ts";
 import { CardTypes } from "../data/cards.ts";
 import { Store } from "../data/store.ts";
 import { ChromeAutoHide } from "../interactions/chrome.ts";
@@ -180,7 +179,7 @@ export function previewContent(app: AppController, c: Card) {
 	);
 }
 
-export function readerContent(app: AppController, c: Card) {
+function readerContent(app: AppController, c: Card) {
 	return createElement(Fragment, null, null, Panels.reader(app, c, false));
 }
 

@@ -13,7 +13,7 @@ import {
 import type { Filter } from "./app-types.ts";
 
 /** One suggestion, flattened in list order for arrow keys and Enter. */
-export type HomeHashOption = {
+type HomeHashOption = {
 	extra: string;
 	label: string;
 	group: "card" | "status" | "tag";

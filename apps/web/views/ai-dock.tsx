@@ -29,13 +29,11 @@ export function AIDockThread({
 	height,
 	others,
 	listOpen,
-	connected,
 }: {
 	session: AISession;
 	height: AIHeight;
 	others: number;
 	listOpen: boolean;
-	connected: boolean;
 }) {
 	const head =
 		height === "full" ? (
@@ -96,7 +94,7 @@ export function AIDockThread({
 		<>
 			{head}
 			<div className="ai-thread-scroll" id="ai-thread-scroll">
-				<AIMessages session={session} connected={connected} />
+				<AIMessages session={session} />
 			</div>
 		</>
 	);
@@ -105,11 +103,9 @@ export function AIDockThread({
 export function AIDockSessions({
 	sessions,
 	currentId,
-	connected,
 }: {
 	sessions: AISession[];
 	currentId: string | null;
-	connected: boolean;
 }) {
-	return <AISessionList sessions={sessions} currentId={currentId} connected={connected} />;
+	return <AISessionList sessions={sessions} currentId={currentId} />;
 }

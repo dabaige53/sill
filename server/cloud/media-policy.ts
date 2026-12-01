@@ -1,5 +1,5 @@
 /** Hosts group static resource origins together. Keep scripts restricted inside the document. */
-export const mediaScriptPolicy =
+const mediaScriptPolicy =
 	"script-src 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; object-src 'none'; base-uri 'none'";
 export const mediaFrameDomains = ["https://www.youtube-nocookie.com"];
 

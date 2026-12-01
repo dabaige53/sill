@@ -1,6 +1,6 @@
 import React, { cloneElement, isValidElement, type ReactElement } from "react";
 import { sillIcon as sillIconHTML } from "../atoms/icons.ts";
-import { Avatar, CheckItem, Icon } from "../atoms/react-primitives.tsx";
+import { CheckItem, Icon } from "../atoms/react-primitives.tsx";
 import { SourceMark } from "../cards/source-mark.tsx";
 import { copy } from "../copy.ts";
 import { ToggleControl } from "./toggle-control.tsx";
@@ -30,7 +30,6 @@ export const sillIcon = (size = 64) => (
 		}}
 	/>
 );
-export const avatar = (name = "", size = 28) => <Avatar name={name} size={size} />;
 export function button(
 	glyph?: string,
 	label?: string,

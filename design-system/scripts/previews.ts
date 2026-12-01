@@ -104,7 +104,6 @@ const aiPanel = react(AIDock)
 					height: "panel",
 					others: aiOthers.filter((s) => s.running).length,
 					listOpen: false,
-					connected: false,
 				}),
 			),
 	)

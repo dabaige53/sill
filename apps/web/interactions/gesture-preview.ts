@@ -4,7 +4,6 @@ import { wheelInput, wheelPixels } from "./gesture-input.ts";
 import { bindEdgeRebound, gestureContent } from "./gesture-rebound.ts";
 import type { Gestures } from "./gestures.ts";
 import { MotionEngine } from "./motion.ts";
-import type { Playback } from "./motion-playback.ts";
 import { deferReadingRefresh } from "./reading-feedback.ts";
 
 /** The read-end ring; shared by the reader and the design-system previews. */
