@@ -1,5 +1,5 @@
-import { type AnimationPlaybackControls, animate, motionValue, spring } from "motion";
-import { animate as animateStyle } from "motion/mini";
+import { type AnimationPlaybackControls, animate, motionValue, spring } from "framer-motion/dom";
+import { animate as animateStyle } from "framer-motion/dom/mini";
 import tokens from "../../../design-system/tokens.json" with { type: "json" };
 
 export type Playback = { finished: Promise<void>; cancel: () => void; complete: () => void };

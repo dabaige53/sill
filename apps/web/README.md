@@ -32,7 +32,7 @@ Web 使用 React + TypeScript + Vite，决策见 [ADR 0047](../../docs/adr/0047-
 - `cards/templates.ts`、`interactions/panels.ts` 和 `interactions/previews.ts` 保留静态 HTML 兼容出口，供 Node 测试和画板使用。浏览器运行时直接导入组件，避免包含服务端渲染器。
 - `npm run dev` 默认运行云端界面，打开 http://localhost:5173。Vite 提供 TSX Fast Refresh，将 API、登录与授权请求代理到 `SILL_DEV_API`（默认 `http://127.0.0.1:8787`），需另行准备隔离的开发 Worker；不会自动连接生产账号。
 - `npm run dev:preview` 使用合成卡片，只读写专用的 `sill-preview` 浏览器存储，不读取、迁移或删除旧本地工作区。预览服务中打开 http://localhost:5173/?ai-preview 可加载 AI 设计样例会话，检查展开面板、完整视图和手机 AI 页；样例只在开发服务生效，发送仍禁用。AI 产品界面、会话与上下文交接不受预览拆分影响。
-- `apps/web/index.html` 是 Vite 页面入口，`vite.config.ts` 读取原有样式清单及文案。生产用 singlefile 插件输出单文件 HTML，保留云端 MCP 的宿主脚本注入顺序。
+- `apps/web/index.html` 是 Vite 页面入口，`vite.config.ts` 读取样式清单及文案。生产构建把样式和脚本写入同一个 HTML 文件，保留云端 MCP 的宿主脚本注入顺序。
 - Node 的 Web 测试通过 tsx 加载 TSX。JSDOM 的浏览器 API 补充集中在 `tests/web/react-browser-fixture.ts`，不改变生产代码。
 
 动效由 Motion 统一控制：`interactions/motion.ts` 管理按压、进出场和键盘立即响应；`interactions/motion-playback.ts` 管理取消、播放完成与手势速度；`interactions/phone-drawer.tsx` 用 Vaul Root / NestedRoot、Portal 和 Handle 管理手机产品详情的嵌套、拖动、滚动锁定和退出；`interactions/motion-sheet.ts` 保留独立示例的旧尺寸动画。`interactions/reading-feedback.ts` 将手机阅读中的背景主页更新合并到关闭后。CSS 只描述静止状态。控制器测试用 `tests/web/motion-fixture.ts`，浏览器回归运行真实 Motion。

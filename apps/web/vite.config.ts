@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
-import { viteSingleFile } from "vite-plugin-singlefile";
 import copy from "../../design-system/copy/zh-Hans.json" with { type: "json" };
 
 export const repositoryRoot = resolve(import.meta.dirname, "../..");
@@ -70,28 +69,42 @@ function pageMetadata(cloud: boolean): Plugin {
 	};
 }
 
-/** Standalone packaging uses a classic IIFE so the MCP prelude and file:// keep working. */
-function standaloneScripts(): Plugin {
+/** Package Sill's single HTML entry with its generated script and stylesheet. */
+function standalonePage(): Plugin {
 	return {
-		name: "sill-standalone-scripts",
+		name: "sill-standalone-page",
 		apply: "build",
 		enforce: "post",
 		generateBundle: {
 			order: "post",
 			handler(_options, bundle) {
-				for (const output of Object.values(bundle)) {
-					if (output.type !== "asset" || !output.fileName.endsWith(".html")) continue;
-					const scripts: string[] = [];
-					const html = String(output.source).replace(
-						/<script\b[^>]*type="module"[^>]*>([\s\S]*?)<\/script>/g,
-						(_tag, code: string) => {
-							scripts.push(`<script>${code}</script>`);
-							return "";
-						},
-					);
-					// A classic inline bundle must run after the body and PAGE marker exist.
-					output.source = html.replace("</body>", () => `${scripts.join("\n")}\n</body>`);
-				}
+				const outputs = Object.values(bundle);
+				const page = bundle["index.html"];
+				const entry = outputs.find((output) => output.type === "chunk");
+				const css = outputs.find((output) => output.fileName.endsWith(".css"));
+				if (
+					outputs.length !== 3 ||
+					page?.type !== "asset" ||
+					!entry?.isEntry ||
+					css?.type !== "asset"
+				)
+					this.error("Standalone build requires one HTML page, one script and one stylesheet.");
+
+				const html = String(page.source);
+				const scriptTag = `<script type="module" crossorigin src="./${entry.fileName}"></script>`;
+				const cssTag = `<link rel="stylesheet" crossorigin href="./${css.fileName}">`;
+				if (!html.includes(scriptTag) || !html.includes(cssTag) || !html.includes("</body>"))
+					this.error("Standalone build could not find the Vite asset tags or closing body.");
+
+				const script = entry.code.trim().replace(/<(\/script\b|!--)/gi, "\\x3C$1");
+				const styles = String(css.source).replace('@charset "UTF-8";', "").trim();
+				// The classic script must run after the page marker and optional MCP prelude.
+				page.source = html
+					.replace(scriptTag, "")
+					.replace(cssTag, () => `<style rel="stylesheet" crossorigin>${styles}</style>`)
+					.replace("</body>", () => `<script>${script}</script>\n</body>`);
+				delete bundle[entry.fileName];
+				delete bundle[css.fileName];
 			},
 		},
 	};
@@ -124,7 +137,7 @@ export function webConfig({ cloud = false }: { cloud?: boolean } = {}): UserConf
 		root: webRoot,
 		base: "./",
 		publicDir: false,
-		plugins: [pageMetadata(cloud), react(), withoutZod(), viteSingleFile(), standaloneScripts()],
+		plugins: [pageMetadata(cloud), react(), withoutZod(), standalonePage()],
 		server: {
 			host: "localhost",
 			port: 5173,
@@ -157,11 +170,15 @@ export function webConfig({ cloud = false }: { cloud?: boolean } = {}): UserConf
 			emptyOutDir: false,
 			target: "es2022",
 			minify: true,
+			assetsDir: "",
+			assetsInlineLimit: () => true,
+			chunkSizeWarningLimit: Number.POSITIVE_INFINITY,
+			cssCodeSplit: false,
 			// Preserve both standard and WebKit backdrop-filter declarations with CSS variables.
 			// The default CSS minifier merges this pair and drops the standard declaration.
 			cssMinify: "esbuild",
 			modulePreload: false,
-			rolldownOptions: { output: { format: "iife" } },
+			rolldownOptions: { output: { format: "iife", codeSplitting: false } },
 		},
 	};
 }

@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { motion } from "framer-motion";
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import tokens from "../../../design-system/tokens.json" with { type: "json" };
 import { markdownExcerpt } from "../atoms/markdown.ts";
