@@ -1,3 +1,4 @@
+import { cookie } from "./http-response.ts";
 import { authenticateSupabase } from "./supabase-auth.ts";
 import { serviceError } from "./supabase-repository.ts";
 
@@ -5,7 +6,7 @@ export const accessName = "__Host-sill-access",
 	refreshName = "__Host-sill-refresh";
 const lifetime = 30 * 24 * 60 * 60;
 export const sessionCookie = (name?: any, value?: any, maxAge: any = lifetime) =>
-	`${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+	cookie(name, value, maxAge);
 export function readCookie(request?: any, name?: any) {
 	const values = (request.headers.get("cookie") || "")
 		.split(";")

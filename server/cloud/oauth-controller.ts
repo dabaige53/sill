@@ -2,6 +2,7 @@ import { copy } from "../../design-system/copy.ts";
 import { authStyles, consentStyles, escapeHtml } from "./auth-page.ts";
 import { readCookie } from "./browser-session.ts";
 import { consentSummary, reviewConsent } from "./consent-policy.ts";
+import { cookie } from "./http-response.ts";
 import { isAuthorizationId } from "./oauth-identifiers.ts";
 import { checkedRedirect, oauthProvider } from "./oauth-provider.ts";
 import { SupabaseRepository, serviceError } from "./supabase-repository.ts";
@@ -17,8 +18,6 @@ const headers = {
 	"Content-Security-Policy":
 		"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
-const cookie = (name?: any, value?: any, age: any = 600) =>
-	`${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 const canonical = (value?: any) =>
 	JSON.stringify(value, (_key?: any, v?: any) =>
 		v && typeof v === "object" && !Array.isArray(v)
@@ -285,7 +284,7 @@ export function createOAuthController(
 							"form-action 'self' " + reviewedCallback,
 						),
 					);
-				r.headers.append("Set-Cookie", cookie(browserCookie, browser));
+				r.headers.append("Set-Cookie", cookie(browserCookie, browser, 600));
 				return r;
 			}
 			if (url.search || !browser || !["/oauth/decision", "/oauth/revoke"].includes(path))
