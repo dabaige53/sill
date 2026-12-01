@@ -1,7 +1,6 @@
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { dateLabel, eventRelative, relativeDay, timeString } from "../atoms/primitives.ts";
-import { Avatars } from "../atoms/react-primitives.tsx";
-import { cardTime, DetailSummary, metaLine } from "../cards/card-blocks.tsx";
+import { cardTime, DetailSummary, metaLine, participantRow } from "../cards/card-blocks.tsx";
 import { ReminderMark } from "../cards/card-face.tsx";
 import { CardSchedule } from "../cards/card-schedule.tsx";
 import { FileList, RelatedCards, TaskFacts } from "../cards/detail-blocks.tsx";
@@ -236,13 +235,7 @@ const detailBlocks: Record<string, DetailBlock> = {
 			<DetailText body={c.body} outline={!!o.outline && c.type === "article"} />
 		),
 	files: (c) => <FileList files={c.files} />,
-	participants: (c) =>
-		c.people?.length ? (
-			<div className="detail-row detail-people">
-				<Avatars names={c.people} />
-				<span>{c.people.join("、")}</span>
-			</div>
-		) : null,
+	participants: (c) => participantRow(c.people, "detail-row detail-people"),
 	references: (c) => <RelatedCards card={c} />,
 	facts: (c) => <TaskFacts card={c} />,
 	checklist: (c) => (

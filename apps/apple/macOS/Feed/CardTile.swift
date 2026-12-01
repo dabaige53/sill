@@ -28,13 +28,7 @@ struct CardTile: View {
         CardPointer(
           id: card.id, pressed: $pressed, hovered: $hovered,
           click: { modifiers in
-            if modifiers.contains(.shift) {
-              intents.select(card.id, true)
-            } else if modifiers.contains(.command) {
-              intents.select(card.id, false)
-            } else {
-              intents.open(card.id)
-            }
+            activate(shift: modifiers.contains(.shift), command: modifiers.contains(.command))
           },
           carry: intents.carry, secondary: { point in intents.menu(card.id, point) })
       )
@@ -46,7 +40,8 @@ struct CardTile: View {
       .focused($focused)
       .onChange(of: state.focusRequest) { focused = true }
       .onKeyPress(keys: [.return, .space]) { press in
-        activate(modifiers: press.modifiers)
+        activate(
+          shift: press.modifiers.contains(.shift), command: press.modifiers.contains(.command))
         return .handled
       }
       .modifier(CardAccessibility(card: card, state: state))
@@ -55,10 +50,10 @@ struct CardTile: View {
       .modifier(HandCursor())
   }
 
-  private func activate(modifiers: EventModifiers) {
-    if modifiers.contains(.shift) {
+  private func activate(shift: Bool, command: Bool) {
+    if shift {
       intents.select(card.id, true)
-    } else if modifiers.contains(.command) {
+    } else if command {
       intents.select(card.id, false)
     } else {
       intents.open(card.id)

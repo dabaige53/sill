@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import {
 	create,
 	event,
+	idempotencyKeyPattern,
 	revision,
 	toolInputs,
 	update,
@@ -76,7 +77,7 @@ export async function contentHttp(
 	}
 	const key = request.headers.get("idempotency-key");
 	if (path === "/api/v1/workspace/operations" && request.method === "POST") {
-		if (url.search || !/^[\w-]{8,128}$/.test(key || "")) throw serviceError("invalid_request");
+		if (url.search || !idempotencyKeyPattern.test(key || "")) throw serviceError("invalid_request");
 		return json(
 			200,
 			await repository.applyOperations(workspaceBatch.parse(await body(request)), key),
@@ -104,7 +105,7 @@ export async function contentHttp(
 		payload = event.parse(await body(request));
 	}
 	if (op) {
-		if (!/^[\w-]{8,128}$/.test(key || "")) throw serviceError("invalid_request");
+		if (!idempotencyKeyPattern.test(key || "")) throw serviceError("invalid_request");
 		const result = await repository.write(op, resource, payload, key);
 		return json(result.status_code, result.body);
 	}

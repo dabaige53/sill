@@ -7,7 +7,7 @@ import { copy } from "../copy.ts";
 import { assetURL } from "../data/assets.ts";
 import { detailDate } from "../data/card-source.ts";
 import { Store } from "../data/store.ts";
-import { cardTime, DetailSummary, metaLine } from "./card-blocks.tsx";
+import { cardTime, DetailSummary, DetailTags, metaLine } from "./card-blocks.tsx";
 import { DetailText } from "./markdown.tsx";
 import { publicationName, SourceMark } from "./source-mark.tsx";
 
@@ -86,15 +86,7 @@ export function PodcastDetail({ card }: { card: Card }) {
 					</div>
 				</div>
 				<h1 id="modal-title">{card.title}</h1>
-				{!!tags.length && (
-					<div className="preview-tags">
-						{tags.map((tag) => (
-							<span className="chip soft" key={tag}>
-								#{tag}
-							</span>
-						))}
-					</div>
-				)}
+				<DetailTags tags={tags} />
 			</header>
 			<DetailSummary card={card} />
 			<div className="podcast-body">

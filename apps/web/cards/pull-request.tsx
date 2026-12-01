@@ -3,7 +3,7 @@ import { Avatar, Icon } from "../atoms/react-primitives.tsx";
 import { copy } from "../copy.ts";
 import { cardDate, cardSummaryText, detailDate } from "../data/card-source.ts";
 import { Store } from "../data/store.ts";
-import { cardTime, DetailSummary } from "./card-blocks.tsx";
+import { cardTime, DetailSummary, DetailTags } from "./card-blocks.tsx";
 import { DetailText } from "./markdown.tsx";
 import { SourceMark } from "./source-mark.tsx";
 
@@ -104,15 +104,7 @@ export function PullRequest({
 						)}
 					</div>
 				)}
-				{detail && !!Store.tags(card).length && (
-					<div className="preview-tags">
-						{Store.tags(card).map((tag) => (
-							<span key={tag} className="chip soft">
-								#{tag}
-							</span>
-						))}
-					</div>
-				)}
+				{detail && <DetailTags tags={Store.tags(card)} />}
 			</header>
 			{!detail && card.summary && <p className="card-summary">{cardSummaryText(card.summary)}</p>}
 			{!detail && pr && (

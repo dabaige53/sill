@@ -1,7 +1,6 @@
-import { isAuthorizationId } from "./oauth-identifiers.ts";
+import { isAuthorizationId, uuidPattern } from "./oauth-identifiers.ts";
 import { serviceError } from "./supabase-repository.ts";
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Official GoTrue endpoints used by pinned auth-js 2.117.3. Access-token-only server adapter.
 export function oauthProvider(
 	config?: any,
@@ -81,7 +80,7 @@ export function oauthProvider(
 		return id;
 	};
 	const checked = (id?: any) => {
-		if (!uuid.test(id || "")) throw serviceError("invalid_request");
+		if (!uuidPattern.test(id || "")) throw serviceError("invalid_request");
 		return id;
 	};
 	return {

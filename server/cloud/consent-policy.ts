@@ -1,9 +1,8 @@
 import { copy } from "../../design-system/copy.ts";
-import { consentGlyph } from "./auth-page.ts";
-import { isAuthorizationId } from "./oauth-identifiers.ts";
+import { consentGlyph, escapeHtml } from "./auth-page.ts";
+import { isAuthorizationId, uuidPattern } from "./oauth-identifiers.ts";
 
 /** Offline consent policy. Not imported by the Worker and never writes grants or calls OAuth. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = () => {
 	throw new Error("consent_not_allowed");
 };
@@ -42,14 +41,14 @@ export function reviewConsent({ details, principal, policy, grant }: any) {
 		!principal ||
 		!policy ||
 		!grant ||
-		!UUID.test(principal.userId || "") ||
+		!uuidPattern.test(principal.userId || "") ||
 		principal.clientId !== null
 	)
 		fail();
 	if (
 		!isAuthorizationId(details.authorization_id) ||
 		details.user?.id !== principal.userId ||
-		!UUID.test(policy.clientId || "") ||
+		!uuidPattern.test(policy.clientId || "") ||
 		details.client?.id !== policy.clientId
 	)
 		fail();
@@ -114,7 +113,9 @@ export function reviewConsent({ details, principal, policy, grant }: any) {
 			policy.resources[0] !== "*"
 		)
 			fail();
-	} else if (!grant.resources.every((id?: any) => UUID.test(id) && policy.resources.includes(id)))
+	} else if (
+		!grant.resources.every((id?: any) => uuidPattern.test(id) && policy.resources.includes(id))
+	)
 		fail();
 	const review = {
 		authorizationId: details.authorization_id,
@@ -137,11 +138,6 @@ export function reviewConsent({ details, principal, policy, grant }: any) {
 		resources: Object.freeze(review.resources),
 	});
 }
-const escapeHtml = (value?: any) =>
-	String(value).replace(
-		/[&<>"']/g,
-		(c?: any) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-	);
 /** Escaped review fragment. The authenticated controller owns the active form. */
 export function consentSummary(review?: any) {
 	const range =

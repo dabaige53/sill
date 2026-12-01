@@ -3,7 +3,7 @@ import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState 
 import tokens from "../../../design-system/tokens.json" with { type: "json" };
 import { markdownExcerpt } from "../atoms/markdown.ts";
 import { shortDay } from "../atoms/primitives.ts";
-import { Icon, ProgressRing } from "../atoms/react-primitives.tsx";
+import { Avatars, Icon, ProgressRing } from "../atoms/react-primitives.tsx";
 import { copy } from "../copy.ts";
 import { assetURL } from "../data/assets.ts";
 import {
@@ -56,6 +56,27 @@ export function cardTime(c: Card): ReactNode {
 		</time>
 	);
 }
+export function DetailTags({ tags }: { tags: string[] }) {
+	return tags.length ? (
+		<div className="preview-tags">
+			{tags.map((tag) => (
+				<span className="chip soft" key={tag}>
+					#{tag}
+				</span>
+			))}
+		</div>
+	) : null;
+}
+
+export function participantRow(names: string[] | undefined, className: string) {
+	return names?.length ? (
+		<div className={className}>
+			<Avatars names={names} />
+			<span>{names.join("、")}</span>
+		</div>
+	) : null;
+}
+
 /** Source-line parts joined by the shared separator; empty parts drop out. */
 export function metaLine(parts: ReactNode[]): ReactNode {
 	return parts

@@ -6,7 +6,7 @@ import { copy } from "../copy.ts";
 import { assetURL } from "../data/assets.ts";
 import { Store } from "../data/store.ts";
 import { type AgentScope, agentKey } from "../services/agent-handoff.ts";
-import { cardTime, DetailSummary, metaLine } from "./card-blocks.tsx";
+import { cardTime, DetailSummary, DetailTags, metaLine } from "./card-blocks.tsx";
 import { DetailText } from "./markdown.tsx";
 import { PodcastDetail } from "./podcast-detail.tsx";
 import { publicationName, SourceMark } from "./source-mark.tsx";
@@ -58,15 +58,7 @@ function VideoDetail({ card, app }: { card: Card; app?: PlaybackApp; full?: bool
 					</div>
 				)}
 				<h1 id="modal-title">{card.title}</h1>
-				{card.media !== "podcast" && !!Store.tags(card).length && (
-					<div className="preview-tags">
-						{Store.tags(card).map((tag) => (
-							<span className="chip soft" key={tag}>
-								#{tag}
-							</span>
-						))}
-					</div>
-				)}
+				{card.media !== "podcast" && <DetailTags tags={Store.tags(card)} />}
 				{video ? (
 					<YouTubePlayer
 						id={video}

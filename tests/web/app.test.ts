@@ -195,7 +195,7 @@ test("the settings button receives press feedback after keyboard use", async () 
 	}
 });
 
-// @wu-test type=boundary | scope=AppController.action | protects=Reject unknown action names without invoking an action | debt=over-mock,impl-detail
+// @wu-test type=boundary | scope=AppController.action | protects=Route known actions and reject unknown names without invoking an action | debt=over-mock,impl-detail
 test("public action routes refresh, reminder aliases, detail navigation and unknown names", () => {
 	const f = fixture();
 	try {
@@ -208,6 +208,7 @@ test("public action routes refresh, reminder aliases, detail navigation and unkn
 		for (const name of ["snooze", "dismiss-reminder", "complete-reminder", "restore-reminder"])
 			f.app.action(name, "reminder-one");
 		f.app.action("card-open", "mail-one");
+		f.app.action("ai-result-open", "mail-one");
 		f.app.action("reader", "mail-one");
 		assert.deepEqual(calls, [
 			"refresh",
@@ -217,8 +218,10 @@ test("public action routes refresh, reminder aliases, detail navigation and unkn
 			["reminder-one", "complete-reminder"],
 			["reminder-one", "restore-reminder"],
 			"#card/mail-one",
+			"#card/mail-one",
 			"#read/mail-one",
 		]);
+		const handledCalls = calls.length;
 		for (const name of [
 			"unknown",
 			"toString",
@@ -230,7 +233,7 @@ test("public action routes refresh, reminder aliases, detail navigation and unkn
 		]) {
 			assert.equal(f.app.action(name), undefined);
 		}
-		assert.equal(calls.length, 8);
+		assert.equal(calls.length, handledCalls);
 	} finally {
 		f.dom.window.close();
 	}

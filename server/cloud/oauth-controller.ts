@@ -1,12 +1,13 @@
 import { copy } from "../../design-system/copy.ts";
-import { authStyles, consentStyles } from "./auth-page.ts";
+import { authStyles, consentStyles, escapeHtml } from "./auth-page.ts";
 import { readCookie } from "./browser-session.ts";
 import { consentSummary, reviewConsent } from "./consent-policy.ts";
-import { isAuthorizationId } from "./oauth-identifiers.ts";
+import { cookie, sameOrigin } from "./http-response.ts";
+import { isAuthorizationId, uuidPattern } from "./oauth-identifiers.ts";
 import { checkedRedirect, oauthProvider } from "./oauth-provider.ts";
+import { sha256Hex } from "./sha256.ts";
 import { SupabaseRepository, serviceError } from "./supabase-repository.ts";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const browserCookie = "__Host-sill-consent-browser",
 	returnCookie = "__Host-sill-oauth-return",
 	returnPages: Record<string, string> = { grants: "/oauth/grants", password: "/auth/password/new" };
@@ -17,13 +18,6 @@ const headers = {
 	"Content-Security-Policy":
 		"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
-const esc = (s?: any) =>
-	String(s).replace(
-		/[&<>"']/g,
-		(c?: any) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-	);
-const cookie = (name?: any, value?: any, age: any = 600) =>
-	`${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 const canonical = (value?: any) =>
 	JSON.stringify(value, (_key?: any, v?: any) =>
 		v && typeof v === "object" && !Array.isArray(v)
@@ -33,11 +27,6 @@ const canonical = (value?: any) =>
 const random = () =>
 	Array.from(crypto.getRandomValues(new Uint8Array(32)), (x?: any) =>
 		x.toString(16).padStart(2, "0"),
-	).join("");
-const hash = async (s?: any) =>
-	Array.from(
-		new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))),
-		(x?: any) => x.toString(16).padStart(2, "0"),
 	).join("");
 const page = (html?: any, status: any = 200, consent = false) =>
 	new Response(
@@ -72,7 +61,7 @@ async function form(request?: any) {
 		throw serviceError("invalid_request");
 	const p = Object.fromEntries(params);
 	if (
-		!UUID.test(p.flowId || "") ||
+		!uuidPattern.test(p.flowId || "") ||
 		!/^[0-9a-f]{64}$/.test(p.csrf || "") ||
 		!["approve", "deny", "revoke"].includes(p.decision)
 	)
@@ -89,7 +78,7 @@ export function createOAuthController(
 		Array.isArray(config.oauthClientIds) &&
 		config.oauthClientIds.length > 0 &&
 		config.oauthClientIds.length <= 16 &&
-		config.oauthClientIds.every((id?: any) => UUID.test(id));
+		config.oauthClientIds.every((id?: any) => uuidPattern.test(id));
 	const allowed = (id?: any) => enabled && config.oauthClientIds.includes(id);
 	function resumeLocation(request?: any) {
 		const value = readCookie(request, returnCookie) || "",
@@ -118,12 +107,7 @@ export function createOAuthController(
 			if (url.origin !== config.appOrigin || request.headers.has("authorization"))
 				throw serviceError("forbidden");
 			if (!["GET", "POST"].includes(request.method)) throw serviceError("invalid_request", 405);
-			if (
-				request.method === "POST" &&
-				(request.headers.get("origin") !== config.appOrigin ||
-					request.headers.get("sec-fetch-site") === "cross-site")
-			)
-				throw serviceError("forbidden");
+			if (request.method === "POST") sameOrigin(request, config.appOrigin);
 			if (path === "/oauth/expired" && request.method === "GET")
 				return page(
 					`<h1>${copy("server.oauthcontroller.af6d76533c4c")}</h1><p>${copy("server.oauthcontroller.27d241989838")}</p>`,
@@ -165,7 +149,7 @@ export function createOAuthController(
 			if (!/^[0-9a-f]{64}$/.test(browser || "")) browser = null;
 			if (request.method === "GET") {
 				browser ??= random();
-				const browserHash = await hash(browser);
+				const browserHash = await sha256Hex(browser);
 				async function newFlow(kind?: any, clientId?: any, review?: any) {
 					const flowId = crypto.randomUUID(),
 						csrf = random();
@@ -175,7 +159,7 @@ export function createOAuthController(
 						review,
 						flowId,
 						browserHash,
-						csrfHash: await hash(csrf),
+						csrfHash: await sha256Hex(csrf),
 					});
 					return `<input type="hidden" name="flowId" value="${flowId}"><input type="hidden" name="csrf" value="${csrf}">`;
 				}
@@ -277,7 +261,7 @@ export function createOAuthController(
 					} catch {}
 					for (const row of await rpc("list"))
 						if (allowed(row.clientId))
-							html += `<section><h2>${esc(names.get(row.clientId) || row.clientId)}</h2><p>${row.grant ? copy("server.oauthcontroller.b13cb614f05b") + esc(row.grant.scopes.join("、")) + copy("server.oauthcontroller.389ae3297b0f") + esc(row.grant.resources.join("、")) : copy("server.oauthcontroller.9a3166f75c45")}</p><form method="post" action="/oauth/revoke">${await newFlow("revoke", row.clientId, null)}<button name="decision" value="revoke">${copy("server.oauthcontroller.b379985b08ae")}</button></form></section>`;
+							html += `<section><h2>${escapeHtml(names.get(row.clientId) || row.clientId)}</h2><p>${row.grant ? copy("server.oauthcontroller.b13cb614f05b") + escapeHtml(row.grant.scopes.join("、")) + copy("server.oauthcontroller.389ae3297b0f") + escapeHtml(row.grant.resources.join("、")) : copy("server.oauthcontroller.9a3166f75c45")}</p><form method="post" action="/oauth/revoke">${await newFlow("revoke", row.clientId, null)}<button name="decision" value="revoke">${copy("server.oauthcontroller.b379985b08ae")}</button></form></section>`;
 				} else throw serviceError("not_found");
 				const r = page(html, 200, path === "/oauth/consent");
 				// Chromium applies form-action to the provider's 303 callback as well. Permit
@@ -290,7 +274,7 @@ export function createOAuthController(
 							"form-action 'self' " + reviewedCallback,
 						),
 					);
-				r.headers.append("Set-Cookie", cookie(browserCookie, browser));
+				r.headers.append("Set-Cookie", cookie(browserCookie, browser, 600));
 				return r;
 			}
 			if (url.search || !browser || !["/oauth/decision", "/oauth/revoke"].includes(path))
@@ -300,8 +284,8 @@ export function createOAuthController(
 				throw serviceError("invalid_request");
 			const proof = {
 				flowId: submitted.flowId,
-				browserHash: await hash(browser),
-				csrfHash: await hash(submitted.csrf),
+				browserHash: await sha256Hex(browser),
+				csrfHash: await sha256Hex(submitted.csrf),
 			};
 			const flow = await rpc("inspect", proof);
 			if (!allowed(flow.clientId)) throw serviceError("forbidden");

@@ -180,13 +180,18 @@ test("all detail types keep card summaries out of the authored body", () => {
 	}
 });
 
-// @wu-test type=behavior | scope=Detail tags | protects=Show edited tags in video and pull request details
-test("video and PR details show the card tags after an edit", () => {
+// @wu-test type=behavior | scope=Detail tags | protects=Show edited tags in video, podcast and pull request details
+test("video, podcast and PR details show the card tags after an edit", () => {
 	Store.state = Store.fresh();
-	for (const type of ["media", "pr"]) {
+	const samples = [
+		SeedCards.find((card) => card.type === "media" && card.media === "video"),
+		SeedCards.find((card) => card.type === "media" && card.media === "podcast"),
+		SeedCards.find((card) => card.type === "pr"),
+	];
+	for (const sample of samples) {
 		const card = {
-			...SeedCards.find((c) => c.type === type),
-			id: `edited-${type}`,
+			...sample,
+			id: `edited-${sample.id}`,
 			tags: ["source-tag"],
 		};
 		Store.state.cards.push(card);

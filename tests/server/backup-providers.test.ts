@@ -3,8 +3,8 @@ import test from "node:test";
 import { backupSetup } from "../../contracts/backup.ts";
 import { backupProvider } from "../../server/cloud/backup-providers.ts";
 import { BackupRuntime } from "../../server/cloud/backup-runtime.ts";
-import { backupDigest } from "../../server/cloud/backup-service.ts";
 import { backupEncryptionKey, sealBackupSecret } from "../../server/cloud/backup-vault.ts";
+import { sha256Hex } from "../../server/cloud/sha256.ts";
 
 const owner = "11111111-1111-4111-8111-111111111111",
 	targetId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -139,7 +139,7 @@ test("unknown upload is verified using same reserved object; corrupt bytes never
 					id,
 					target_id: targetId,
 					content,
-					digest: await backupDigest(content),
+					digest: await sha256Hex(content),
 					status: "pending",
 					remote_id: null,
 				};

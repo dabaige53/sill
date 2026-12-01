@@ -21,6 +21,7 @@ import {
 import { loginPage } from "./login-page.ts";
 import { createMcpHandler } from "./mcp.ts";
 import { createOAuthController } from "./oauth-controller.ts";
+import { sha256Hex } from "./sha256.ts";
 import { authenticateSupabase } from "./supabase-auth.ts";
 import { SupabaseRepository, serviceError } from "./supabase-repository.ts";
 
@@ -36,12 +37,7 @@ export function createSillRuntime(
 	}: any = {},
 ) {
 	// The shell contains only static application code; account data uses no-store APIs.
-	const shellTag = crypto.subtle
-		.digest("SHA-256", new TextEncoder().encode(html))
-		.then(
-			(bytes) =>
-				`"${Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("")}"`,
-		);
+	const shellTag = sha256Hex(html).then((hash) => `"${hash}"`);
 	const origin = new URL(config.appOrigin);
 	if (
 		origin.origin !== config.appOrigin ||

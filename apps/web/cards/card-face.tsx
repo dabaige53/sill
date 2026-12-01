@@ -6,7 +6,7 @@ import {
 	eventTimely,
 	timeString,
 } from "../atoms/primitives.ts";
-import { Avatars, CheckItem, CheckMark, Icon } from "../atoms/react-primitives.tsx";
+import { CheckItem, CheckMark, Icon } from "../atoms/react-primitives.tsx";
 import { copy } from "../copy.ts";
 import { assetURL } from "../data/assets.ts";
 import {
@@ -29,6 +29,7 @@ import {
 	cardTime,
 	Head,
 	metaLine,
+	participantRow,
 	Progress,
 	Summary,
 	sourceLine,
@@ -288,13 +289,7 @@ const blocks: Record<string, Block> = {
 			)}
 		</>
 	),
-	participants: (c) =>
-		c.people?.length > 0 ? (
-			<div className="people">
-				<Avatars names={c.people} />
-				<span>{c.people.join("、")}</span>
-			</div>
-		) : null,
+	participants: (c) => participantRow(c.people, "people"),
 	join: (c, ctx) =>
 		eventTimely(c, ctx.now) && c.meeting && !ctx.passive ? (
 			<button

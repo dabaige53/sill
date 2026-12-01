@@ -121,6 +121,15 @@ import SillKit
 
   @discardableResult func stop() throws -> URL? {
     guard recording, let folder, let sink else { return nil }
+    stopRecording()
+    self.sink = nil
+    try sink.finish()
+    try TraceSummary.write(folder: folder)
+    logger.info("Performance recording stopped")
+    return folder
+  }
+
+  private func stopRecording() {
     sampler?.stop()
     sampler = nil
     for span in activeSpans.values {
@@ -132,11 +141,6 @@ import SillKit
     activeSpans.removeAll()
     emit("stop")
     recording = false
-    self.sink = nil
-    try sink.finish()
-    try TraceSummary.write(folder: folder)
-    logger.info("Performance recording stopped")
-    return folder
   }
 
   private func emit(
@@ -152,17 +156,7 @@ import SillKit
   }
   func exportFromMenu() {
     guard recording, !exporting, let folder, let sink else { return }
-    sampler?.stop()
-    sampler = nil
-    for span in activeSpans.values {
-      signposter.endInterval("SillOperation", span.signpost)
-      emit(
-        span.name.rawValue,
-        attributes: ["phase": "end", "span_id": span.id.uuidString, "outcome": "incomplete"])
-    }
-    activeSpans.removeAll()
-    emit("stop")
-    recording = false
+    stopRecording()
     exporting = true
     self.sink = nil
     Task {

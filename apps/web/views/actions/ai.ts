@@ -32,11 +32,6 @@ function aiSession(this: AppController, { id }: ActionContext) {
 	this.repaintAIPage();
 }
 
-/** A result row opens its card; checking an unknown write is reading the card again. */
-function aiResultOpen(this: AppController, { id }: ActionContext) {
-	this.navigate("#card/" + id);
-}
-
 function aiHistory(this: AppController) {
 	this.aiHistoryOpen = !this.aiHistoryOpen;
 	this.repaintAIPage();
@@ -49,6 +44,5 @@ export const aiActions = {
 	"ai-shrink": aiShrink,
 	"ai-sessions": aiSessions,
 	"ai-session": aiSession,
-	"ai-result-open": aiResultOpen,
 	"ai-history": aiHistory,
 } satisfies Record<string, ActionHandler>;

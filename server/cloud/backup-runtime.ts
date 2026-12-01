@@ -7,8 +7,8 @@ import {
 	backupTarget,
 } from "../../contracts/backup.ts";
 import { type BackupProvider, backupProvider } from "./backup-providers.ts";
-import { backupDigest } from "./backup-service.ts";
 import { backupEncryptionKey, openBackupSecret, sealBackupSecret } from "./backup-vault.ts";
+import { sha256Hex } from "./sha256.ts";
 import { type SupabaseRepository, serviceError } from "./supabase-repository.ts";
 export class BackupRuntime {
 	private owner: string;
@@ -127,7 +127,7 @@ export class BackupRuntime {
 		};
 	}
 	async verify(row: any, content: string) {
-		if ((await backupDigest(content)) !== row.digest) throw serviceError("revision_conflict");
+		if ((await sha256Hex(content)) !== row.digest) throw serviceError("revision_conflict");
 		const snapshot = backupSnapshot.parse(JSON.parse(content));
 		if (snapshot.owner !== this.owner) throw serviceError("forbidden");
 		return snapshot;
