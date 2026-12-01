@@ -23,7 +23,7 @@ import { copy } from "./copy.ts";
 import { Store } from "./data/store.ts";
 import { MotionEngine } from "./interactions/motion.ts";
 import { agentFailure } from "./services/agent-handoff.ts";
-import { CloudSync, clone } from "./services/cloud-sync.ts";
+import { CloudSync } from "./services/cloud-sync.ts";
 import { AppController } from "./views/app.ts";
 import { CloudBoot, CloudSettings, CloudWelcome } from "./views/cloud-views.tsx";
 

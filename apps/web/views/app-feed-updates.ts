@@ -1,4 +1,3 @@
-import { icon } from "../atoms/icons.ts";
 import { copy } from "../copy.ts";
 import { Store } from "../data/store.ts";
 import { MotionEngine } from "../interactions/motion.ts";

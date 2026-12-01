@@ -71,7 +71,7 @@ export function editCloud(id?: any) {
 		return;
 	}
 	stashCloudDraft();
-	const saved = Cloud.drafts.get(id || "new");
+	const saved = Cloud.drafts.get("new");
 	if (!Cloud.user && !saved) {
 		app.toast(copy("web.cloudentry.48144f96c150"));
 		return;
@@ -80,13 +80,8 @@ export function editCloud(id?: any) {
 		app.toast(copy("web.cloudentry.e702cb114c76"));
 		return;
 	}
-	const record = id ? Cloud.records.get(id) : null;
-	if (id && !record && !saved) return;
 	Cloud.edit =
-		saved?.record ||
-		(record
-			? structuredClone(record)
-			: { id: null, revision: null, title: "", body: "", state: { read: false } });
+		saved?.record || { id: null, revision: null, title: "", body: "", state: { read: false } };
 	Cloud.editOwner = saved?.owner || Cloud.user;
 	// A different account must never receive the previous account's recovered draft.
 	// The host and web session both expose a stable owner; another account cannot save this draft.
