@@ -124,9 +124,6 @@ export async function checkLiveWindowResize(page: any) {
 			retained: card === document.querySelector('[data-card="review-note"]'),
 		};
 	});
-	assert.ok(
-		sizes.small < sizes.large,
-		"smaller text and padding must shrink the card immediately",
-	);
+	assert.ok(sizes.small < sizes.large, "smaller text and padding must shrink the card immediately");
 	assert.equal(sizes.retained, true, "layout preferences must retain the card node");
 }
