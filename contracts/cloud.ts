@@ -215,9 +215,10 @@ const expected_owner = z
 	.describe(
 		"Optional account guard from an authenticated host; grants no permissions. Keep it unchanged when retrying a request.",
 	);
+export const idempotencyKeyPattern = /^[\w-]{8,128}$/;
 const key = z
 	.string()
-	.regex(/^[\w-]{8,128}$/)
+	.regex(idempotencyKeyPattern)
 	.describe(
 		"New UUID per logical write. Reuse the exact key and arguments only when retrying that same write after checking an unknown result.",
 	);

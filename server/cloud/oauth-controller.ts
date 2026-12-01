@@ -2,13 +2,12 @@ import { copy } from "../../design-system/copy.ts";
 import { authStyles, consentStyles, escapeHtml } from "./auth-page.ts";
 import { readCookie } from "./browser-session.ts";
 import { consentSummary, reviewConsent } from "./consent-policy.ts";
-import { cookie } from "./http-response.ts";
-import { isAuthorizationId } from "./oauth-identifiers.ts";
+import { cookie, sameOrigin } from "./http-response.ts";
+import { isAuthorizationId, uuidPattern } from "./oauth-identifiers.ts";
 import { checkedRedirect, oauthProvider } from "./oauth-provider.ts";
 import { sha256Hex } from "./sha256.ts";
 import { SupabaseRepository, serviceError } from "./supabase-repository.ts";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const browserCookie = "__Host-sill-consent-browser",
 	returnCookie = "__Host-sill-oauth-return",
 	returnPages: Record<string, string> = { grants: "/oauth/grants", password: "/auth/password/new" };
@@ -62,7 +61,7 @@ async function form(request?: any) {
 		throw serviceError("invalid_request");
 	const p = Object.fromEntries(params);
 	if (
-		!UUID.test(p.flowId || "") ||
+		!uuidPattern.test(p.flowId || "") ||
 		!/^[0-9a-f]{64}$/.test(p.csrf || "") ||
 		!["approve", "deny", "revoke"].includes(p.decision)
 	)
@@ -79,7 +78,7 @@ export function createOAuthController(
 		Array.isArray(config.oauthClientIds) &&
 		config.oauthClientIds.length > 0 &&
 		config.oauthClientIds.length <= 16 &&
-		config.oauthClientIds.every((id?: any) => UUID.test(id));
+		config.oauthClientIds.every((id?: any) => uuidPattern.test(id));
 	const allowed = (id?: any) => enabled && config.oauthClientIds.includes(id);
 	function resumeLocation(request?: any) {
 		const value = readCookie(request, returnCookie) || "",
@@ -108,12 +107,7 @@ export function createOAuthController(
 			if (url.origin !== config.appOrigin || request.headers.has("authorization"))
 				throw serviceError("forbidden");
 			if (!["GET", "POST"].includes(request.method)) throw serviceError("invalid_request", 405);
-			if (
-				request.method === "POST" &&
-				(request.headers.get("origin") !== config.appOrigin ||
-					request.headers.get("sec-fetch-site") === "cross-site")
-			)
-				throw serviceError("forbidden");
+			if (request.method === "POST") sameOrigin(request, config.appOrigin);
 			if (path === "/oauth/expired" && request.method === "GET")
 				return page(
 					`<h1>${copy("server.oauthcontroller.af6d76533c4c")}</h1><p>${copy("server.oauthcontroller.27d241989838")}</p>`,

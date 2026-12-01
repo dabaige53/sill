@@ -126,3 +126,29 @@ test("tapping restore during collapse keeps the drawn shell until reversal and p
 		f.dom.window.close();
 	}
 });
+
+// @wu-test type=behavior | scope=AIDock pointer interruption | protects=Clear the drag and ignore subsequent movement after either cancellation event
+test("cancel and lost pointer capture both end a dock drag", () => {
+	const f = fixture();
+	try {
+		const { w } = f;
+		w.HTMLElement.prototype.setPointerCapture = () => {};
+		const host = w.document.getElementById("dock");
+		w.AITest.renderView(host, w.AITest.createElement(w.AITest.AIDock));
+		const dock = w.document.getElementById("ai-dock");
+		const dispatch = (type: string, clientX: number) =>
+			dock.dispatchEvent(new w.MouseEvent(type, { bubbles: true, button: 0, clientX }));
+		for (const event of ["pointercancel", "lostpointercapture"]) {
+			dispatch("pointerdown", 0);
+			dispatch("pointermove", 25);
+			assert.equal(dock.classList.contains("is-moving"), true);
+			dispatch(event, 25);
+			assert.equal(dock.classList.contains("is-moving"), false);
+			dispatch("pointermove", 50);
+			assert.equal(dock.classList.contains("is-moving"), false);
+		}
+		w.AITest.renderView(host, null);
+	} finally {
+		f.dom.window.close();
+	}
+});

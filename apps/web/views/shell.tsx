@@ -235,6 +235,10 @@ export function AIDock() {
 		};
 	}, [toggle]);
 	useLayoutEffect(() => () => animation.current?.cancel(), []);
+	const cancelDrag = () => {
+		dock.current?.classList.remove("is-moving");
+		drag.current = null;
+	};
 	const pointer = {
 		onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
 			if (e.button !== 0 || dock.current?.dataset.height !== "line") return;
@@ -279,14 +283,8 @@ export function AIDock() {
 			if (!moved.current && !collapsed) document.getElementById("ai-dock-input")?.focus();
 			drag.current = null;
 		},
-		onPointerCancel: () => {
-			dock.current?.classList.remove("is-moving");
-			drag.current = null;
-		},
-		onLostPointerCapture: () => {
-			dock.current?.classList.remove("is-moving");
-			drag.current = null;
-		},
+		onPointerCancel: cancelDrag,
+		onLostPointerCapture: cancelDrag,
 		onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
 			if (!collapsed && !e.altKey) return;
 			if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { uuidPattern } from "./oauth-identifiers.ts";
 
 function reject(status?: any, code?: any) {
 	throw Object.assign(new Error(code), { status, code });
@@ -54,7 +55,7 @@ export async function authenticateSupabase(
 		!Number.isFinite(c.exp) ||
 		c.exp <= Date.now() / 1000 ||
 		(c.nbf !== undefined && (!Number.isFinite(c.nbf) || c.nbf > Date.now() / 1000)) ||
-		!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.sub ?? "") ||
+		!uuidPattern.test(c.sub ?? "") ||
 		c.role !== "authenticated" ||
 		c.is_anonymous === true
 	)

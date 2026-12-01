@@ -189,8 +189,8 @@ function renderHomeSearch(this: AppController) {
 	this.railHide?.syncPosition();
 }
 
-function focusHomeSearch() {
-	const input = document.getElementById("home-search") as HTMLInputElement | null;
+function focusSearchInput(id: "home-search" | "filter-search") {
+	const input = document.getElementById(id) as HTMLInputElement | null;
 	if (!input) return;
 	input.focus({ preventScroll: true });
 	input.setSelectionRange(input.value.length, input.value.length);
@@ -228,7 +228,7 @@ function homeHash(this: AppController, { extra }: ActionContext) {
 	this.homeHashIndex = 0;
 	this.openHomeSearch(false);
 	renderHomeSearch.call(this);
-	focusHomeSearch();
+	focusSearchInput("home-search");
 }
 
 function homeUntoken(this: AppController, { extra }: ActionContext) {
@@ -236,7 +236,7 @@ function homeUntoken(this: AppController, { extra }: ActionContext) {
 	else if (extra === "tag") this.filter = { ...this.filter, tag: "" };
 	else return;
 	renderHomeSearch.call(this);
-	focusHomeSearch();
+	focusSearchInput("home-search");
 }
 
 function cardOpen(this: AppController, { id }: ActionContext) {
@@ -287,13 +287,6 @@ function searchCategory(this: AppController, { extra }: ActionContext) {
 	this.setSearchEditing(true, pose, false);
 }
 
-function focusSearchInput() {
-	const input = document.getElementById("filter-search") as HTMLInputElement | null;
-	if (!input) return;
-	input.focus({ preventScroll: true });
-	input.setSelectionRange(input.value.length, input.value.length);
-}
-
 /** A picked # option becomes an accent token; the typed #fragment leaves the text. */
 function searchHash(this: AppController, { extra }: ActionContext) {
 	const at = extra.indexOf(":");
@@ -304,7 +297,7 @@ function searchHash(this: AppController, { extra }: ActionContext) {
 	else return;
 	this.searchFilter.query = this.searchFilter.query.replace(/#[^\s#]*$/, "").trimEnd();
 	this.repaintSearch();
-	focusSearchInput();
+	focusSearchInput("filter-search");
 }
 
 function searchUntoken(this: AppController, { extra }: ActionContext) {
@@ -314,7 +307,7 @@ function searchUntoken(this: AppController, { extra }: ActionContext) {
 	} else if (extra === "status") this.searchFilter.status = "all";
 	else if (extra === "tag") this.searchFilter.tag = "";
 	this.repaintSearch();
-	focusSearchInput();
+	focusSearchInput("filter-search");
 }
 
 /** The results page's close returns to the search home with no conditions. */
@@ -378,6 +371,7 @@ export const navigationActions = {
 	"home-hash": homeHash,
 	"home-untoken": homeUntoken,
 	"card-open": cardOpen,
+	"ai-result-open": cardOpen,
 	preview: cardOpen,
 	reader: reader,
 	close: close,

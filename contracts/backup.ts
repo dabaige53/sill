@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
-import { workspaceSnapshot } from "./cloud.ts";
+import { idempotencyKeyPattern, workspaceSnapshot } from "./cloud.ts";
 
-export const backupKey = z.string().regex(/^[\w-]{8,128}$/);
+export const backupKey = z.string().regex(idempotencyKeyPattern);
 export const backupId = z.string().uuid();
 export const backupSnapshot = z
 	.object({

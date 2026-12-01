@@ -3,7 +3,7 @@ import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState 
 import tokens from "../../../design-system/tokens.json" with { type: "json" };
 import { markdownExcerpt } from "../atoms/markdown.ts";
 import { shortDay } from "../atoms/primitives.ts";
-import { Icon, ProgressRing } from "../atoms/react-primitives.tsx";
+import { Avatars, Icon, ProgressRing } from "../atoms/react-primitives.tsx";
 import { copy } from "../copy.ts";
 import { assetURL } from "../data/assets.ts";
 import {
@@ -62,6 +62,15 @@ export function DetailTags({ tags }: { tags: string[] }) {
 					#{tag}
 				</span>
 			))}
+		</div>
+	) : null;
+}
+
+export function participantRow(names: string[] | undefined, className: string) {
+	return names?.length ? (
+		<div className={className}>
+			<Avatars names={names} />
+			<span>{names.join("、")}</span>
 		</div>
 	) : null;
 }
