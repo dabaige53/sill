@@ -59,7 +59,6 @@ struct AIStatusFace: View {
 /// One changed card: type, title, what changed, and its real write state.
 struct AIResultRow: View {
   let result: AIResult
-  let connected: Bool
   let open: @MainActor (String) -> Void
 
   private var warn: Bool { result.state == .failed || result.state == .unknown }
@@ -98,8 +97,8 @@ struct AIResultRow: View {
       .accessibilityLabel(
         Copy.text("ai.openCard").replacingOccurrences(of: "{title}", with: result.title))
       if result.state == .failed {
-        action(Copy.text("ai.retry"), enabled: connected) {}
-          .accessibilityLabel(connected ? Copy.text("ai.retry") : Copy.text("ai.retryUnavailable"))
+        action(Copy.text("ai.retry"), enabled: false) {}
+          .accessibilityLabel(Copy.text("ai.retryUnavailable"))
       }
       if result.state == .unknown {
         action(Copy.text("ai.check"), enabled: true) { open(result.cardId) }
@@ -153,7 +152,6 @@ struct AIResultRow: View {
 /// The conversation, oldest first.
 struct AIMessagesView: View {
   let session: AISession
-  let connected: Bool
   /// The column width; your bubbles stay within 78% of it.
   let width: CGFloat
   let open: @MainActor (String) -> Void
@@ -216,7 +214,7 @@ struct AIMessagesView: View {
       if !message.results.isEmpty {
         VStack(spacing: AppleMetrics.space6) {
           ForEach(message.results, id: \.cardId) { result in
-            AIResultRow(result: result, connected: connected, open: open)
+            AIResultRow(result: result, open: open)
           }
         }
       }
@@ -229,16 +227,14 @@ struct AIMessagesView: View {
 struct AISessionListView: View {
   let sessions: [AISession]
   let currentId: String?
-  let connected: Bool
   let pick: @MainActor (String) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       row(icon: { Icon("plus", size: AppleMetrics.font18) }, title: Copy.text("ai.newChat"))
         .fontWeight(.semibold)
-        .foregroundStyle(connected ? AppleColors.primary : AppleColors.secondary)
-        .accessibilityLabel(
-          connected ? Copy.text("ai.newChat") : Copy.text("ai.newChatUnavailable"))
+        .foregroundStyle(AppleColors.secondary)
+        .accessibilityLabel(Copy.text("ai.newChatUnavailable"))
       ForEach(AIRules.groups(sessions)) { entry in
         Text(Copy.text("ai.group.\(entry.group.rawValue)"))
           .font(.sans(AppleMetrics.font12, .semibold))

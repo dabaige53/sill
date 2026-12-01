@@ -384,10 +384,6 @@ import SillKit
     return changed ? before : nil
   }
 
-  func setTasks(_ id: String, done: [String]) {
-    change(id, ["taskDone": .array(done.map(JSONValue.string))])
-  }
-
   enum ReminderAction { case complete, restore, snooze, dismiss }
 
   /// Sill-only reminder state; the source time is never changed (Web `changeReminder`).

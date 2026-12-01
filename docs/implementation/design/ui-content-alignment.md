@@ -4,7 +4,7 @@
 
 | 场景 | Web / 手机 | Mac |
 | --- | --- | --- |
-| 文件与关联行 | 按可用宽度约束，长标题省略 | FileRow、DetailRow 使用行内截断 |
+| 文件与关联行 | 按可用宽度约束，长标题省略 | `DetailRow` 使用行内截断 |
 | 会议名称与会议码 | 分行，允许长单词换行 | 会议码仍位于 DetailRow.trailing，限制单行 |
 | 长标签 | 标签在自身宽度内换行 | ReaderTags 的 FlowRow 按未限定宽度测量，单标签宽度缺少约束 |
 | PR 增删数量 | 窄空间可分行 | PullRequestContent.stats 仍为单行 HStack |

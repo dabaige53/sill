@@ -18,8 +18,6 @@ import SwiftUI
   private(set) var blurRequest = 0
   /// Input focus keeps the bottom toolbar visible while typing.
   var focused = false
-  /// The built-in AI is not connected: no sessions arrive and nothing is sent.
-  let connected = false
   private(set) var sessions: [AISession] = []
   private(set) var sessionId: String?
   private(set) var height: AIHeight = .line

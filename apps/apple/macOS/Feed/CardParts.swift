@@ -462,26 +462,6 @@ struct CoverImage: View {
   }
 }
 
-struct FileRow: View {
-  let name: String
-  var image = false
-  var pill = false
-  var body: some View {
-    HStack(spacing: AppleMetrics.space6) {
-      Icon(image ? "image" : "file", size: AppleMetrics.font15)
-        .foregroundStyle(AppleColors.iconSecondary)
-      Text(name).lineLimit(1).truncationMode(.tail)
-    }
-    .textStyle(AppleMetrics.font13)
-    .foregroundStyle(AppleColors.primary)
-    .padding(.vertical, pill ? AppleMetrics.space6 : 0)
-    .padding(.horizontal, pill ? AppleMetrics.space10 : 0)
-    .background(
-      RoundedRectangle(cornerRadius: AppleMetrics.space10).fill(pill ? AppleColors.surface : .clear)
-    )
-  }
-}
-
 /// 另有 N 项 / 另有 N 个
 struct MoreItems: View {
   let count: Int

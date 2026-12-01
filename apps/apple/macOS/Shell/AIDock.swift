@@ -217,8 +217,7 @@ struct AIDock: View {
       HStack(spacing: 0) {
         ScrollView {
           AISessionListView(
-            sessions: context.sessions, currentId: session.id, connected: context.connected,
-            pick: context.pick
+            sessions: context.sessions, currentId: session.id, pick: context.pick
           )
           .padding(.horizontal, AppleMetrics.space10).padding(.vertical, AppleMetrics.space12)
         }
@@ -331,7 +330,7 @@ struct AIDock: View {
       window.height - AppleMetrics.aiPanelInset - AppleMetrics.aiHeadHeight - AppleMetrics.railRow
       - cards
     return ScrollView {
-      AIMessagesView(session: session, connected: context.connected, width: width) { id in
+      AIMessagesView(session: session, width: width) { id in
         reader.open(id)
       }
       .frame(width: width)
@@ -361,8 +360,7 @@ struct AIDock: View {
   private func sessionDropdown(_ session: AISession) -> some View {
     ScrollView {
       AISessionListView(
-        sessions: context.sessions, currentId: session.id, connected: context.connected,
-        pick: context.pick
+        sessions: context.sessions, currentId: session.id, pick: context.pick
       )
       .padding(AppleMetrics.space8)
     }

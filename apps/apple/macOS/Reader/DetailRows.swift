@@ -34,18 +34,6 @@ struct ReaderTags: View {
   }
 }
 
-/// The publication date where the source line does not carry it: small grey text, no box.
-struct PublicationRows: View {
-  let card: CardModel
-  var body: some View {
-    if let date = card.detailDate {
-      Text(date).help(card.publishedAt ?? "")
-        .textStyle(AppleMetrics.font12)
-        .foregroundStyle(AppleColors.iconSecondary)
-    }
-  }
-}
-
 /// The personal note at the end of the text, in a light bordered box labelled 备注.
 struct NoteBox: View {
   let note: String
