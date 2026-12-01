@@ -14,3 +14,7 @@ Swift 测试仍在同一个串行套件内。浏览器脚本保留原入口和�
 ## Web 格式检查
 
 GitHub Actions 的 `lint:web` 在 `v1.2.45` 报出三处错误。`card-face.tsx` 和 `backup-providers.ts` 的导入排序未通过，`material-density-resize.ts` 的一行断言需要重新排版。只调整了这三处，保留了原有逻辑与断言。[失败步骤](https://github.com/dabaige53/sill/actions/runs/46658221394/job/142680491061)
+
+## Swift 刷新测试
+
+`buttonRefreshAndRetryKeepCardsInPlace` 与 `refreshFailureRetryAndSuccess` 用固定等待后的一次取样判断刷新结果。GitHub runner 上取样时刷新仍在执行，导致后续重试与成功状态的断言接连失败。两项测试改用既有的有界等待，分别等到失败、成功或空闲后再断言。刷新实现没有改动。[失败步骤](https://github.com/dabaige53/sill/actions/runs/46658221394/job/142680491078) · [同类历史记录](../2026-10-31-card-content-consistency/README.md)

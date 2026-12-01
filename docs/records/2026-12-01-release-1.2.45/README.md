@@ -2,7 +2,7 @@
 
 1.2.45 候选整合了未使用代码清理、重复实现合并和 npm 依赖清理。发布范围为 Web/PWA、MCP 页面和内部 Mac 安装包。
 
-`v1.2.45` 在 Web 格式检查失败，未部署。修正随下一版本发布。[正式发布检查](https://github.com/dabaige53/sill/actions/runs/46658221394)
+`v1.2.45` 在 Web 格式检查和两项 Swift 刷新测试失败，未部署。修正随下一版本发布。[正式发布检查](https://github.com/dabaige53/sill/actions/runs/46658221394)
 
 ## 发布准备
 

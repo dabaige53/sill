@@ -110,9 +110,10 @@ import Testing
     scroll.disconnect()
   }
 
-  // @wu-test type=behavior | scope=Feed refresh retry | protects=Prevent duplicate refreshes and allow retry after failure | debt=flaky,impl-detail
+  // @wu-test type=behavior | scope=Feed refresh retry | protects=Prevent duplicate refreshes and allow retry after failure | debt=impl-detail
   @Test func buttonRefreshAndRetryKeepCardsInPlace() async throws {
     let refresh = FeedRefresh()
+    defer { refresh.cancel() }
     var calls = 0
     var reply: ((Bool) -> Void)?
     refresh.request = {
@@ -123,13 +124,13 @@ import Testing
     #expect(refresh.distance == 0)
     refresh.refresh()
     #expect(calls == 1)
-    reply?(false)
-    try await Task.sleep(for: .seconds(AppleMetrics.loadingDelay + 0.1))
-    #expect(refresh.phase == .error)
+    let complete = try #require(reply)
+    complete(false)
+    await until { refresh.phase == .error }
+    try #require(refresh.phase == .error)
     refresh.refresh()
     #expect(calls == 2)
     #expect(refresh.distance == 0)
-    refresh.cancel()
   }
 
   // @wu-test type=behavior | scope=Feed refresh cancellation | protects=Ignore a stale refresh result after cancellation | debt=flaky,impl-detail
@@ -187,22 +188,22 @@ import Testing
     refresh.cancel()
   }
 
-  // @wu-test type=behavior | scope=Feed refresh feedback | protects=Show failure and then success after retry | debt=flaky,impl-detail
+  // @wu-test type=behavior | scope=Feed refresh feedback | protects=Show failure and then success after retry | debt=impl-detail
   @Test func refreshFailureRetryAndSuccess() async throws {
     let refresh = FeedRefresh()
+    defer { refresh.cancel() }
     refresh.request = { $0(false) }
     refresh.refresh()
-    try await Task.sleep(for: .seconds(AppleMetrics.loadingDelay + 0.08))
-    #expect(refresh.phase == .error)
+    await until { refresh.phase == .error }
+    try #require(refresh.phase == .error)
     #expect(refresh.distance == 0)
     refresh.request = { $0(true) }
     refresh.refresh()
-    try await Task.sleep(for: .seconds(AppleMetrics.loadingDelay + 0.08))
-    #expect(refresh.phase == .success)
-    try await Task.sleep(for: .seconds(AppleMetrics.gestureRefreshSuccessHold + 0.08))
+    await until { refresh.phase == .success }
+    try #require(refresh.phase == .success)
+    await until { refresh.phase == .idle }
     #expect(refresh.phase == .idle)
     #expect(refresh.distance == 0)
-    refresh.cancel()
   }
   /// macOS 26 lays the top bar out as a safe-area bar: the clip view rests at minus its height.
   // @wu-test type=behavior | scope=Feed scroll top | protects=Treat the inset below the top bar as the feed top
