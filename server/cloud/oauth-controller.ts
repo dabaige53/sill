@@ -5,6 +5,7 @@ import { consentSummary, reviewConsent } from "./consent-policy.ts";
 import { cookie } from "./http-response.ts";
 import { isAuthorizationId } from "./oauth-identifiers.ts";
 import { checkedRedirect, oauthProvider } from "./oauth-provider.ts";
+import { sha256Hex } from "./sha256.ts";
 import { SupabaseRepository, serviceError } from "./supabase-repository.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,11 +28,6 @@ const canonical = (value?: any) =>
 const random = () =>
 	Array.from(crypto.getRandomValues(new Uint8Array(32)), (x?: any) =>
 		x.toString(16).padStart(2, "0"),
-	).join("");
-const hash = async (s?: any) =>
-	Array.from(
-		new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))),
-		(x?: any) => x.toString(16).padStart(2, "0"),
 	).join("");
 const page = (html?: any, status: any = 200, consent = false) =>
 	new Response(
@@ -159,7 +155,7 @@ export function createOAuthController(
 			if (!/^[0-9a-f]{64}$/.test(browser || "")) browser = null;
 			if (request.method === "GET") {
 				browser ??= random();
-				const browserHash = await hash(browser);
+				const browserHash = await sha256Hex(browser);
 				async function newFlow(kind?: any, clientId?: any, review?: any) {
 					const flowId = crypto.randomUUID(),
 						csrf = random();
@@ -169,7 +165,7 @@ export function createOAuthController(
 						review,
 						flowId,
 						browserHash,
-						csrfHash: await hash(csrf),
+						csrfHash: await sha256Hex(csrf),
 					});
 					return `<input type="hidden" name="flowId" value="${flowId}"><input type="hidden" name="csrf" value="${csrf}">`;
 				}
@@ -294,8 +290,8 @@ export function createOAuthController(
 				throw serviceError("invalid_request");
 			const proof = {
 				flowId: submitted.flowId,
-				browserHash: await hash(browser),
-				csrfHash: await hash(submitted.csrf),
+				browserHash: await sha256Hex(browser),
+				csrfHash: await sha256Hex(submitted.csrf),
 			};
 			const flow = await rpc("inspect", proof);
 			if (!allowed(flow.clientId)) throw serviceError("forbidden");
