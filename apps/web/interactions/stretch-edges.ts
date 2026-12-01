@@ -1,4 +1,4 @@
-import { animate, motionValue } from "motion";
+import { animate, motionValue } from "framer-motion/dom";
 
 type Spring = { visualDuration: number; bounce: number };
 

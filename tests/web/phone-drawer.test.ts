@@ -20,13 +20,8 @@ const bundle = buildSync({
 	platform: "browser",
 	globalName: "DrawerTest",
 	alias: {
-		// The bare "motion" alias would otherwise capture the React entry as a subpath.
-		"motion/react": path.resolve(
-			import.meta.dirname,
-			"../../node_modules/motion/dist/es/react.mjs",
-		),
-		motion: path.resolve(import.meta.dirname, "motion-fixture.ts"),
-		"motion/mini": path.resolve(import.meta.dirname, "motion-fixture.ts"),
+		"framer-motion/dom": path.resolve(import.meta.dirname, "motion-fixture.ts"),
+		"framer-motion/dom/mini": path.resolve(import.meta.dirname, "motion-fixture.ts"),
 	},
 }).outputFiles[0].text;
 

@@ -13,13 +13,8 @@ export const bundle = buildSync({
 	// The app imports images for Vite; tests need no pixels.
 	loader: { ".png": "empty" },
 	alias: {
-		"motion/mini": path.resolve(import.meta.dirname, "motion-fixture.ts"),
-		// The bare "motion" alias would otherwise capture the React entry as a subpath.
-		"motion/react": path.resolve(
-			import.meta.dirname,
-			"../../node_modules/motion/dist/es/react.mjs",
-		),
-		motion: path.resolve(import.meta.dirname, "motion-fixture.ts"),
+		"framer-motion/dom/mini": path.resolve(import.meta.dirname, "motion-fixture.ts"),
+		"framer-motion/dom": path.resolve(import.meta.dirname, "motion-fixture.ts"),
 	},
 	write: false,
 	format: "iife",

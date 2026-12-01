@@ -1,4 +1,4 @@
-import { animate, motionValue, spring } from "motion";
+import { animate, motionValue, spring } from "framer-motion/dom";
 import tokens from "../../../design-system/tokens.json" with { type: "json" };
 import type { Playback } from "./motion-playback.ts";
 

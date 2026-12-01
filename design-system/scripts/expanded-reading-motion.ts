@@ -1,4 +1,4 @@
-import { type AnimationPlaybackControls, animate, spring } from "motion";
+import { type AnimationPlaybackControls, animate, spring } from "framer-motion/dom";
 import { icon } from "../../apps/web/atoms/icons.ts";
 import { bindScrollSpine } from "../../apps/web/interactions/scroll-spine.ts";
 import tokens from "../tokens.json" with { type: "json" };

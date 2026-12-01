@@ -1,4 +1,4 @@
-import { animate, motionValue } from "motion";
+import { animate, motionValue } from "framer-motion/dom";
 import tokens from "../../../../design-system/tokens.json" with { type: "json" };
 import { Store } from "../../data/store.ts";
 import { MotionEngine } from "../../interactions/motion.ts";

@@ -1,4 +1,4 @@
-import { animate, motionValue } from "motion";
+import { animate, motionValue } from "framer-motion/dom";
 import { useCallback, useEffect, useRef } from "react";
 import foundation from "../../../design-system/tokens/foundation.json" with { type: "json" };
 
