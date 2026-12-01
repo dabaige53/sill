@@ -10,10 +10,6 @@ function refresh(this: AppController) {
 	this.gestures.refresh();
 }
 
-function retry(this: AppController) {
-	this.gestures.refresh();
-}
-
 function showNew(this: AppController) {
 	this.showNew();
 }
@@ -53,8 +49,8 @@ function toastClose(this: AppController) {
 }
 
 export const feedbackActions = {
-	refresh: refresh,
-	retry: retry,
+	refresh,
+	retry: refresh,
 	"show-new": showNew,
 	"sync-retry": syncRetry,
 	"sync-export": syncExport,

@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { contractVersion } from "../contracts/card.ts";
 import { cloudSchemas, toolInputs } from "../contracts/cloud.ts";
 import { toolDescriptions } from "../contracts/mcp-guidance.ts";
+import { normalizeRefs } from "./openapi-refs.ts";
 
 const directory = new URL("../contracts/design/", import.meta.url);
 const renamed = (value: string) =>
@@ -26,19 +27,6 @@ spec.components.schemas = Object.fromEntries(
 		return [name, value];
 	}),
 );
-const normalize = (value: unknown): any =>
-	Array.isArray(value)
-		? value.map(normalize)
-		: value && typeof value === "object"
-			? Object.fromEntries(
-					Object.entries(value).map(([name, entry]: any) => [
-						name,
-						name === "$ref"
-							? String(entry).replace("#/components/schemas/", "#/$defs/")
-							: normalize(entry),
-					]),
-				)
-			: value;
 const catalog = read("mcp-tools.json");
 catalog.status = "implemented";
 catalog.contractVersion = contractVersion;
@@ -52,7 +40,7 @@ const responseDefinitions = (ref: string) => {
 			if (!Object.hasOwn(definitions, name)) {
 				if (!Object.hasOwn(spec.components.schemas, name))
 					throw new Error(`unknown_schema:${name}`);
-				definitions[name] = normalize(spec.components.schemas[name]);
+				definitions[name] = normalizeRefs(spec.components.schemas[name]);
 				visit(definitions[name]);
 			}
 		}
@@ -128,7 +116,7 @@ for (const tool of catalog.tools) {
 		tool["x-required-scope"] = tool.name === "sill_getWorkspace" ? "content:read" : "content:write";
 	}
 	tool.inputSchema = z.toJSONSchema(toolInputs[tool.name], { io: "input" });
-	const successRef = normalize(tool.outputSchema.$ref || tool.outputSchema.anyOf[0].$ref);
+	const successRef = normalizeRefs(tool.outputSchema.$ref || tool.outputSchema.anyOf[0].$ref);
 	tool.outputSchema = {
 		type: "object",
 		anyOf: [{ $ref: successRef }, { $ref: "#/$defs/Error" }],

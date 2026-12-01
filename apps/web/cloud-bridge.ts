@@ -128,6 +128,19 @@ export async function readWhenReady(
 		}
 }
 
+function ownerArguments(options: { headers?: HeadersInit }) {
+	const expected_owner = new Headers(options.headers).get("X-Sill-Owner");
+	return expected_owner ? { expected_owner } : {};
+}
+
+function writeArguments(options: { headers?: HeadersInit; body: string }) {
+	return {
+		idempotency_key: new Headers(options.headers).get("Idempotency-Key"),
+		...ownerArguments(options),
+		body: JSON.parse(options.body),
+	};
+}
+
 // Only the host owns authentication. The view has no tokens, direct fetch or iframe.
 export function createCloudTransport(call?: any) {
 	return async function request(path?: any, options: any = {}) {
@@ -138,26 +151,16 @@ export function createCloudTransport(call?: any) {
 		if (path === "/api/v1/workspace" && (!options.method || options.method === "GET"))
 			return call({
 				name: "sill_getWorkspace",
-				arguments: {
-					...(new Headers(options.headers).get("X-Sill-Owner")
-						? { expected_owner: new Headers(options.headers).get("X-Sill-Owner") }
-						: {}),
-				},
+				arguments: ownerArguments(options),
 			});
 		if (path === "/api/v1/workspace/operations" && options.method === "POST")
 			return call({
 				name: "sill_applyOperations",
-				arguments: {
-					idempotency_key: new Headers(options.headers).get("Idempotency-Key"),
-					...(new Headers(options.headers).get("X-Sill-Owner")
-						? { expected_owner: new Headers(options.headers).get("X-Sill-Owner") }
-						: {}),
-					body: JSON.parse(options.body),
-				},
+				arguments: writeArguments(options),
 			});
 		if (path === "/api/v1/backups" || path.startsWith("/api/v1/backups/")) {
 			const method = options.method || "GET";
-			const expected_owner = new Headers(options.headers).get("X-Sill-Owner") || undefined;
+			const owner = ownerArguments(options);
 			const body = options.body ? JSON.parse(options.body) : {};
 			let name: string | undefined;
 			let args: Record<string, unknown> = {};
@@ -187,7 +190,7 @@ export function createCloudTransport(call?: any) {
 			if (!name) throw agentFailure("forbidden", copy("web.agent.invalidRequest"));
 			const result = await call({
 				name,
-				arguments: { ...args, ...(expected_owner ? { expected_owner } : {}) },
+				arguments: { ...args, ...owner },
 			});
 			return result;
 		}
@@ -214,20 +217,14 @@ export function createCloudTransport(call?: any) {
 				throw new Error(copy("web.cloudbridge.c082680b1e42"));
 			args = {
 				...(id ? { id } : {}),
-				idempotency_key: new Headers(options.headers).get("Idempotency-Key"),
-				...(new Headers(options.headers).get("X-Sill-Owner")
-					? { expected_owner: new Headers(options.headers).get("X-Sill-Owner") }
-					: {}),
-				body: JSON.parse(options.body),
+				...writeArguments(options),
 			};
 		}
 		return call({
 			name,
 			arguments: {
 				...args,
-				...(new Headers(options.headers).get("X-Sill-Owner")
-					? { expected_owner: new Headers(options.headers).get("X-Sill-Owner") }
-					: {}),
+				...ownerArguments(options),
 			},
 		});
 	};
