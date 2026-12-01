@@ -54,6 +54,18 @@ export function cardTime(c: Card): ReactNode {
 		</time>
 	);
 }
+export function DetailTags({ tags }: { tags: string[] }) {
+	return tags.length ? (
+		<div className="preview-tags">
+			{tags.map((tag) => (
+				<span className="chip soft" key={tag}>
+					#{tag}
+				</span>
+			))}
+		</div>
+	) : null;
+}
+
 /** Source-line parts joined by the shared separator; empty parts drop out. */
 export function metaLine(parts: ReactNode[]): ReactNode {
 	return parts
