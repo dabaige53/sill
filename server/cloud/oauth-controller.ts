@@ -1,5 +1,5 @@
 import { copy } from "../../design-system/copy.ts";
-import { authStyles, consentStyles } from "./auth-page.ts";
+import { authStyles, consentStyles, escapeHtml } from "./auth-page.ts";
 import { readCookie } from "./browser-session.ts";
 import { consentSummary, reviewConsent } from "./consent-policy.ts";
 import { isAuthorizationId } from "./oauth-identifiers.ts";
@@ -17,11 +17,6 @@ const headers = {
 	"Content-Security-Policy":
 		"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
-const esc = (s?: any) =>
-	String(s).replace(
-		/[&<>"']/g,
-		(c?: any) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-	);
 const cookie = (name?: any, value?: any, age: any = 600) =>
 	`${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 const canonical = (value?: any) =>
@@ -277,7 +272,7 @@ export function createOAuthController(
 					} catch {}
 					for (const row of await rpc("list"))
 						if (allowed(row.clientId))
-							html += `<section><h2>${esc(names.get(row.clientId) || row.clientId)}</h2><p>${row.grant ? copy("server.oauthcontroller.b13cb614f05b") + esc(row.grant.scopes.join("、")) + copy("server.oauthcontroller.389ae3297b0f") + esc(row.grant.resources.join("、")) : copy("server.oauthcontroller.9a3166f75c45")}</p><form method="post" action="/oauth/revoke">${await newFlow("revoke", row.clientId, null)}<button name="decision" value="revoke">${copy("server.oauthcontroller.b379985b08ae")}</button></form></section>`;
+							html += `<section><h2>${escapeHtml(names.get(row.clientId) || row.clientId)}</h2><p>${row.grant ? copy("server.oauthcontroller.b13cb614f05b") + escapeHtml(row.grant.scopes.join("、")) + copy("server.oauthcontroller.389ae3297b0f") + escapeHtml(row.grant.resources.join("、")) : copy("server.oauthcontroller.9a3166f75c45")}</p><form method="post" action="/oauth/revoke">${await newFlow("revoke", row.clientId, null)}<button name="decision" value="revoke">${copy("server.oauthcontroller.b379985b08ae")}</button></form></section>`;
 				} else throw serviceError("not_found");
 				const r = page(html, 200, path === "/oauth/consent");
 				// Chromium applies form-action to the provider's 303 callback as well. Permit

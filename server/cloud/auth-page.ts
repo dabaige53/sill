@@ -1,6 +1,12 @@
 import { copy } from "../../design-system/copy.ts";
 import tokens from "../../design-system/tokens.json" with { type: "json" };
 
+export const escapeHtml = (value: unknown) =>
+	String(value).replace(
+		/[&<>"']/g,
+		(c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+	);
+
 // Standalone auth pages use the same semantic colors as the workspace.
 const colors = tokens.color.tokens.map((t) => `--${t.name}:${t.value}`).join(";");
 const dark = Object.entries(tokens.appleColors)

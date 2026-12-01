@@ -1,5 +1,5 @@
 import { copy } from "../../design-system/copy.ts";
-import { consentGlyph } from "./auth-page.ts";
+import { consentGlyph, escapeHtml } from "./auth-page.ts";
 import { isAuthorizationId } from "./oauth-identifiers.ts";
 
 /** Offline consent policy. Not imported by the Worker and never writes grants or calls OAuth. */
@@ -137,11 +137,6 @@ export function reviewConsent({ details, principal, policy, grant }: any) {
 		resources: Object.freeze(review.resources),
 	});
 }
-const escapeHtml = (value?: any) =>
-	String(value).replace(
-		/[&<>"']/g,
-		(c?: any) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-	);
 /** Escaped review fragment. The authenticated controller owns the active form. */
 export function consentSummary(review?: any) {
 	const range =
