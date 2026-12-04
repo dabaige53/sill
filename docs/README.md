@@ -5,8 +5,6 @@
 ## 项目准则
 
 - [Sill · 窗台](agent/PRODUCT.md)
-- [项目准则](agent/README.md)
-- [受众与角色](agent/AUDIENCE.md)
 - [代码规范](agent/code-standards.md)
 - [部署规范](agent/deployment.md)
 - [术语与决策管理](agent/domain.md)

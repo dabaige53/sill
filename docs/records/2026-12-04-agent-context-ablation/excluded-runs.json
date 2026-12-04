@@ -1,0 +1,42 @@
+[
+  {
+    "id": "5cce74fe2c",
+    "task": "web",
+    "condition": "B",
+    "replicate": 3,
+    "reason": "model capacity/reconnect",
+    "replacement": "b16e01129f"
+  },
+  {
+    "id": "01571abb44",
+    "task": "web",
+    "condition": "C",
+    "replicate": 3,
+    "reason": "model capacity/reconnect",
+    "replacement": "abbea63f91"
+  },
+  {
+    "id": "a95bea7602",
+    "task": "card",
+    "condition": "B",
+    "replicate": 2,
+    "reason": "archived skill body exposed by repository search",
+    "replacement": "b8ad7683db"
+  },
+  {
+    "id": "2e86d90535",
+    "task": "card",
+    "condition": "B",
+    "replicate": 3,
+    "reason": "archived skill body exposed by repository search",
+    "replacement": "cae52c1799"
+  },
+  {
+    "id": "f659b8e06d",
+    "task": "card",
+    "condition": "B",
+    "replicate": 1,
+    "reason": "archived skill body exposed by repository search",
+    "replacement": "21e8940d49"
+  }
+]

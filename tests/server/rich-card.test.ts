@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { cardFixtures as fixtures } from "../../contracts/card-fixtures.ts";
 import { changes, create } from "../../contracts/cloud.ts";
 import { applyCardMigrations, identity, rpc, setupBoundary } from "./helpers/boundary-fixture.ts";
-import { skillExamples } from "./helpers/skill-examples.ts";
+import { cardAuthoringFixtures } from "./helpers/card-authoring-fixtures.ts";
 
 // @wu-test type=integration | scope=database image migration | protects=Preserve HTTPS image URLs and reject insecure or credential-bearing images
 test("HTTPS image migration preserves remote photos through cloud writes and reads", async () => {
@@ -151,7 +151,7 @@ test("rich cloud cards preserve fields, merge state, protect revisions and rejec
 });
 
 // @wu-test type=integration | scope=database card fixtures and skill examples | protects=Preserve shared valid card fields through cloud storage
-test("all eleven card fixtures round-trip through cloud storage and skill examples match the contract", async () => {
+test("shared card and authoring fixtures round-trip through cloud storage", async () => {
 	const db = new PGlite();
 	try {
 		await setupBoundary(db);
@@ -171,13 +171,13 @@ test("all eleven card fixtures round-trip through cloud storage and skill exampl
 			for (const [key, value] of Object.entries(body))
 				assert.deepEqual(result.body[key], value, sample.name + ":" + key);
 		}
-		for (const [index, body] of skillExamples.entries()) {
+		for (const [index, body] of cardAuthoringFixtures.entries()) {
 			assert.deepEqual(create.parse(body), body);
 			const result = await rpc(db, "sill_write_v1", [
 				"create",
 				null,
 				JSON.stringify(body),
-				"skill_example_" + index,
+				"authoring_fixture_" + index,
 			]);
 			assert.equal(result.body.title, body.title);
 		}

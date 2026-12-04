@@ -1,18 +1,10 @@
 # MCP 接口说明
 
-更新：2026-11-03。依据当前服务端与共享定义整理。本文描述源码能力；部署版本和当次宿主发现以实际回执为准。
+更新：2026-12-04。连接与验收说明。
 
 ## 能力入口
 
-| 能力 | 当前入口 |
-| --- | --- |
-| 卡片查询与读写 | `sill_searchContents`（关键词，在数据库内匹配，返回不含正文的精简结果）、`sill_listContents`、`sill_getContent`、`sill_createContent`、`sill_updateContent`、`sill_deleteContent` |
-| 工作区与原子批量 | `sill_getWorkspace`、`sill_applyOperations` |
-| 事件记录与结果查询 | `sill_submitEvent`、`sill_getEvent`；受限结果回写由内容更新处理 |
-| 备份与恢复 | 按权限及服务配置开放；工具定义见[备份约定](../../contracts/backup.ts) |
-| 工作区与卡片页面 | `sill_open_workspace`、`sill_open_cards` |
-
-工具注册和发现条件见 [mcp.ts](../../server/cloud/mcp.ts)。HTTP 与 MCP 共用能力、身份、资源范围、版本和幂等检查；直接数据操作无需内置模型。
+工具和字段以当前连接的发现结果为准。检查本仓库实现时可读[注册入口](../../server/cloud/mcp.ts)和[工具约定](../../contracts/README.md)。
 
 ## 应用配置与个人授权
 
@@ -47,21 +39,11 @@ OAuth 客户端按接入应用登记，Client ID 是应用编号，可供该应�
 
 ## 读写约定
 
-完整工作区读取与关键词搜索要求全工作区的 `content:read` 范围。`sill_getWorkspace` 传 `compact:true` 时返回不含正文、章节和转录的精简快照（附 `bodyChars`），只供读取，精简卡片作为批量写入的 `card` 或 `before` 会被拒绝。
-
-经 MCP 新建的卡片必须带 `summary`（`missing_summary`），待办、提醒、日程、金句笔记和正文不超过 120 字的笔记除外（见 [cloud.ts](../../contracts/cloud.ts) 的 `agentCardIssues`）；Web 自带编辑器不受此限。新建成功后，工具结果另附一段纯文本，列出该类型通常应有但缺失的字段（规则见 [cloud.ts](../../contracts/cloud.ts) 的 `missingFields`），只作提示，不影响写入。批量返回完整快照，因此也要求该读取范围，并分别校验各操作的写入或删除权限。
-
-批量支持卡片更新与删除、个人状态、偏好、阅读时长累加，整批成功或回滚。保存带读取时的卡片版本、原始字段或工作区版本；重试使用相同幂等键和请求内容。
-
-字段、默认值和工具输入以[共享约定](../../contracts/README.md)及[操作协议](../../skills/sill-operations/references/operations.md)为准。图片接受内置插图 ID 或无凭据 HTTPS URL；Markdown 内图片不加载，文件与附件仅记录元信息和链接，不提供上传。
-
-备份工具发现同时检查工作区读取范围、对应权限与加密配置；恢复另行检查写入条件。每个备份工具有各自的说明，恢复须先预览并带回预览返回的 `digest` 与 `expectedRevision`。操作方法见[备份与提醒](operations/backup-and-reminders.md)。
+发生写入冲突时，重读当前内容并合并用户要求。遇到缺失权限或过期连接时，使用宿主的授权入口。恢复备份前，先核对预览中将改变的数据范围。[备份与提醒](operations/backup-and-reminders.md)
 
 ## 回执与提示
 
-HTTP 与 MCP 共用同一错误映射（[http-error.ts](../../server/cloud/http-error.ts)），只返回已登记的错误码和 `request_id`。参数校验失败时另带 `issues`，最多 20 项 `{path, message}`，列出被拒绝的输入路径和卡片规则代码，供助手自行修正；不回显输入值。
-
-工具标注：读取类为只读；`sill_createContent` 与 `sill_submitEvent` 只新增记录，标为非破坏性；更新、删除、批量与恢复标为破坏性。服务端 `instructions` 与工具说明维护在 [mcp-guidance.ts](../../contracts/mcp-guidance.ts)。插件随附 `sill-cards`（卡片制作与导入）与 `sill-operations`（操作、设置与排障）两个 skill。
+用 `request_id` 查请求，用 `issues` 定位字段校验失败。外部操作完成需要宿主回执。
 
 ## 事件与助手
 

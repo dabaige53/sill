@@ -1,64 +1,12 @@
-# Sill 项目指令
+# Sill
 
-本文直接规定项目通用的执行要求；专题文档补充对应细则。所有开发、优化、审查和文档维护都遵循下列规则。
-This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it.
-
-## 范围与沟通
-
-- 默认使用简体中文、常用词、短句和具体动作。先说明结果，再解释必要的取舍；工作期间简短报告发现、进展和下一步。
-- 回复与文档受众以 [AUDIENCE.md](docs/agent/AUDIENCE.md) 为准；Wu 是产品经理。使用受众相关 skill 时直接读取该正文，不另建根目录副本。
-- 以当前用户决定确定目标、操作和影响。同一范围沿用已有授权；缺失信息确实影响结果且无法从项目核实时，只问关键问题。
-- 承接旧任务时，核对相关聊天的后续决定、当前代码和工作区修改。保留其他任务已有改动。
-
-## 开发与优化
-
-- 排查需要定位、反复出现或阻碍交付的问题时，先查[错误索引](docs/records/errors.md)，按[错误记录规范](docs/agent/error.md)保存定位依据、处理情况和验证结果；复用已有正文，未解决也记录下一步。
-- 先定位真实入口、运行路径和问题原因，再修改对应实现。区分源码问题、旧构建、数据变化与运行环境；无法复现时明确说明源码排查的结论和限制。
-- 保留用户已有内容、设计和轻操作。性能优化、代码整理与平台适配不授权重做界面、改变信息顺序或删除功能。
-- 改动围绕已确认问题及直接影响范围。为了假设性的极低概率问题增加抽象、备用流程或防御逻辑前，先说明具体失败方式、发生可能和复杂度成本，取得用户同意。
-- 优先使用平台能力、项目已有模块和依赖。同一职责保持一个实现；新增共享模块先确认实际共用需求，再决定归属，不复制一套平行流程。
-- 交互优化须保留正文、输入草稿、焦点、滚动位置、选择状态和播放器状态。每个阶段中，同一元素的同一属性只有一个控制者；新操作从当前可见状态接续，旧回调在取消后失效。
-- Web 与 Mac 共用内容含义、动作结果、文案和设计变量；窗口、输入、原生滚动及通知按平台适配。改变任一端时核对关联端，记录实际差异。
-- 修改源文件后生成对应产物；不手改生成文件或发布快照。删除确已停用的代码及对应测试，需要时从 Git 取回，不建立旧实现备份目录。
-
-## 产品与数据边界
-
-- Agent 优先：内容创建、正文和结构字段由助手处理，数据与状态操作须能经 MCP 完成。界面保留阅读、收藏、任务勾选、提醒、标签、备注、归档、搜索和设置等轻操作，不增加复杂人工编辑器。
-- 发布产品只使用服务器端账号数据，不提供示例模式或独立本地修改入口。WebDAV 和 R2 只用于备份，不作为工作区数据源；定时备份另行实现。
-- 来源字段只记录出处。Sill 不做外部内容同步、RSS/OPML 订阅或文件导入；外部助手使用其宿主工具执行外部工作。若实施内置助手，连接器仅用 Composio。
-- 发现、调用和结果读取遵守权限、工具允许列表与资源所有权，委托不得提权。秘密留在安全配置中，不进入卡片、模型上下文、日志、浏览器持久化或仓库。
-
-## 验证与交付
-
-- 根据改动和直接影响范围选择检查。相关检查通过后停止；出现新改动、失败或具体关联风险时再扩大范围。修复回归应能识别原问题，避免只验证实现写法。
-- 发布测试、程序验证、Web 构建及 Mac 安装包构建统一由 GitHub Actions 执行。此要求只规定执行位置，不作为本地代码开发的阻塞条件或例行追踪事项。本地默认只做文件、差异等轻量检查后提交推送，不运行完整测试或发布构建；仅在用户明确要求本地排查时运行必要的针对性检查。测试使用独立合成数据，保持真实账号与用户数据隔离。
-- 交付说明改了什么、为什么、实际检查结果及未验证范围。源码已实现、构建通过、实际部署和体验验收分别报告；构建或合并不自动授权上线。
-- 交付前运行 `npm run files:check`。发布、历史证据与任务结果留在对应记录，不写成长期规则。
-
-## 文档维护
-
-- 项目文档统一放在 `docs/`，根目录 `AGENTS.md` 直接保留通用执行规则和关键边界；专题细则按需读取。
-- 一份正文原位维护，Git 保存历史。适配 skill 文件名时整合已有文档，不创建重复规范、备份、链接壳或符号链接。改名、移动、合并前说明影响并取得确认，沿用当前任务已明确的授权。
-- 长期正文只写生效规则和必要禁令。当前实现、未来计划与历史结果分别维护；当次修复经过和已废止决定不持续追加到长期文档。
-
-## Impeccable 项目适配
-
-
-- 使用 Impeccable 时，产品正文读取 `docs/agent/PRODUCT.md`，设计正文读取 `docs/agent/DESIGN.md`，再按设计正文链接读取本次涉及的 `design-system/handbook/` 手册。路径均相对本项目根目录解析。
-- `impeccable context` 未发现文档或返回空路径时，先读取上述文件；不得仅据此判断项目没有产品背景或设计依据，也不得因此重新运行 `init` 或创建根目录副本、链接壳、符号链接。
-- `.impeccable/config.json` 只保存执行程序支持的共享选项；保留 `buildPath: "code"`。个人覆盖仅在确有个人差异时使用 `.impeccable/config.local.json`。
-- 审查和修改以当前目标端的源码为依据，Web 与 Apple 的关联行为按本项目跨端规则核对；skill 的自动化和子代理流程仍须遵循本项目的授权要求。
+Preserve existing user data and unrelated changes. Use synthetic data for checks.
+Run targeted checks within the user's authorization. Release and account operations need separate authorization.
 
 ## 按任务读取
 
-- **产品范围**：[PRODUCT.md](docs/agent/PRODUCT.md)定义用户、目标与完整边界；[功能矩阵](docs/implementation/feature-matrix.md)说明当前支持。
-- **代码**：修改或审查前读[代码规范](docs/agent/code-standards.md)，核对语言、命名、依赖与数据约定。
-- **设计**：改界面、样式、文案、图标或交互前读[DESIGN.md](docs/agent/DESIGN.md)及对应手册；动效问题再读[排查方法](docs/agent/motion-development.md)。
-- **验证**：选择检查或判断完成前读[测试规范](docs/agent/test.md)。
-- **部署**：准备上线或回退前读[部署规范](docs/agent/deployment.md)与[发布操作手册](docs/implementation/operations/release-runbook.md)。
-- **文件**：新增、改写、移动或清理前读[文件管理规范](docs/agent/file-management.md)，核对分层、命名、产物与证据位置。
-- **PR 与事项**：正文按[PR 指南](docs/agent/pr.md)和[仓库模板](.github/pull_request_template.md)；GitHub Issues 按[事项管理](docs/agent/issue-tracker.md)与[分类标签](docs/agent/triage-labels.md)。
-- **领域**：业务命名读取 [GLOSSARY.md](GLOSSARY.md)；术语与 ADR 管理见[领域文档](docs/agent/domain.md)。
-- **本地运行**：查看[本地操作](docs/implementation/operations/local-operations.md)与[隔离测试](docs/implementation/operations/local-testing.md)。
-
-全部文档见 [docs/README.md](docs/README.md)。
+- 产品范围和行为：[产品说明](docs/agent/PRODUCT.md)、[产品行为](docs/specs/product-behavior.md)。
+- 界面和交互：[设计规范](docs/agent/DESIGN.md)及其相关设计手册。
+- 开发与验证：[代码规范](docs/agent/code-standards.md)、[测试规范](docs/agent/test.md)。
+- 发布与本地操作：[部署规范](docs/agent/deployment.md)、[发布手册](docs/implementation/operations/release-runbook.md)、[本地操作](docs/implementation/operations/local-operations.md)。
+- 业务术语：[GLOSSARY.md](GLOSSARY.md)；其他专题见[文档目录](docs/README.md)。

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Sill 设计材料的统一入口：更新、检查、反查、调整画板、准备发布、记录版本。
-# 发布到 claude.ai 由 Claude 完成：先运行 stage，再在 Claude Code 里说「发布设计」。
+# 线上发布读取 stage 生成的计划，操作见 docs/implementation/design-system.md。
 set -e
 cd "$(dirname "$0")/.."
 

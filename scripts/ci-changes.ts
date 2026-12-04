@@ -15,9 +15,7 @@ const isDocument = (path: string) =>
 const isAppleInput = (path: string) =>
 	/^(?:apps\/apple|contracts|design-system|assets|tests\/apple|\.github)\//.test(path) ||
 	["scripts/build-macos.ts", "scripts/format.ts"].includes(path) ||
-	!/^(?:apps\/web|server|supabase|tests\/(?:web|server|contracts|e2e)|scripts|skills|deploy)\//.test(
-		path,
-	);
+	!/^(?:apps\/web|server|supabase|tests\/(?:web|server|contracts|e2e)|scripts|deploy)\//.test(path);
 
 export function classifyChanges(paths: string[] | null) {
 	if (!paths?.length)

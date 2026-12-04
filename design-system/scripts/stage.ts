@@ -1,5 +1,5 @@
 // Prepares a design publish and records it afterwards. The shell cannot write to claude.ai, so
-// Claude publishes from the plan this writes (see .claude/skills/design-publish/SKILL.md).
+// The host publishes from the plan described in docs/implementation/design-system.md.
 //   node design-system/scripts/stage.ts [note]                       → dist/design/{ds,canvas}/project/…, dist/design/plan.json
 //   node design-system/scripts/stage.ts record <ds-ver> <canvas-ver> [ADR] → design-system/published.json, docs/records/design-changelog.md
 import { execFileSync } from "node:child_process";
@@ -15,6 +15,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
+import { publicationBatches } from "./publication-batches.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 const ds = resolve(repo, "design-system");
@@ -159,6 +160,7 @@ function part(name: "ds" | "canvas", files: Map<string, string>, url: string) {
 		index: name === "ds" ? "project/design-system.json" : "project/canvas.json",
 		files: changed,
 		delete: gone,
+		batches: publicationBatches(changed, gone),
 	};
 }
 

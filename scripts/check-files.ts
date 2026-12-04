@@ -35,7 +35,6 @@ const roots = new Set<any>([
 	"tests",
 	"deploy",
 	"supabase",
-	"skills",
 	"assets",
 	"node_modules",
 	"dist",
@@ -158,6 +157,13 @@ if (tracked.error || tracked.status !== 0) {
 } else {
 	for (const name of tracked.stdout.split("\0").filter(Boolean)) {
 		if (isPrivateOrGenerated(name)) errors.push(`${copy("server.checkfiles.741be2898468")}${name}`);
+		if (
+			name.startsWith("supabase/migrations/") &&
+			name.endsWith(".sql") &&
+			!/^supabase\/migrations\/\d{14}_[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql$/.test(name)
+		) {
+			errors.push(`Migration filename must match YYYYMMDDHHMMSS_topic.sql: ${name}`);
+		}
 	}
 }
 for (const directory of ["apps", "server"]) {
@@ -169,8 +175,8 @@ for (const directory of ["apps", "server"]) {
 	for (const name of await walk(directory)) {
 		if (!/\.(?:ts|tsx|swift)$/.test(name)) continue;
 		const body = await readFile(resolve(root, name), "utf8");
-		for (const [, target] of body.matchAll(
-			/(?:from\s*|import\s*\(|require\s*\()\s*['"]([^'"]+)['"]/g,
+		for (const [, , target] of body.matchAll(
+			/\b(?:from|import\s*\(?|require\s*\()\s*(['"`])([^'"`\n]+)\1/g,
 		)) {
 			if (!target.startsWith(".")) continue;
 			const destination = relative(root, resolve(root, dirname(name), target));

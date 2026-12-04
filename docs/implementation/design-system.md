@@ -1,6 +1,6 @@
 # 设计系统维护
 
-更新：2026-10-29。本文说明设计材料的位置、生成和发布方法；设计工作的要求见[DESIGN.md](../agent/DESIGN.md)。
+更新：2026-12-04。设计材料的位置、生成和发布方法。[设计规范](../agent/DESIGN.md)
 
 ## 目录
 
@@ -42,11 +42,12 @@
 
 ## 发布
 
-仓库是设计材料来源；[Design System](https://claude.ai/artifact/8zZhgYs53aRF6Rbk5GtuBb) 与[设计画布](https://claude.ai/artifact/487W43yaF9D3Kno8c3ej6b)是发布副本。若线上有直接修改，先通过具备能力的 Claude Code 环境执行“同步设计”拉回仓库。
+仓库保存设计材料的源文件。线上副本的地址位于发布计划。
 
-1. 改变设计变量或多处手册、画板时，记录决定及影响范围；设计版本使用发布日期。
-2. 更新受影响源文件与现行画板；替代画板用 retire 处理，并在历史索引记录去向。
-3. 具备线上发布能力的环境执行 stage、“发布设计”，成功后执行 record。记录追加到[设计变更日志](../records/design-changelog.md)。
-4. 当前环境无法发布时，完成本地生成与检查，在交付或 PR 中写明待发布范围。
+1. 运行 `npm run design -- stage "变更说明"`。读取 `dist/design/plan.json` 中的 `ds` 和 `canvas`，用宿主的 Artifact 工具列出各线上副本的文件。
+2. 以其中的 `url` 和 `root` 发布每个 `batches` 条目。改动使用对应路径，删除值填 `null`。`.ts` 等非网页文件以 `text/plain` 上传。需要重新上传的图标见 `warnings`，上传后更新索引中的 `blob` ID。
+3. 每个副本的文件处理完后，单独发布对应 `index`。取得两个版本号后运行 `npm run design -- record <DS版本> <画布版本>`。[设计变更日志](../records/design-changelog.md)
+
+线上直接改动需要回收时，对照 `design-system/published.json` 的文件指纹。Design System 的文件放回 `design-system/`，线上 `project/` 对应此目录。画板按当前或历史归属写入 `boards/` 或 `history/`，画布索引写入 `boards/canvas.json`。随后重新生成并检查。
 
 交付前检查源文件与生成产物是否一致。已发布内容须有版本记录，未发布或未验收的内容须列明范围。

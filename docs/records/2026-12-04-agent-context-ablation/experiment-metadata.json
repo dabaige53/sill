@@ -1,0 +1,16 @@
+{
+  "baseline": "496aa5c47339e0422c854027056022508112a266",
+  "non_text_tree_sha256": {
+    "web": "f3eede3a0e98ae31011714805b05dd5ffbf090dac22de91fe2cd5b281bf05aad",
+    "card": "d4a0e53c9e239447c305284676a5246442628064e1ac1e3308b412ce0a8933c0"
+  },
+  "normalized_archive_sha256": {
+    "docs/records/2026-10-15-plugin/release-source.json": "ed539259eb0acb559617de392fc6469a959a61859f9397aa1b268f1d29cb5f26",
+    "docs/records/2026-10-16-plugin/app-backed-1.0.1.json": "4071bdf87c578f6c3a33852da1c5938b7b11a2f705f6bd5c832e26a43ae70c2f"
+  },
+  "preregistration_sha256": "ebbfb7ad8ddee15ec4f6e272219c2b26fd696b07be683a5e0a41eea14b9339c9",
+  "cli": "codex-cli 0.173.0",
+  "candidate_model": "gpt-6.2-sol",
+  "judge_model": "gpt-6.2-astra",
+  "engine": "Node v26.11.1"
+}

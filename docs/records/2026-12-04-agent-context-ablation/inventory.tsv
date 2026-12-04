@@ -1,0 +1,499 @@
+file	bytes	visibility	scope	R	E	J	status
+.agents/skills/LICENSE	1070	tracked baseline	legal	0	0	0	reference or evidence
+.agents/skills/animate-expo/.magpie-library	178	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/animate-expo/RECIPES.md	16954	ignored local	locally installed skill	0	0	71	local inventory
+.agents/skills/animate-expo/SKILL.md	18046	ignored local	locally installed skill	0	0	142	local inventory
+.agents/skills/animate/.magpie-library	173	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/animate/RECIPES.md	8060	ignored local	locally installed skill	0	0	54	local inventory
+.agents/skills/animate/SKILL.md	12122	ignored local	locally installed skill	0	0	100	local inventory
+.agents/skills/animation-performance/.magpie-library	187	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/animation-performance/SKILL.md	14002	ignored local	locally installed skill	0	0	97	local inventory
+.agents/skills/animation-vocabulary/.magpie-library	186	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/animation-vocabulary/SKILL.md	13363	ignored local	locally installed skill	0	0	118	local inventory
+.agents/skills/apple-design/.magpie-library	178	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/apple-design/SKILL.md	22852	ignored local	locally installed skill	0	0	121	local inventory
+.agents/skills/ask-sonner/.magpie-library	176	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/ask-sonner/API.md	4663	ignored local	locally installed skill	0	0	49	local inventory
+.agents/skills/ask-sonner/SKILL.md	7326	ignored local	locally installed skill	0	0	45	local inventory
+.agents/skills/break-ui/.magpie-library	174	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/break-ui/CATALOG.md	8215	ignored local	locally installed skill	0	0	91	local inventory
+.agents/skills/break-ui/SKILL.md	14660	ignored local	locally installed skill	0	0	91	local inventory
+.agents/skills/choreograph/.magpie-library	177	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/choreograph/RECIPES.md	10079	ignored local	locally installed skill	0	0	36	local inventory
+.agents/skills/choreograph/SKILL.md	15666	ignored local	locally installed skill	0	0	77	local inventory
+.agents/skills/emil-design-eng/.magpie-library	181	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/emil-design-eng/SKILL.md	28257	ignored local	locally installed skill	0	0	174	local inventory
+.agents/skills/find-animation-opportunities/.magpie-library	194	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/find-animation-opportunities/SKILL.md	9884	ignored local	locally installed skill	0	0	68	local inventory
+.agents/skills/improve-animations/.magpie-library	184	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/improve-animations/AUDIT.md	8062	ignored local	locally installed skill	0	0	57	local inventory
+.agents/skills/improve-animations/PLAN-TEMPLATE.md	2915	ignored local	locally installed skill	0	0	5	local inventory
+.agents/skills/improve-animations/SKILL.md	8666	ignored local	locally installed skill	0	0	56	local inventory
+.agents/skills/mobile-native/.magpie-library	179	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/mobile-native/SKILL.md	16904	ignored local	locally installed skill	0	0	99	local inventory
+.agents/skills/pick-ui-library/.magpie-library	181	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/pick-ui-library/SKILL.md	4726	ignored local	locally installed skill	0	0	45	local inventory
+.agents/skills/pick-ui-library/agents/openai.yaml	43	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/prototype/.magpie-library	175	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/prototype/PICKER.md	7705	ignored local	locally installed skill	0	0	17	local inventory
+.agents/skills/prototype/SKILL.md	8095	ignored local	locally installed skill	0	0	44	local inventory
+.agents/skills/prototype/agents/openai.yaml	43	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/remove-animations/.magpie-library	183	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/remove-animations/SKILL.md	11555	ignored local	locally installed skill	0	0	78	local inventory
+.agents/skills/review-animations/.magpie-library	183	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/review-animations/SKILL.md	8309	ignored local	locally installed skill	0	0	63	local inventory
+.agents/skills/review-animations/STANDARDS.md	10347	ignored local	locally installed skill	0	0	69	local inventory
+.agents/skills/review-animations/agents/openai.yaml	43	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/write-swift/.magpie-library	177	ignored local	locally installed skill	0	0	2	local inventory
+.agents/skills/write-swift/SKILL.md	42776	ignored local	locally installed skill	0	0	215	local inventory
+.claude/skills/animate	46	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/animate-expo	51	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/animation-performance	60	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/animation-vocabulary	59	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/apple-design	51	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/ask-sonner	49	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/break-ui	47	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/choreograph	50	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/design-publish/SKILL.md	2782	tracked baseline	repository skill	0	0	27	removed
+.claude/skills/emil-design-eng	54	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/find-animation-opportunities	67	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/improve-animations	57	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/mobile-native	52	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/pick-ui-library	54	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/prototype	48	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/remove-animations	56	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/review-animations	56	ignored local link	local skill alias	0	0	0	local inventory
+.claude/skills/write-swift	50	ignored local link	local skill alias	0	0	0	local inventory
+.codex/README.md	3332	tracked baseline	agent reference	17	0	21	edited
+.codex/config.toml	69	untracked local	local structured config	0	0	0	local inventory
+.github/pull_request_template.md	590	tracked baseline	agent reference	0	0	11	retained source
+AGENTS.md	7441	tracked baseline	agent reference	0	0	92	edited
+GLOSSARY.md	4282	tracked baseline	agent reference	0	0	74	retained source
+README.md	3737	tracked baseline	human reference	0	0	0	reference or evidence
+apps/apple/README.md	8893	tracked baseline	agent reference	0	0	88	retained source
+apps/web/README.md	6569	tracked baseline	agent reference	0	0	62	retained source
+apps/web/styles/shadcn-license.txt	1063	tracked baseline	legal	0	0	0	reference or evidence
+contracts/README.md	7694	tracked baseline	agent reference	0	0	82	edited
+design-system/README.md	4763	tracked baseline	agent reference	0	0	51	retained source
+design-system/assets/Icons/README.md	4765	tracked baseline	human reference	0	0	0	reference or evidence
+design-system/assets/Icons/lucide-license.txt	3208	tracked baseline	legal	0	0	0	reference or evidence
+design-system/assets/source-marks/README.md	1269	tracked baseline	human reference	0	0	0	reference or evidence
+design-system/assets/source-marks/license.md	6568	tracked baseline	legal	0	0	0	reference or evidence
+design-system/assets/ui-lab-license.txt	1070	tracked baseline	legal	0	0	0	reference or evidence
+design-system/components/AICompose/README.md	900	tracked baseline	agent reference	0	0	11	retained source
+design-system/components/ActionButton/README.md	377	tracked baseline	agent reference	0	0	6	retained source
+design-system/components/Avatars/README.md	326	tracked baseline	agent reference	0	0	5	retained source
+design-system/components/CheckItem/README.md	466	tracked baseline	agent reference	0	0	7	retained source
+design-system/components/Dialog/README.md	915	tracked baseline	agent reference	0	0	13	retained source
+design-system/components/EmptyState/README.md	315	tracked baseline	agent reference	0	0	4	retained source
+design-system/components/FeedCard/README.md	2549	tracked baseline	agent reference	0	0	34	retained source
+design-system/components/IconButton/README.md	650	tracked baseline	agent reference	0	0	11	retained source
+design-system/components/Navigation/README.md	765	tracked baseline	agent reference	0	0	12	retained source
+design-system/components/ProgressRing/README.md	276	tracked baseline	agent reference	0	0	4	retained source
+design-system/components/ReadEndRing/README.md	563	tracked baseline	agent reference	0	0	8	retained source
+design-system/components/SearchField/README.md	2201	tracked baseline	agent reference	0	0	26	retained source
+design-system/components/SelectionBar/README.md	1278	tracked baseline	agent reference	0	0	20	retained source
+design-system/components/StackCard/README.md	553	tracked baseline	agent reference	0	0	8	retained source
+design-system/components/TagChip/README.md	326	tracked baseline	agent reference	0	0	5	retained source
+design-system/components/TagInput/README.md	1679	tracked baseline	agent reference	0	0	26	retained source
+design-system/components/Toast/README.md	556	tracked baseline	agent reference	0	0	9	retained source
+design-system/components/Toggle/README.md	648	tracked baseline	agent reference	0	0	8	retained source
+design-system/handbook/ai-conversation.md	5052	tracked baseline	agent reference	0	10	60	retained source
+design-system/handbook/card-interaction.md	8292	tracked baseline	agent reference	0	9	96	retained source
+design-system/handbook/content-layout.md	7539	tracked baseline	agent reference	0	3	88	retained source
+design-system/handbook/foundation.md	15226	tracked baseline	agent reference	0	8	168	retained source
+design-system/handbook/interaction.md	14385	tracked baseline	agent reference	0	15	181	retained source
+design-system/handbook/motion.md	31188	tracked baseline	agent reference	0	78	296	retained source
+design-system/handbook/web-interaction.md	17796	tracked baseline	agent reference	0	26	209	retained source
+design-system/handbook/web-reading.md	15746	tracked baseline	agent reference	0	11	199	retained source
+design-system/history/README.md	1945	tracked baseline	history	0	0	0	reference or evidence
+design-system/references/README.md	3237	tracked baseline	history	0	0	0	reference or evidence
+docs/LICENSE	458	tracked baseline	legal	0	0	0	reference or evidence
+docs/README.md	4739	tracked baseline	agent reference	46	0	15	edited
+docs/adr/0001-0021-design-decisions.md	7538	tracked baseline	architecture decision	0	0	81	reference or evidence
+docs/adr/0022-docs-location-shows-validity.md	1311	tracked baseline	architecture decision	0	0	11	reference or evidence
+docs/adr/0023-three-clients-repo-layout.md	2149	tracked baseline	architecture decision	0	0	21	reference or evidence
+docs/adr/0024-contracts-zod-as-source.md	1454	tracked baseline	architecture decision	0	0	11	reference or evidence
+docs/adr/0025-single-product-version.md	1288	tracked baseline	architecture decision	0	0	13	reference or evidence
+docs/adr/0026-three-languages.md	1599	tracked baseline	architecture decision	0	0	18	reference or evidence
+docs/adr/0027-native-apple-data-layer.md	803	tracked baseline	architecture decision	0	0	7	reference or evidence
+docs/adr/0028-card-contract-source-migration.md	765	tracked baseline	architecture decision	0	0	11	reference or evidence
+docs/adr/0029-typescript-build-artifacts.md	1150	tracked baseline	architecture decision	0	0	17	reference or evidence
+docs/adr/0030-read-state-color-only.md	836	tracked baseline	architecture decision	0	0	10	reference or evidence
+docs/adr/0031-design-md-entry.md	878	tracked baseline	architecture decision	0	0	9	reference or evidence
+docs/adr/0032-design-online-first.md	854	tracked baseline	architecture decision	0	0	10	reference or evidence
+docs/adr/0033-ai-writes-composio-only.md	1729	tracked baseline	architecture decision	0	0	17	reference or evidence
+docs/adr/0034-glass-rail-and-tucking-bars.md	2336	tracked baseline	architecture decision	0	0	27	reference or evidence
+docs/adr/0035-bottom-navigation-capsule.md	2926	tracked baseline	architecture decision	0	0	35	reference or evidence
+docs/adr/0036-phone-home-density.md	2801	tracked baseline	architecture decision	0	0	35	reference or evidence
+docs/adr/0037-card-detail-toolbar.md	3065	tracked baseline	architecture decision	0	0	33	reference or evidence
+docs/adr/0038-keep-original-icons.md	511	tracked baseline	architecture decision	0	0	5	reference or evidence
+docs/adr/0039-keep-navigation-lens.md	378	tracked baseline	architecture decision	0	0	5	reference or evidence
+docs/adr/0040-event-reminder-priority.md	802	tracked baseline	architecture decision	0	0	9	reference or evidence
+docs/adr/0041-photo-shared-toolbar.md	805	tracked baseline	architecture decision	0	0	11	reference or evidence
+docs/adr/0042-card-action-type-examples.md	407	tracked baseline	architecture decision	0	0	6	reference or evidence
+docs/adr/0043-desktop-home-filters.md	1261	tracked baseline	architecture decision	0	0	18	reference or evidence
+docs/adr/0044-search-filter-rows.md	698	tracked baseline	architecture decision	0	0	8	reference or evidence
+docs/adr/0045-close-web-pwa-ui-scope.md	1204	tracked baseline	architecture decision	0	0	16	reference or evidence
+docs/adr/0046-backdrop-closes-one-stacked-card.md	745	tracked baseline	architecture decision	0	0	9	reference or evidence
+docs/adr/0047-react-web.md	1153	tracked baseline	architecture decision	0	0	15	reference or evidence
+docs/adr/0048-phone-top-row-and-search-tokens.md	1974	tracked baseline	architecture decision	0	0	26	reference or evidence
+docs/adr/0049-web-top-search-and-ai-dock.md	1734	tracked baseline	architecture decision	0	0	24	reference or evidence
+docs/adr/0050-explicit-card-fields.md	1065	tracked baseline	architecture decision	0	0	15	reference or evidence
+docs/adr/0051-card-type-a-and-article-reading.md	2577	tracked baseline	architecture decision	0	0	32	reference or evidence
+docs/adr/0052-auth-pages-and-settings-boards.md	1145	tracked baseline	architecture decision	0	0	13	reference or evidence
+docs/adr/0053-desktop-navigation-alignment.md	1183	tracked baseline	architecture decision	0	0	17	reference or evidence
+docs/adr/0054-desktop-motion-continuity.md	1099	tracked baseline	architecture decision	0	0	19	reference or evidence
+docs/adr/0055-macos-navigation-liquid-glass.md	953	tracked baseline	architecture decision	0	0	14	reference or evidence
+docs/adr/0056-desktop-input-ownership.md	1433	tracked baseline	architecture decision	0	0	21	reference or evidence
+docs/adr/0057-desktop-card-spatial-transition.md	2383	tracked baseline	architecture decision	0	0	33	reference or evidence
+docs/adr/0058-mac-card-reveal-transition.md	2650	tracked baseline	architecture decision	0	0	36	reference or evidence
+docs/adr/0059-mac-search-ai-dock-rail-glass.md	2610	tracked baseline	architecture decision	0	0	34	reference or evidence
+docs/adr/0060-card-rebuild-by-type-and-source-marks.md	3387	tracked baseline	architecture decision	0	0	39	reference or evidence
+docs/adr/0061-in-app-media-playback-and-pr-cards.md	5955	tracked baseline	architecture decision	0	0	64	reference or evidence
+docs/adr/0062-card-close-spring-and-read-end-release.md	2192	tracked baseline	architecture decision	0	0	28	reference or evidence
+docs/adr/0063-markdown-body.md	3492	tracked baseline	architecture decision	0	0	43	reference or evidence
+docs/adr/0064-ai-conversation-three-heights.md	3313	tracked baseline	architecture decision	0	0	40	reference or evidence
+docs/adr/0064-content-layout-preferences.md	1316	tracked baseline	architecture decision	0	0	21	reference or evidence
+docs/adr/0064-unified-auth-layout.md	1142	tracked baseline	architecture decision	0	0	15	reference or evidence
+docs/adr/0065-account-backups-and-device-reminders.md	1442	tracked baseline	architecture decision	0	0	18	reference or evidence
+docs/adr/0065-expanded-reading-layout.md	2428	tracked baseline	architecture decision	0	0	29	reference or evidence
+docs/adr/0066-pwa-launch-and-sheet-motion.md	1819	tracked baseline	architecture decision	0	0	23	reference or evidence
+docs/adr/0067-detail-resize-media-and-progress-writes.md	2552	tracked baseline	architecture decision	0	0	31	reference or evidence
+docs/adr/0068-phone-text-scale.md	1483	tracked baseline	architecture decision	0	0	20	reference or evidence
+docs/adr/0069-vertical-rhythm.md	2651	tracked baseline	architecture decision	0	0	32	reference or evidence
+docs/adr/0070-phone-detail-expansion-and-reading.md	1950	tracked baseline	architecture decision	0	0	26	reference or evidence
+docs/adr/0071-settings-toggle-spring.md	910	tracked baseline	architecture decision	0	0	13	reference or evidence
+docs/adr/0072-web-animation-review-refinements.md	795	tracked baseline	architecture decision	0	0	13	reference or evidence
+docs/adr/0073-web-search-reading-carousel.md	1301	tracked baseline	architecture decision	0	0	20	reference or evidence
+docs/adr/0074-stage-four-motion-handoffs.md	2617	tracked baseline	architecture decision	0	0	42	reference or evidence
+docs/adr/0075-search-combobox-photo-snap-review.md	1755	tracked baseline	architecture decision	0	0	22	reference or evidence
+docs/adr/0076-review-detail-ai-and-phone-search.md	2062	tracked baseline	architecture decision	0	0	31	reference or evidence
+docs/adr/0077-scroll-completion-and-rebound.md	2037	tracked baseline	architecture decision	0	0	28	reference or evidence
+docs/adr/0078-pull-refresh-resistance-and-release.md	3377	tracked baseline	architecture decision	0	0	40	reference or evidence
+docs/adr/0079-content-edge-rebound.md	2145	tracked baseline	architecture decision	0	0	25	reference or evidence
+docs/adr/0080-animation-reference-completion.md	2074	tracked baseline	architecture decision	0	0	24	reference or evidence
+docs/adr/0081-phone-drawer-vaul.md	10490	tracked baseline	architecture decision	0	0	125	reference or evidence
+docs/adr/0081-reading-spine-and-segmented-navigation.md	1229	tracked baseline	architecture decision	0	0	16	reference or evidence
+docs/adr/0082-web-ui-lab-motion.md	4556	tracked baseline	architecture decision	0	0	64	reference or evidence
+docs/adr/0083-macos-parity-and-native-interaction.md	2962	tracked baseline	architecture decision	0	0	38	reference or evidence
+docs/adr/0084-macos-feedback-layout-and-reader.md	1729	tracked baseline	architecture decision	0	0	23	reference or evidence
+docs/adr/0085-article-typeset-and-toc.md	1449	tracked baseline	architecture decision	0	0	20	reference or evidence
+docs/adr/0086-card-fields-and-block-recipes.md	9537	tracked baseline	architecture decision	0	0	123	reference or evidence
+docs/adr/0087-product-context-single-source.md	936	tracked baseline	architecture decision	0	0	13	reference or evidence
+docs/adr/0088-documentation-layers.md	925	tracked baseline	architecture decision	0	0	11	reference or evidence
+docs/adr/0089-steady-content-arrival.md	2463	tracked baseline	architecture decision	0	0	23	reference or evidence
+docs/adr/0090-tag-layer-and-rounded-action-icons.md	2593	tracked baseline	architecture decision	0	0	22	reference or evidence
+docs/adr/0091-mail-card-without-files.md	1487	tracked baseline	architecture decision	0	0	16	reference or evidence
+docs/adr/0092-markdown-images-and-source-links.md	914	tracked baseline	architecture decision	0	0	13	reference or evidence
+docs/adr/0092-shared-oauth-application-defaults.md	1545	tracked baseline	architecture decision	0	0	20	reference or evidence
+docs/adr/0093-web-reading-writes-on-leave.md	2039	tracked baseline	architecture decision	0	0	23	reference or evidence
+docs/adr/README.md	6534	tracked baseline	architecture decision	0	0	81	reference or evidence
+docs/agent/AUDIENCE.md	980	tracked baseline	agent reference	0	0	12	removed
+docs/agent/DESIGN.md	2790	tracked baseline	agent reference	0	0	33	retained source
+docs/agent/PRODUCT.md	2344	tracked baseline	agent reference	0	0	30	retained source
+docs/agent/README.md	1297	tracked baseline	agent reference	0	0	15	removed
+docs/agent/code-standards.md	7083	tracked baseline	agent reference	10	6	80	edited
+docs/agent/deployment.md	1807	tracked baseline	agent reference	0	0	23	retained source
+docs/agent/domain.md	899	tracked baseline	agent reference	0	0	12	retained source
+docs/agent/error.md	2878	tracked baseline	agent reference	0	0	30	retained source
+docs/agent/file-management.md	7139	tracked baseline	agent reference	5	1	84	edited
+docs/agent/issue-tracker.md	1229	tracked baseline	agent reference	0	0	21	retained source
+docs/agent/motion-development.md	2644	tracked baseline	agent reference	0	0	33	retained source
+docs/agent/pr.md	2110	tracked baseline	agent reference	0	0	31	retained source
+docs/agent/test.md	1237	tracked baseline	agent reference	0	0	16	retained source
+docs/agent/triage-labels.md	650	tracked baseline	agent reference	0	0	11	retained source
+docs/implementation/CI.md	9858	tracked baseline	agent reference	99	0	9	edited
+docs/implementation/agent-mcp.md	6017	tracked baseline	agent reference	0	0	65	edited
+docs/implementation/brand-assets.md	1628	tracked baseline	agent reference	0	0	23	retained source
+docs/implementation/design-system.md	3487	tracked baseline	agent reference	0	0	44	edited
+docs/implementation/design/ai-dock-status.md	491	tracked baseline	agent reference	0	1	3	retained source
+docs/implementation/design/ui-alignment.md	3304	tracked baseline	agent reference	0	1	42	retained source
+docs/implementation/design/ui-backup-reminders-alignment.md	1425	tracked baseline	agent reference	0	0	10	retained source
+docs/implementation/design/ui-card-alignment.md	4121	tracked baseline	agent reference	0	0	34	retained source
+docs/implementation/design/ui-content-alignment.md	1245	tracked baseline	agent reference	0	0	11	retained source
+docs/implementation/design/ui-settings-alignment.md	1359	tracked baseline	agent reference	0	0	11	retained source
+docs/implementation/engineering/desktop-interaction.md	3134	tracked baseline	agent reference	0	0	37	retained source
+docs/implementation/feature-matrix.md	2926	tracked baseline	agent reference	0	0	19	retained source
+docs/implementation/operations/accounts.md	3092	tracked baseline	agent reference	0	0	29	retained source
+docs/implementation/operations/backup-and-reminders.md	4195	tracked baseline	agent reference	0	0	54	retained source
+docs/implementation/operations/local-operations.md	4991	tracked baseline	agent reference	0	0	61	retained source
+docs/implementation/operations/local-testing.md	4214	tracked baseline	agent reference	0	0	50	retained source
+docs/implementation/operations/macos-performance.md	4969	tracked baseline	agent reference	0	0	64	retained source
+docs/implementation/operations/plugin-runbook.md	4463	tracked baseline	agent reference	0	0	62	retained source
+docs/implementation/operations/release-runbook.md	8479	tracked baseline	agent reference	0	0	93	retained source
+docs/implementation/testing.md	1682	tracked baseline	agent reference	0	0	17	retained source
+docs/plans/external-agent-webhook.md	1785	tracked baseline	plan	0	0	23	reference or evidence
+docs/plans/roadmap.md	914	tracked baseline	plan	0	0	9	reference or evidence
+docs/records/2026-10-11-design-notes/README.md	178	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-11-design-notes/card-refinement.md	3185	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-11-design-notes/design-review-v05.md	6106	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-11-product-conversation/README.md	8082	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-12-local-acceptance/README.md	1597	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-13-accessibility-validation/README.md	3370	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-cloud-release/README.md	4447	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-cloud-ui-no-header/README.md	3553	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-cloud-ui/README.md	6407	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-cloud-ui/acceptance-report.md	5489	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-mcp-consent/README.md	7211	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-production-actions-review/README.md	8526	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-supabase-preparation/README.md	13218	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-14-supabase-rollout/README.md	7595	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-app-connection-build/README.md	15904	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-brand-session/README.md	4184	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-cloud-release/README.md	7882	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-local-release/README.md	6537	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-local-ux/README.md	121	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-oauth/README.md	7601	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-plugin/README.md	27	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-15-plugin/release-source.json	5511	tracked baseline	historical agent material	0	0	82	reference or evidence
+docs/records/2026-10-15-status/README.md	9081	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-app-skill/README.md	6840	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-cloud-operations/README.md	3962	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-code-cleanup/README.md	3137	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-document-migration/README.md	1103	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-legacy-removal/README.md	2634	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-plugin/README.md	183	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-plugin/app-backed-1.0.1.json	3970	tracked baseline	historical agent material	0	0	65	reference or evidence
+docs/records/2026-10-16-remove-sources-import/README.md	3593	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-16-rich-cards/README.md	5035	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-17-ci-recovery/README.md	5283	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-17-issue-polish/README.md	4040	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-17-product-review/README.md	9812	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-app-controller/README.md	4101	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-app-controller/verification.txt	1272	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-browser-regressions/README.md	3662	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-browser-regressions/verification.txt	5101	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-card-detail-capsule/README.md	2743	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-hidden-actions-postgres/README.md	3543	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-hidden-actions-postgres/verification.txt	1845	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-phone-home-x-density/README.md	2126	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-preview-copy/README.md	4577	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-preview-copy/verification.txt	2053	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-pwa-board/README.md	2726	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-pwa-touch/README.md	4162	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-pwa-touch/verification.txt	2473	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-style-cleanup/README.md	7764	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-18-web-types/README.md	3853	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-card-action-examples/README.md	3392	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-card-detail-audit/README.md	3635	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-cloud-sync-initial-state/README.md	1980	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-cross-screen-audit/README.md	3512	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-dead-code-cleanup/README.md	2174	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-desktop-filter-cloud-checks/README.md	1314	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-desktop-home-filters/README.md	2842	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-event-action-priority/README.md	2489	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-icon-choice/README.md	3760	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-navigation-choice/README.md	2419	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-page-audit/README.md	1959	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-photo-shared-toolbar/README.md	4113	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-react-motion-integration/README.md	2016	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-search-filter-proposals/README.md	1552	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-search-filter-rows/README.md	2933	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-web-pwa-delivery/README.md	5061	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-web-pwa-delivery/online-unsynced.txt	4627	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-web-pwa-handoff/README.md	315	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-web-pwa-handoff/web-pwa-agent-prompts.md	9103	tracked baseline	historical agent material	0	0	10	reference or evidence
+docs/records/2026-10-19-web-pwa-handoff/web-pwa-code-packages.md	11882	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-web-pwa-handoff/web-pwa-ui-handoff.md	8262	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-19-web-pwa-handoff/web-pwa-ui-packages.md	12091	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-20-macos-web-alignment/README.md	8424	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-20-macos-web-alignment/rule-checklist.md	49207	tracked baseline	historical agent material	0	0	156	reference or evidence
+docs/records/2026-10-20-macos-web-alignment/tokens.md	13433	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-21-auth-settings-ui/README.md	1690	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-21-design-streamlining/README.md	4113	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-21-macos-performance/README.md	2470	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-21-macos-performance/interactions.md	1703	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-21-macos-performance/memory-investigation.md	1763	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-21-test-cleanup/README.md	1526	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-card-interaction-fixes/README.md	3189	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-card-macos-follow-up/README.md	1523	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-card-rebuild-pending/README.md	3960	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-card-rebuild-release/README.md	3019	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-card-rebuild-ui/README.md	6361	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-card-ui-check/README.md	10892	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-card-ui-recheck/README.md	7143	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-markdown-repair/README.md	4700	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-22-test-cleanup/README.md	1109	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-functional-completion/README.md	1911	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-functional-completion/readiness.md	2690	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-layout-pr-integration/README.md	1637	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-layout-preferences-browser/README.md	2673	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-login-completion/README.md	4453	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-login-completion/regression-before.txt	1090	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-login-completion/regression-old-behavior.txt	4165	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-mcp-resource-recovery/README.md	2782	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-mcp-resource-recovery/regression-before.txt	1290	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-pr-integration/README.md	3639	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-pre-release-reset/README.md	1433	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-pwa-launch-motion/README.md	2077	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-pwa-stress-audit/README.md	9234	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-pwa-stress-fixes/README.md	5700	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-release-workflow/README.md	3921	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-23-ui-copy-cleanup/README.md	1882	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-24-cloud-release/README.md	4497	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-24-detail-motion-audit/README.md	3616	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-24-phone-detail-motion-fixes/README.md	3453	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-26-motion-library/README.md	12662	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-26-podcast-detail-prototype/README.md	2276	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-agent-reference-audit/README.md	9232	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-audit-fixes/README.md	3083	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-codex-motion-retro/README.md	18657	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-drawer-wheel-research/README.md	7069	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-motion-handoff/README.md	10769	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-motion-workbench-removal/README.md	378	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-scroll-momentum/README.md	3246	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-scroll-momentum/optimization-plan.md	69215	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-test-cleanup/README.md	1256	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-test-reduction/README.md	1197	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-transition-test-cleanup/README.md	1145	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-27-web-release-preparation/README.md	1222	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-animation-review/README.md	234	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-animation-review/checklist.md	143997	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-cloud-version-cleanup/README.md	592	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-feedback-fixes/README.md	2857	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-feedback-fixes/animation-checklist.md	1822	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-feedback-fixes/function-checklist.md	2788	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-merge-file-split/README.md	1521	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-navigation-alignment/README.md	4636	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-parity-audit/README.md	4551	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-parity-audit/animation-checklist.md	24465	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-parity-audit/function-checklist.md	48528	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-parity-implementation/README.md	4343	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-parity-implementation/animation-status.md	9405	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-parity-implementation/function-status.md	14065	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-macos-web-adaptation/README.md	5725	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-28-web-cloud-release/README.md	2327	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-article-close-spacing/README.md	3037	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-card-state-flash-release/README.md	5733	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-card-state-flash-release/diagnosis-phone-drawer.md	12913	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-cloud-only/README.md	3165	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-codex-card-context/README.md	1798	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-doc-layers/README.md	2596	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-doc-layers/agent-plan-context.md	5414	tracked baseline	historical agent material	0	0	56	reference or evidence
+docs/records/2026-10-29-doc-layers/card-history.md	6238	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-doc-layers/diagnosis-design-preview.md	1342	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-doc-layers/fourth-layer-inventory.md	35803	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-doc-layers/migration-history.md	1369	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-doc-layers/plugin-history.md	5931	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-doc-layers/ui-history.md	42517	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-interface-hardening/README.md	15330	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/AGENT-ACCESS-REPORT.md	3022	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/AI-PROVIDER-REPORT.md	2366	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/CONTENT-BACKUPS-REPORT.md	5741	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/CONVERSATIONS-REPORT.md	2360	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/HOST-APP-REPORT.md	2466	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/HOST-PROVENANCE-REPORT.md	2865	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/INTEGRATION-REPORT.md	4715	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/LOCAL-CONTENT-REPORT.md	2066	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/README.md	734	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/RECOMMENDATION-PREFERENCES-REPORT.md	3268	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/REGISTERED-JOBS-REPORT.md	3397	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/REGISTERED-WASM-REPORT.md	5299	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/REPORT-v0.1.md	2912	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/REPORT.md	6395	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-legacy-test-records/SETTINGS-REPORT.md	1609	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-performance/README.md	2987	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-phone-bottom/README.md	1350	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-product-refresh/README.md	2304	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-pull-refresh-handover/README.md	3853	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-quick-capture-removal/README.md	621	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-release-ui-polish/README.md	3378	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-video-preview/README.md	57	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-29-video-preview/diagnosis.md	737	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-import-time-feed-order/README.md	474	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-import-time-feed-order/diagnosis.md	3976	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-macos-resource-bundle/README.md	2550	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-phone-drawer-release/README.md	5079	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-phone-page-lifecycle/README.md	14349	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-phone-search-flash/README.md	364	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-phone-search-flash/diagnosis.md	4732	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-plugin-skill-names/README.md	259	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-plugin-skill-names/diagnosis.md	3180	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-30-settings-about-backup/README.md	2338	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-card-content-consistency/README.md	13555	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-card-links/README.md	416	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-card-links/diagnosis.md	9458	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-inline-images/README.md	4243	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-main-ci-tests/README.md	302	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-main-ci-tests/diagnosis.md	4271	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-production-acceptance/README.md	15729	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-production-acceptance/diagnosis.md	9915	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-10-31-production-acceptance/release.md	18558	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-01-ci-init/README.md	8584	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-02-phone-tag-sheet/README.md	3771	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-backup-design/README.md	3140	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-macos-build-parity/README.md	106	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-macos-build-parity/diagnosis.md	3474	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-macos-feed-scroll/README.md	4589	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-macos-keychain/README.md	94	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-macos-keychain/diagnosis.md	2527	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-macos-svg-cover/README.md	87	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-macos-svg-cover/diagnosis.md	1677	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-muse-oauth/README.md	8494	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-reader-cover-spacing/README.md	1144	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-release-1.2.32/README.md	2000	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-release-1.2.32/diagnosis.md	3277	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-summary-fold/README.md	3319	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-03-summary-podcast-design/README.md	3740	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-04-email-setup/README.md	2556	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-04-release-1.2.34/README.md	1971	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-05-macos-long-article-open/README.md	3697	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-05-macos-reader-resize/README.md	7584	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-05-release-1.2.36/README.md	2420	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-06-test-purge/README.md	5163	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-06-test-purge/assets.md	7325	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-06-test-purge/disposition.md	259078	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-06-test-purge/shared-checks.md	3830	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-06-test-purge/validation.md	3450	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-07-web-markdown-reparse/README.md	1201	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-07-web-markdown-reparse/diagnosis-feed-refresh.md	1472	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-07-web-markdown-reparse/diagnosis-markdown-reparse.md	3611	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-07-web-markdown-reparse/diagnosis-reading-writes.md	4245	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-08-local-task-consolidation/README.md	7546	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-08-local-task-consolidation/stash-audit.md	4075	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-08-local-task-consolidation/test-debt.md	42606	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-08-release-1.2.38/README.md	4202	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-08-release-1.2.38/diagnosis-touch-cancel-flake.md	1780	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-08-release-1.2.38/diagnosis-verified-commit-scope.md	1148	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-08-workspace-performance/README.md	8609	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-09-release-1.2.39/README.md	4905	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-09-release-1.2.39/diagnosis.md	2414	tracked baseline	history	0	0	0	reference or evidence
+docs/records/2026-11-21-release-1.2.40/README.md	4557	tracked baseline	history	0	0	0	reference or evidence
+docs/records/CHANGELOG.md	18473	tracked baseline	history	0	0	0	reference or evidence
+docs/records/README.md	12471	tracked baseline	history	0	0	0	reference or evidence
+docs/records/design-changelog.md	13771	tracked baseline	history	0	0	0	reference or evidence
+docs/records/errors.md	13706	tracked baseline	history	0	0	0	reference or evidence
+docs/specs/cross-platform-checklist.md	11010	tracked baseline	agent reference	0	0	67	retained source
+docs/specs/design/ai-dock.md	4342	tracked baseline	agent reference	0	15	47	retained source
+docs/specs/design/card-content.md	9447	tracked baseline	agent reference	0	0	138	retained source
+docs/specs/design/mascot.md	8059	tracked baseline	agent reference	0	6	109	retained source
+docs/specs/product-behavior.md	4413	tracked baseline	agent reference	0	1	53	retained source
+scripts/README.md	4838	tracked baseline	agent reference	21	0	8	edited
+server/README.md	826	tracked baseline	agent reference	0	0	14	retained source
+skills/sill-cards/SKILL.md	3780	tracked baseline	repository skill	3	0	59	removed
+skills/sill-cards/agents/openai.yaml	144	tracked baseline	repository skill	0	0	4	removed
+skills/sill-cards/references/cards/article.md	3641	tracked baseline	repository skill	8	0	21	removed
+skills/sill-cards/references/cards/digest.md	1920	tracked baseline	repository skill	8	0	10	removed
+skills/sill-cards/references/cards/event.md	2223	tracked baseline	repository skill	6	0	16	removed
+skills/sill-cards/references/cards/file.md	2071	tracked baseline	repository skill	5	0	13	removed
+skills/sill-cards/references/cards/mail.md	2613	tracked baseline	repository skill	10	0	17	removed
+skills/sill-cards/references/cards/media.md	3610	tracked baseline	repository skill	8	0	18	removed
+skills/sill-cards/references/cards/note.md	2405	tracked baseline	repository skill	8	0	17	removed
+skills/sill-cards/references/cards/photo.md	1552	tracked baseline	repository skill	5	0	13	removed
+skills/sill-cards/references/cards/pr.md	3070	tracked baseline	repository skill	8	0	16	removed
+skills/sill-cards/references/cards/reminder.md	1608	tracked baseline	repository skill	7	0	12	removed
+skills/sill-cards/references/cards/suggestion.md	1542	tracked baseline	repository skill	7	0	10	removed
+skills/sill-cards/references/cards/task.md	2423	tracked baseline	repository skill	7	0	15	removed
+skills/sill-cards/references/fields.md	6220	tracked baseline	repository skill	36	0	25	removed
+skills/sill-cards/references/import.md	7296	tracked baseline	repository skill	4	0	68	removed
+skills/sill-cards/references/transport.md	4879	tracked baseline	repository skill	4	0	54	removed
+skills/sill-cards/references/types.md	1654	tracked baseline	repository skill	13	0	9	removed
+skills/sill-cards/references/writing.md	1746	tracked baseline	repository skill	9	0	15	removed
+skills/sill-operations/SKILL.md	3214	tracked baseline	repository skill	6	0	33	removed
+skills/sill-operations/agents/openai.yaml	155	tracked baseline	repository skill	0	0	4	removed
+skills/sill-operations/references/diagnosis.md	7894	tracked baseline	repository skill	37	0	36	removed
+skills/sill-operations/references/operations.md	10635	tracked baseline	repository skill	35	0	82	removed
+skills/sill-operations/references/settings.md	5872	tracked baseline	repository skill	25	0	43	removed
+tests/README.md	11258	tracked baseline	agent reference	33	0	32	retained source
+tests/apple/README.md	821	tracked baseline	agent reference	0	0	7	retained source

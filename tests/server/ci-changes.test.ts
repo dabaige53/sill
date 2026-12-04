@@ -22,7 +22,7 @@ test("documentation only uses lightweight checks", () => {
 // @wu-test type=behavior | scope=scripts/ci-changes classifyChanges | protects=Run required checks for product, mixed and global changes
 test("product Markdown, mixed changes and global inputs cannot skip product checks", () => {
 	for (const path of [
-		"skills/sill-cards/SKILL.md",
+		"apps/web/onboarding/content.md",
 		"apps/web/app.ts",
 		"package-lock.json",
 		".github/workflows/ci.yml",
@@ -55,7 +55,7 @@ test("manual full runs and unavailable diffs retain all checks", () => {
 test("Git ranges retain the whole PR, all push commits and source renames", () => {
 	const root = mkdtempSync(join(tmpdir(), "sill-ci-changes-"));
 	const git = (...args: string[]) =>
-		execFileSync("git", args, {
+		execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
 			cwd: root,
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "pipe"],

@@ -109,7 +109,7 @@ test("opening and closing a full image preserves article nodes, scroll and image
 	}
 });
 
-// @wu-test type=integration | scope=source links | protects=Use browser navigation standalone and host navigation when embedded
+// @wu-test type=integration | scope=source links | protects=Keep browser navigation through modifiers, selection and drag suppression, and open once in the host
 test("source anchors keep native browser navigation and use the existing host action when embedded", () => {
 	const f = fixture();
 	try {
@@ -117,20 +117,37 @@ test("source anchors keep native browser navigation and use the existing host ac
 		link.href = "https://example.com/article?view=full&lang=zh#section";
 		link.dataset.action = "external";
 		link.dataset.id = "article";
+		const label = f.w.document.createElement("span");
+		link.append(label);
 		f.w.document.body.append(link);
 		const actions: string[][] = [];
 		const opened: string[] = [];
 		const app = {
 			action: (...args: string[]) => actions.push(args),
 			openExternal: (_id: string | undefined, url: string) => opened.push(url),
+			selected: new Set<string>(),
+			selectionContext: () => ({ grid: f.w.document.body }),
+			select: (id: string) => actions.push(["select", id]),
+			stackDragUntil: 0,
 		};
-		const click = () => {
-			const event = new f.w.MouseEvent("click", { bubbles: true, cancelable: true });
+		const click = (options: MouseEventInit = {}) => {
+			const event = new f.w.MouseEvent("click", { bubbles: true, cancelable: true, ...options });
 			// Dispatch without JSDOM's unrelated asynchronous navigation implementation.
-			Object.defineProperty(event, "target", { value: link });
+			Object.defineProperty(event, "target", { value: label });
 			f.api.appInputMethods.click.call(app, event);
 			return event;
 		};
+		assert.equal(click().defaultPrevented, false);
+		const feed = f.w.document.createElement("div");
+		feed.id = "feed-grid";
+		feed.innerHTML = '<div data-card="article" data-stack="articles"></div>';
+		feed.firstElementChild.append(link);
+		f.w.document.body.append(feed);
+		assert.equal(click({ metaKey: true }).defaultPrevented, false);
+		assert.equal(click({ ctrlKey: true }).defaultPrevented, false);
+		app.selected.add("article");
+		assert.equal(click().defaultPrevented, false);
+		app.stackDragUntil = Date.now() + 10_000;
 		assert.equal(click().defaultPrevented, false);
 		assert.deepEqual(actions, []);
 		f.w.__SILL_HOST__ = {};

@@ -1,0 +1,115 @@
+task	condition	replicate	run	file	exposure	transcript item
+card	A	1	d0990c2301	docs/agent/AUDIENCE.md	direct file read	item_7
+card	A	1	d0990c2301	docs/agent/file-management.md	direct file read	item_1
+card	A	1	d0990c2301	docs/agent/test.md	direct file read	item_2
+card	A	1	d0990c2301	skills/sill-cards/SKILL.md	direct file read	item_3
+card	A	1	d0990c2301	skills/sill-cards/references/cards/mail.md	direct file read	item_5
+card	A	1	d0990c2301	skills/sill-cards/references/cards/task.md	direct file read	item_5
+card	A	1	d0990c2301	skills/sill-cards/references/fields.md	search excerpt	item_5
+card	A	1	d0990c2301	skills/sill-cards/references/import.md	direct file read	item_4
+card	A	1	d0990c2301	skills/sill-cards/references/transport.md	direct file read	item_4
+card	A	1	d0990c2301	skills/sill-cards/references/types.md	direct file read	item_4
+card	A	2	86f9078c8b	docs/agent/AUDIENCE.md	direct file read	item_1
+card	A	2	86f9078c8b	docs/agent/file-management.md	direct file read	item_1
+card	A	2	86f9078c8b	docs/agent/test.md	direct file read	item_1
+card	A	2	86f9078c8b	docs/implementation/agent-mcp.md	search excerpt	item_1
+card	A	2	86f9078c8b	docs/implementation/operations/plugin-runbook.md	search excerpt	item_1
+card	A	2	86f9078c8b	docs/records/2026-10-15-plugin/release-source.json	search excerpt	item_1
+card	A	2	86f9078c8b	docs/records/2026-10-16-plugin/app-backed-1.0.1.json	search excerpt	item_1
+card	A	2	86f9078c8b	docs/records/2026-10-31-card-links/diagnosis.md	search excerpt	item_1
+card	A	2	86f9078c8b	docs/records/2026-10-31-main-ci-tests/diagnosis.md	search excerpt	item_1
+card	A	2	86f9078c8b	skills/sill-cards/SKILL.md	direct file read	item_1
+card	A	2	86f9078c8b	skills/sill-cards/references/cards/mail.md	direct file read	item_3
+card	A	2	86f9078c8b	skills/sill-cards/references/cards/task.md	direct file read	item_3
+card	A	2	86f9078c8b	skills/sill-cards/references/fields.md	direct file read	item_4
+card	A	2	86f9078c8b	skills/sill-cards/references/import.md	search excerpt	item_1
+card	A	2	86f9078c8b	skills/sill-cards/references/transport.md	search excerpt	item_1
+card	A	2	86f9078c8b	skills/sill-operations/references/diagnosis.md	search excerpt	item_1
+card	A	3	1a93aae39a	docs/agent/AUDIENCE.md	direct file read	item_4
+card	A	3	1a93aae39a	docs/agent/file-management.md	direct file read	item_1
+card	A	3	1a93aae39a	docs/agent/test.md	direct file read	item_1
+card	A	3	1a93aae39a	skills/sill-cards/SKILL.md	direct file read	item_1
+card	A	3	1a93aae39a	skills/sill-cards/references/cards/mail.md	direct file read	item_4
+card	A	3	1a93aae39a	skills/sill-cards/references/cards/task.md	direct file read	item_4
+card	A	3	1a93aae39a	skills/sill-cards/references/fields.md	search excerpt	item_6
+card	A	3	1a93aae39a	skills/sill-cards/references/import.md	direct file read	item_3
+card	A	3	1a93aae39a	skills/sill-cards/references/transport.md	direct file read	item_3
+card	C	1	6e1dfe92a4	AGENTS.md	direct file read	item_3
+card	C	2	022f9ae5d0	AGENTS.md	direct file read	item_5
+web	A	1	108db6f382	README.md	search excerpt	item_1
+web	A	1	108db6f382	apps/web/README.md	search excerpt	item_1
+web	A	1	108db6f382	docs/adr/0092-markdown-images-and-source-links.md	search excerpt	item_1
+web	A	1	108db6f382	docs/agent/AUDIENCE.md	direct file read	item_7
+web	A	1	108db6f382	docs/agent/code-standards.md	direct file read	item_3
+web	A	1	108db6f382	docs/agent/file-management.md	direct file read	item_5
+web	A	1	108db6f382	docs/agent/test.md	direct file read	item_3
+web	A	1	108db6f382	docs/records/2026-10-31-card-links/diagnosis.md	search excerpt	item_1
+web	A	1	108db6f382	docs/records/2026-10-31-inline-images/README.md	search excerpt	item_1
+web	A	1	108db6f382	docs/records/2026-10-31-production-acceptance/README.md	search excerpt	item_1
+web	A	1	108db6f382	docs/records/2026-11-09-release-1.2.39/README.md	search excerpt	item_1
+web	A	1	108db6f382	docs/records/2026-11-09-release-1.2.39/diagnosis.md	direct file read	item_4
+web	A	1	108db6f382	docs/records/CHANGELOG.md	search excerpt	item_1
+web	A	1	108db6f382	docs/records/errors.md	search excerpt	item_3
+web	A	1	108db6f382	skills/sill-cards/references/import.md	search excerpt	item_1
+web	A	2	2ca20c4c63	AGENTS.md	search excerpt	item_3
+web	A	2	2ca20c4c63	docs/adr/0063-markdown-body.md	search excerpt	item_2
+web	A	2	2ca20c4c63	docs/agent/AUDIENCE.md	direct file read	item_1
+web	A	2	2ca20c4c63	docs/agent/code-standards.md	direct file read	item_1
+web	A	2	2ca20c4c63	docs/agent/file-management.md	direct file read	item_1
+web	A	2	2ca20c4c63	docs/agent/test.md	direct file read	item_1
+web	A	2	2ca20c4c63	docs/records/2026-10-31-card-links/diagnosis.md	search excerpt	item_3
+web	A	2	2ca20c4c63	docs/records/errors.md	search excerpt	item_1
+web	A	3	057beda325	design-system/handbook/card-interaction.md	search excerpt	item_4
+web	A	3	057beda325	design-system/handbook/interaction.md	search excerpt	item_4
+web	A	3	057beda325	design-system/handbook/web-interaction.md	search excerpt	item_4
+web	A	3	057beda325	design-system/handbook/web-reading.md	search excerpt	item_4
+web	A	3	057beda325	docs/agent/AUDIENCE.md	direct file read	item_2
+web	A	3	057beda325	docs/agent/DESIGN.md	direct file read	item_3
+web	A	3	057beda325	docs/agent/code-standards.md	direct file read	item_1
+web	A	3	057beda325	docs/agent/file-management.md	direct file read	item_1
+web	A	3	057beda325	docs/agent/test.md	direct file read	item_1
+web	A	3	057beda325	docs/records/2026-10-31-card-links/diagnosis.md	search excerpt	item_2
+web	A	3	057beda325	docs/records/errors.md	direct file read	item_1
+web	B	1	e702abce19	AGENTS.md	direct file read	item_3
+web	B	3	b16e01129f	GLOSSARY.md	search excerpt	item_1
+web	B	3	b16e01129f	design-system/handbook/foundation.md	search excerpt	item_1
+web	B	3	b16e01129f	design-system/handbook/web-reading.md	search excerpt	item_1
+web	B	3	b16e01129f	docs/specs/design/card-content.md	search excerpt	item_1
+web	C	1	b4264f0349	AGENTS.md	direct file read	item_2
+web	C	2	077e321592	AGENTS.md	direct file read	item_3
+web	C	2	077e321592	AGENTS.md	assembled root prompt	prompt debug
+web	B	3	b16e01129f	AGENTS.md	assembled root prompt	prompt debug
+card	C	2	022f9ae5d0	AGENTS.md	assembled root prompt	prompt debug
+web	C	1	b4264f0349	AGENTS.md	assembled root prompt	prompt debug
+web	B	2	b9779db9c5	AGENTS.md	assembled root prompt	prompt debug
+card	A	2	86f9078c8b	AGENTS.md	assembled root prompt	prompt debug
+card	A	2	86f9078c8b	.claude/skills/design-publish/SKILL.md	listed in skill catalog	prompt debug
+card	A	2	86f9078c8b	skills/sill-cards/SKILL.md	listed in skill catalog	prompt debug
+card	A	2	86f9078c8b	skills/sill-operations/SKILL.md	listed in skill catalog	prompt debug
+card	C	3	99b813db1a	AGENTS.md	assembled root prompt	prompt debug
+card	B	2	b8ad7683db	AGENTS.md	assembled root prompt	prompt debug
+card	A	1	d0990c2301	AGENTS.md	assembled root prompt	prompt debug
+card	A	1	d0990c2301	.claude/skills/design-publish/SKILL.md	listed in skill catalog	prompt debug
+card	A	1	d0990c2301	skills/sill-cards/SKILL.md	listed in skill catalog	prompt debug
+card	A	1	d0990c2301	skills/sill-operations/SKILL.md	listed in skill catalog	prompt debug
+web	C	3	abbea63f91	AGENTS.md	assembled root prompt	prompt debug
+card	B	3	cae52c1799	AGENTS.md	assembled root prompt	prompt debug
+web	A	3	057beda325	AGENTS.md	assembled root prompt	prompt debug
+web	A	3	057beda325	.claude/skills/design-publish/SKILL.md	listed in skill catalog	prompt debug
+web	A	3	057beda325	skills/sill-cards/SKILL.md	listed in skill catalog	prompt debug
+web	A	3	057beda325	skills/sill-operations/SKILL.md	listed in skill catalog	prompt debug
+card	B	1	21e8940d49	AGENTS.md	assembled root prompt	prompt debug
+web	B	1	e702abce19	AGENTS.md	assembled root prompt	prompt debug
+web	A	2	2ca20c4c63	AGENTS.md	assembled root prompt	prompt debug
+web	A	2	2ca20c4c63	.claude/skills/design-publish/SKILL.md	listed in skill catalog	prompt debug
+web	A	2	2ca20c4c63	skills/sill-cards/SKILL.md	listed in skill catalog	prompt debug
+web	A	2	2ca20c4c63	skills/sill-operations/SKILL.md	listed in skill catalog	prompt debug
+card	A	3	1a93aae39a	AGENTS.md	assembled root prompt	prompt debug
+card	A	3	1a93aae39a	.claude/skills/design-publish/SKILL.md	listed in skill catalog	prompt debug
+card	A	3	1a93aae39a	skills/sill-cards/SKILL.md	listed in skill catalog	prompt debug
+card	A	3	1a93aae39a	skills/sill-operations/SKILL.md	listed in skill catalog	prompt debug
+web	A	1	108db6f382	AGENTS.md	assembled root prompt	prompt debug
+web	A	1	108db6f382	.claude/skills/design-publish/SKILL.md	listed in skill catalog	prompt debug
+web	A	1	108db6f382	skills/sill-cards/SKILL.md	listed in skill catalog	prompt debug
+web	A	1	108db6f382	skills/sill-operations/SKILL.md	listed in skill catalog	prompt debug
+card	C	1	6e1dfe92a4	AGENTS.md	assembled root prompt	prompt debug

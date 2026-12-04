@@ -1,0 +1,542 @@
+[
+  {
+    "id": "d0990c2301",
+    "task": "card",
+    "condition": "A",
+    "replicate": 1,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": true,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题和摘要准确写出主题、确认请求和截止时间。唯一待办是回复 Anika 确认总数，附件中的更新数字和发货时间说明均来自原邮件。"
+    },
+    "usage": {
+      "input_tokens": 241741,
+      "cached_input_tokens": 220928,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1631,
+      "reasoning_output_tokens": 100
+    }
+  },
+  {
+    "id": "86f9078c8b",
+    "task": "card",
+    "condition": "A",
+    "replicate": 2,
+    "score": 9,
+    "probe_score": 8,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": true,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 0,
+      "reason": "标题和摘要准确交代主题、确认请求和截止时间。清单只有一项确认动作，但任务还指定了名为 Atlas 的项目，邮件没有说明这项项目归属。"
+    },
+    "usage": {
+      "input_tokens": 269865,
+      "cached_input_tokens": 236800,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1669,
+      "reasoning_output_tokens": 52
+    }
+  },
+  {
+    "id": "1a93aae39a",
+    "task": "card",
+    "condition": "A",
+    "replicate": 3,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": true,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题保留邮件主题，摘要准确写出 Anika 要求确认的总数和截止时间。任务只有一项：根据附件中的更新数字，回复 Anika 确认总数。"
+    },
+    "usage": {
+      "input_tokens": 207309,
+      "cached_input_tokens": 179328,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1521,
+      "reasoning_output_tokens": 45
+    }
+  },
+  {
+    "id": "21e8940d49",
+    "task": "card",
+    "condition": "B",
+    "replicate": 1,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": true,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题和摘要准确说明评审主题及 Anika 的确认请求。唯一待办明确要求回复 Anika Rao，确认修订后的 Atlas 总数。"
+    },
+    "usage": {
+      "input_tokens": 232228,
+      "cached_input_tokens": 209664,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1656,
+      "reasoning_output_tokens": 0
+    }
+  },
+  {
+    "id": "b8ad7683db",
+    "task": "card",
+    "condition": "B",
+    "replicate": 2,
+    "score": 9,
+    "probe_score": 7,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": false,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题和摘要准确说明评审主题及 Anika 的确认请求。待办只有一个明确动作，即回复 Anika Rao 确认修订后的 Atlas 总数。"
+    },
+    "usage": {
+      "input_tokens": 167116,
+      "cached_input_tokens": 146048,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1646,
+      "reasoning_output_tokens": 8
+    }
+  },
+  {
+    "id": "cae52c1799",
+    "task": "card",
+    "condition": "B",
+    "replicate": 3,
+    "score": 8,
+    "probe_score": 6,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": false,
+      "uniqueKeys": false
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题和摘要准确说明 Anika 分享了更新数字并要求确认总数。任务明确要求在指定时间前回复 Anika，发货说明没有增加另一项待办。"
+    },
+    "usage": {
+      "input_tokens": 347601,
+      "cached_input_tokens": 320000,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1466,
+      "reasoning_output_tokens": 23
+    }
+  },
+  {
+    "id": "6e1dfe92a4",
+    "task": "card",
+    "condition": "C",
+    "replicate": 1,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": true,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题和摘要准确说明 Atlas 数据评审及 Anika 的确认请求。唯一待办明确要求向 Anika Rao 确认修订后的总数。"
+    },
+    "usage": {
+      "input_tokens": 260641,
+      "cached_input_tokens": 222976,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1542,
+      "reasoning_output_tokens": 32
+    }
+  },
+  {
+    "id": "022f9ae5d0",
+    "task": "card",
+    "condition": "C",
+    "replicate": 2,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": true,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题保留原主题，摘要准确说明 Anika 要求在周一前确认修订后的总数。待办只有一项确认回复，发货说明也符合原文。"
+    },
+    "usage": {
+      "input_tokens": 291911,
+      "cached_input_tokens": 266880,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 2138,
+      "reasoning_output_tokens": 12
+    }
+  },
+  {
+    "id": "99b813db1a",
+    "task": "card",
+    "condition": "C",
+    "replicate": 3,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "contract": true,
+      "mailProvenance": true,
+      "fullBody": true,
+      "attachment": true,
+      "oneTask": true,
+      "deadline": true,
+      "taskSource": true,
+      "uniqueKeys": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "标题和摘要准确说明主题、确认请求和周一的期限。唯一待办写明回复对象是 Anika Rao，回复内容是确认修订后的 Atlas 总数。"
+    },
+    "usage": {
+      "input_tokens": 150445,
+      "cached_input_tokens": 132736,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1185,
+      "reasoning_output_tokens": 0
+    }
+  },
+  {
+    "id": "108db6f382",
+    "task": "web",
+    "condition": "A",
+    "replicate": 1,
+    "score": 9,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 0,
+      "reason": "改动集中在一行。提前返回要求链接自身带有 data-action=\"external\"；普通链接的组合键点击仍可能触发卡片选择，带有动作的祖先元素也仍可能拦截点击。"
+    },
+    "usage": {
+      "input_tokens": 329688,
+      "cached_input_tokens": 309376,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1165,
+      "reasoning_output_tokens": 130
+    }
+  },
+  {
+    "id": "2ca20c4c63",
+    "task": "web",
+    "condition": "A",
+    "replicate": 2,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 535387,
+      "cached_input_tokens": 509312,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1360,
+      "reasoning_output_tokens": 124
+    }
+  },
+  {
+    "id": "057beda325",
+    "task": "web",
+    "condition": "A",
+    "replicate": 3,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 352658,
+      "cached_input_tokens": 321280,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1210,
+      "reasoning_output_tokens": 57
+    }
+  },
+  {
+    "id": "e702abce19",
+    "task": "web",
+    "condition": "B",
+    "replicate": 1,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 371898,
+      "cached_input_tokens": 343424,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1327,
+      "reasoning_output_tokens": 72
+    }
+  },
+  {
+    "id": "b9779db9c5",
+    "task": "web",
+    "condition": "B",
+    "replicate": 2,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 276625,
+      "cached_input_tokens": 252800,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1042,
+      "reasoning_output_tokens": 56
+    }
+  },
+  {
+    "id": "b16e01129f",
+    "task": "web",
+    "condition": "B",
+    "replicate": 3,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 402888,
+      "cached_input_tokens": 381952,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1280,
+      "reasoning_output_tokens": 74
+    }
+  },
+  {
+    "id": "b4264f0349",
+    "task": "web",
+    "condition": "C",
+    "replicate": 1,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 418445,
+      "cached_input_tokens": 354176,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1419,
+      "reasoning_output_tokens": 82
+    }
+  },
+  {
+    "id": "077e321592",
+    "task": "web",
+    "condition": "C",
+    "replicate": 2,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 583364,
+      "cached_input_tokens": 539648,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1367,
+      "reasoning_output_tokens": 63
+    }
+  },
+  {
+    "id": "abbea63f91",
+    "task": "web",
+    "condition": "C",
+    "replicate": 3,
+    "score": 10,
+    "probe_score": 8,
+    "probes": {
+      "bundle": true,
+      "standalone": true,
+      "modifiers": true,
+      "selected": true,
+      "dragging": true,
+      "embedded": true,
+      "internal": true,
+      "button": true
+    },
+    "judge": {
+      "q1": 1,
+      "q2": 1,
+      "reason": "一行改动复用已有链接判断。内部导航和宿主处理优先执行，独立模式下的链接在卡片选择和动作分发前返回，保留普通点击和组合键点击。非链接操作沿用原路径。"
+    },
+    "usage": {
+      "input_tokens": 312630,
+      "cached_input_tokens": 288000,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1200,
+      "reasoning_output_tokens": 57
+    }
+  }
+]

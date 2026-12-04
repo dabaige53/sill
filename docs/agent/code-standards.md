@@ -1,6 +1,6 @@
 # 代码规范
 
-更新：2026-10-29。通用开发与优化要求见根目录 [AGENTS.md](../../AGENTS.md)，本文维护语言、结构、命名与数据等工程细则；当前工具与检查入口以项目配置和[测试操作说明](../implementation/testing.md)为准。
+更新：2026-12-04。工程取舍与兼容规则。
 
 本规范适用于 Web、Mac、iOS、服务端和 `contracts/`。部署授权、产物交付与上线验收按[部署规范](deployment.md)执行。各端 README（`apps/web/`、`apps/apple/`、`server/`、`contracts/`）只写本端的补充规则，不重复本文。
 
@@ -13,13 +13,12 @@
 | SQL | Supabase 迁移 |
 
 - 不引入其他语言。需要引入时先写 ADR。
-- TypeScript 使用 ES 模块。Node 版本按 `package.json` 的 engines 要求，直接运行 `.ts`；Web 使用 React 与 TSX，由 Vite 和官方 React 插件构建；CI 运行 `tsc --noEmit`。
 - Mac 与 iOS 的界面与数据层用 Swift 实现，不随包运行 Node 或其他服务进程。Mac 唯一的 WebView 例外是视频区域的官方嵌入播放器；其他界面仍原生，见 [ADR 0061](../adr/0061-in-app-media-playback-and-pr-cards.md)。
 
 ## 2. 结构与依赖
 
 - 目录结构见 [文件管理规范](file-management.md#2-顶层目录)。
-- `apps/*` 和 `server/*` 只引用 `contracts/` 与 `design-system/`。各端之间互不引用；服务端不引用客户端代码。
+- 跨端共用的类型、界面变量和文案分别归入 `contracts/` 和 `design-system/`。
 - Apple 端共享代码放 `SillKit/`。只有一端用到的代码才放 `macOS/` 或 `iOS/`。
 - 新增模块前，先确定它属于哪一端、哪一层。
 
@@ -30,11 +29,9 @@
 - TypeScript：普通模块用 `kebab-case.ts`，React 组件用 `kebab-case.tsx`；类型和类用 `PascalCase`；函数和变量用 `camelCase`；常量对象也用 `camelCase`，不使用全局变量。
 - Swift：一个主要类型一个文件，文件名与类型名相同，使用 `UpperCamelCase`。
 - 测试文件与被测文件同名：`card-store.ts` 对应 `card-store.test.ts`；`CardStore.swift` 对应 `CardStoreTests.swift`。
-- SQL 迁移：`supabase/migrations/YYYYMMDDHHMMSS_topic.sql`，名称中不写产品版本号。
 
 ## 4. 数据契约
 
-- 脚本把 zod 定义导出为 JSON Schema 并提交。CI 检查导出结果与定义一致。Apple 端在构建时用 swift-openapi-generator 生成类型，生成代码不提交。
 - 每个契约标明「已实现」或「设计中」。客户端只依赖已实现的契约。
 - `contracts/` 提供合法样例和非法样例。每一端的契约测试必须接受全部合法样例、拒绝全部非法样例，并在解析后写回时保持合法样例不变。
 - 无法导出为 JSON Schema 的业务规则（例如日程结束时间晚于开始时间），在每个会写入数据的端都要实现，并用非法样例覆盖。
@@ -50,9 +47,7 @@
 ## 6. 设计 tokens 与文案
 
 - 颜色、间距、圆角、字号和动效只引用共享设计变量生成的 CSS 变量或 Swift 常量，不在代码中直接写数值。设计变量源文件按类别放在 `design-system/tokens/*.json`，生成兼容文件 `tokens.json`。
-- 用户可见文字按职责放在 `design-system/copy/zh-Hans/*.json`，生成供各端读取的 `design-system/copy/zh-Hans.json`。key 使用英文点分格式，例如 `card.type.article`。运行 `npm run contracts:generate` 更新生成文件，`contracts:check` 检查是否过期。
-- Web 端在构建时读取文案文件。Apple 端在构建时生成 String Catalog，并通过生成的常量引用，key 写错时编译失败。
-- 测试检查 `card.type.*` 正好对应 GLOSSARY 中的卡片类型，来源类型同样检查。
+- 用户可见文字按职责维护。文案 key 使用英文点分格式，例如 `card.type.article`。
 - 当前只提供简体中文。增加语言时新增同结构的文件，不修改 key。
 
 ## 7. 平台差异
@@ -75,15 +70,7 @@
 
 ## 10. 格式与检查
 
-| 范围 | 工具 |
-| --- | --- |
-| TypeScript、CSS、JSON | Biome |
-| Swift | swift format |
-
-- 只使用工具的默认风格，每行最多 100 个字符，不做个性化配置。
-- `npm run format` 改写文件；`npm run lint` 只检查。CI 运行 lint 与类型检查。
-- 生成文件、`dist/` 和发布快照不参与格式化。
-- 整体格式化单独提交，并把提交号写入 `.git-blame-ignore-revs`。
+整体格式化单独提交，并把提交号写入 `.git-blame-ignore-revs`。
 
 ## 11. 依赖
 
@@ -92,10 +79,7 @@
 
 ## 12. 构建与版本
 
-- 产品版本只写在根目录 `package.json`。Info.plist、MCP 服务版本和插件包版本由构建脚本写入。
-- Apple 构建号由构建脚本自动生成，只增不减。
 - 契约版本写在 `contracts/` 中，只随接口变化升级。
-- 构建产物放在 `dist/<端>/`。
 
 ## 13. 提交与 PR
 

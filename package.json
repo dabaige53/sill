@@ -64,7 +64,7 @@
 		"ci:test:apple": "node tests/apple/run.ts",
 		"ci:test:consent": "node --test tests/server/consent-policy.test.ts",
 		"ci:release:version": "node scripts/release-version.ts",
-		"ci:docs": "node --test tests/server/ci-changes.test.ts && npm run files:check",
+		"ci:docs": "node --test tests/server/ci-changes.test.ts tests/server/check-files.test.ts && npm run files:check",
 		"ci:scope": "node scripts/ci-changes.ts"
 	},
 	"devDependencies": {

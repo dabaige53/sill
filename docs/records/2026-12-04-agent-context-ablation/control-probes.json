@@ -1,0 +1,22 @@
+{
+  "pre-fix": {
+    "bundle": true,
+    "standalone": false,
+    "modifiers": false,
+    "selected": false,
+    "dragging": false,
+    "embedded": true,
+    "internal": true,
+    "button": true
+  },
+  "known-fix": {
+    "bundle": true,
+    "standalone": true,
+    "modifiers": true,
+    "selected": true,
+    "dragging": true,
+    "embedded": true,
+    "internal": true,
+    "button": true
+  }
+}

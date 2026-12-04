@@ -6,26 +6,20 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { Ajv2020 } from "ajv/dist/2020.js";
 import formats from "ajv-formats";
 import { Card, cardTypes, contractVersion } from "../../contracts/card.ts";
-import {
-	agentCardIssues,
-	cloudPreferences,
-	cloudState,
-	create,
-	toolInputs,
-} from "../../contracts/cloud.ts";
+import { agentCardIssues, create, toolInputs } from "../../contracts/cloud.ts";
 import { toolDescriptions } from "../../contracts/mcp-guidance.ts";
 import { createSillRuntime } from "../../server/cloud/http.ts";
 import { A, resource } from "./helpers/boundary-fixture.ts";
+import { cardAuthoringFixtures } from "./helpers/card-authoring-fixtures.ts";
 import { cloudFixture } from "./helpers/cloud-fixture.ts";
 import { token } from "./helpers/signed-auth.ts";
-import { skillExamples } from "./helpers/skill-examples.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const examples = skillExamples;
+const examples = cardAuthoringFixtures;
 const catalog = JSON.parse(read("../../contracts/design/mcp-tools.json"));
 
-// @wu-test type=integration | scope=skills and MCP contract examples | protects=Keep published skill examples usable with current card and operation schemas
-test("skill recipes cover current card kinds and every writable field", () => {
+// @wu-test type=integration | scope=MCP create contract | protects=Keep each supported card kind valid in the published schema and runtime parser
+test("published MCP and runtime schemas accept the card authoring fixtures", () => {
 	const validator = new Ajv2020({ strict: false });
 	(formats as unknown as (validator: Ajv2020) => void)(validator);
 	const validate = new Map<string, ReturnType<Ajv2020["compile"]>>(
@@ -41,7 +35,7 @@ test("skill recipes cover current card kinds and every writable field", () => {
 	);
 	for (const card of examples) {
 		assert.ok(
-			validate.get("sill_createContent")!({ idempotency_key: "skill-recipe", body: card }),
+			validate.get("sill_createContent")!({ idempotency_key: "card-fixture", body: card }),
 			card.type + ": published create schema accepts the recipe",
 		);
 		assert.deepEqual(create.parse(card), card);
@@ -53,33 +47,6 @@ test("skill recipes cover current card kinds and every writable field", () => {
 		const { state: _, ...fields } = card;
 		assert.deepEqual(Card.parse({ id: "recipe", ...fields }), { id: "recipe", ...fields });
 	}
-	const dictionary = read("../../skills/sill-cards/references/fields.md");
-	for (const key of Object.keys(Card.shape)) assert.ok(dictionary.includes("`" + key + "`"), key);
-	const operations = read("../../skills/sill-operations/references/operations.md");
-	for (const key of Object.keys(cloudState.shape))
-		assert.ok(operations.includes("`" + key + "`"), key);
-	const settings = read("../../skills/sill-operations/references/settings.md");
-	for (const key of Object.keys(cloudPreferences.shape))
-		assert.ok(settings.includes("`" + key + "`"), key);
-	const transport = [
-		...read("../../skills/sill-cards/references/transport.md").matchAll(
-			/```json\n([\s\S]*?)\n```/g,
-		),
-	].map((match) => JSON.parse(match[1]));
-	assert.deepEqual(toolInputs.sill_createContent.parse(transport[0]), transport[0]);
-	assert.deepEqual(toolInputs.sill_updateContent.parse(transport[1]), transport[1]);
-	assert.ok(validate.get("sill_createContent")!(transport[0]));
-	assert.ok(validate.get("sill_updateContent")!(transport[1]));
-	for (const match of operations.matchAll(/```json\n([\s\S]*?)\n```/g)) {
-		const args = JSON.parse(match[1]);
-		for (const operation of args.body?.operations || []) {
-			if (operation.op !== "card.upsert" || operation.before !== null) continue;
-			const { id: _, ...card } = operation.card;
-			assert.deepEqual(create.parse(card), card);
-			assert.deepEqual(agentCardIssues(card), []);
-		}
-	}
-	assert.ok(transport[0].body.body.includes("\n\n"));
 	assert.equal(catalog.contractVersion, contractVersion);
 	for (const tool of catalog.tools) {
 		assert.equal(tool.description, toolDescriptions[tool.name]);
@@ -162,8 +129,8 @@ test("published URL schemas avoid escaped slashes and keep HTTP(S) validation", 
 	}
 });
 
-// @wu-test type=integration | scope=MCP skill examples | protects=Preserve skill example fields through MCP writes, reads, retries and batches
-test("skill recipes round trip through discovered MCP tools, including batch and retry", async () => {
+// @wu-test type=integration | scope=MCP card authoring | protects=Preserve structured fields, mail provenance and Markdown through writes, reads, retries and batches
+test("card authoring fixtures round trip through discovered MCP tools", async () => {
 	const f = await cloudFixture();
 	const client = new Client({ name: "skill-recipes", version: "1" });
 	try {

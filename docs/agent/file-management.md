@@ -1,6 +1,6 @@
 # 文件管理规范
 
-更新：2026-10-29。文档按职责、预期稳定期和更新方式分四层；周期用于判断，不按到期时间自动迁移。决定依据见 [ADR 0088](../adr/0088-documentation-layers.md)。
+更新：2026-12-04。文档按职责、预期稳定期和更新方式分四层。决定依据见 [ADR 0088](../adr/0088-documentation-layers.md)。
 
 ## 1. 文档分层
 
@@ -31,18 +31,18 @@
 | `docs/` | 项目文档 |
 | `scripts/`、`tests/` | 构建、检查、生成脚本与可运行测试；各自 README 维护入口 |
 | `deploy/`、`supabase/` | 部署配置与发布快照、数据库迁移 |
-| `skills/`、`assets/` | 产品交付技能与品牌资产 |
+| `assets/` | 品牌资产 |
 | `.github/` | CI 与 PR 模板 |
 | `.impeccable/` | 工具配置；运行时文件不提交 |
 | `.agents/`、`.codex/` | 本地助手技能与环境配置；不存放凭据 |
 
-根目录保留 `README.md`、`AGENTS.md`、`GLOSSARY.md` 和项目配置。产品、设计和 PR 正文分别位于 `docs/agent/PRODUCT.md`、`docs/agent/DESIGN.md`、`docs/agent/pr.md`。新增顶层目录或根文件时，先写 ADR，再更新允许列表。
+新增顶层目录或根文件时，先记录原因，再更新[文件检查](../../scripts/check-files.ts)。
 
 ## 3. 导航与命名
 
 - `docs/README.md` 是总导航；现行文档列在其中，决策和事件分别按需进入各自目录索引。
 - 文件使用通用文档类型加明确主题。普通路径使用小写 kebab-case；工具或行业约定的 `README.md`、`PRODUCT.md`、`DESIGN.md`、`AGENTS.md`、`GLOSSARY.md`、`SKILL.md` 保留其名称。
-- 前三层文档开头写更新日期和职责。日期只表示维护时间，不证明功能重新验证。
+- 文档更新日期表示维护时间。功能验证和结果写入事件记录。
 - ADR 使用 `docs/adr/NNNN-topic.md`，分配前核对最大编号；保留历史重复编号，不为整理目录重编号。
 - 调试问题按[错误记录规范](error.md)维护；`docs/records/errors.md` 只做检索索引，具体诊断与证据归入对应事件目录。
 - 产品版本变更汇总在 `docs/records/CHANGELOG.md`，未发布内容放 Unreleased；发布后写明版本、日期和平台范围，具体证据链接到事件记录。同版本补充部署按日期追加，不冒充新版本。
@@ -59,11 +59,9 @@
 
 ## 5. 源文件、产物与证据
 
-- 构建产物统一到 `dist/<端>/`，不手改产物、发布快照或生成文件。发布快照位于 `deploy/releases/YYYY-MM-DD-<端>/`，既有快照保持原样。
-- 数据与设计定义从源文件生成；共享 Schema 提交并检查一致性，Apple 生成类型与 String Catalog 不提交。产品版本只维护于 `package.json`。
-- 文案源在 `design-system/copy/zh-Hans/`，设计变量源在 `design-system/tokens/`；生成流程见设计系统与脚本目录。已执行数据库迁移保持原样。
+- 修改产物时回到生成它的源文件。已发布快照和已执行的数据库迁移原位保留。
 - 测试产物保留在被忽略的 `tests/artifacts/`；有长期证据价值时，审阅后纳入对应事件目录。
-- 文档目录不提交打包文件；单个证据文件不超过 2 MB，超出时压缩媒体或用截图加步骤说明，不使用 Git LFS。
+- 大证据优先用截图与复现步骤表达。需要保留录屏时先压缩。
 - 提交前去除 token、授权码、个人内容和浏览器存储。
 
 ## 6. 数据与清理
@@ -72,6 +70,4 @@
 - 移动用户数据前停止写入，保留仓库外数据副本并验证读取，再按授权替换。
 - 清理失效规范时用 Git 保留版本；独有决策和证据先明确去向。用户数据、历史证据、迁移和发布快照不按时间自动删除。
 
-## 7. 检查
-
-交付前运行 `npm run files:check` 并检查 `git status --short`。检查覆盖目录归属、现行日期与导航、链接、证据大小、依赖方向和本地文件隔离。
+交付前运行 `npm run files:check` 并检查 `git status --short`。
