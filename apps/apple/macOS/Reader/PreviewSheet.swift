@@ -110,14 +110,19 @@ struct PreviewSheet: View {
             .padding(.bottom, layer.full ? bottomRoom : barRoom)
             .frame(maxWidth: workspace.preferences.readerWidth.width)
             .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) {
-              layer.full ? 0 : $0.size.height
-            } action: { value in
-              if !layer.full, value > 0 {
-                if previewTop == nil, card.kind != .photo, !card.summary.isEmpty {
-                  previewTop = (size.height - min(maxHeight, value)) / 2
+            .modifier(RestingHover(moving: scroll.moving))
+            .background {
+              if !layer.full {
+                Color.clear.onGeometryChange(for: CGFloat.self) {
+                  $0.size.height
+                } action: { value in
+                  if value > 0 {
+                    if previewTop == nil, card.kind != .photo, !card.summary.isEmpty {
+                      previewTop = (size.height - min(maxHeight, value)) / 2
+                    }
+                    contentHeight = value
+                  }
                 }
-                contentHeight = value
               }
             }
             .background(ReaderScrollProbe(scroll: scroll))

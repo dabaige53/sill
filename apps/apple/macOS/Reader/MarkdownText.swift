@@ -189,13 +189,12 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     let spacingScale: CGFloat
     let appearance: ContentAppearance
     let colorScheme: ColorScheme
-    let outline: Bool
   }
 
   private var signature: Signature {
     Signature(
       blocks: items.map(\.block), indices: items.map(\.index), size: size, leading: leading,
-      spacingScale: spacingScale, appearance: appearance, colorScheme: colorScheme, outline: outline
+      spacingScale: spacingScale, appearance: appearance, colorScheme: colorScheme
     )
   }
 
@@ -216,7 +215,15 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     view.isSelectable = true
     view.isRichText = true
     view.allowsUndo = false
-    view.drawsBackground = false
+    view.usesRuler = false
+    view.usesFontPanel = false
+    view.usesInspectorBar = false
+    view.isContinuousSpellCheckingEnabled = false
+    view.isGrammarCheckingEnabled = false
+    view.isAutomaticTextCompletionEnabled = false
+    view.allowsImageEditing = false
+    view.drawsBackground = true
+    view.syncBackgroundColor()
     view.textContainerInset = .zero
     view.isVerticallyResizable = false
     view.isHorizontallyResizable = false
@@ -229,15 +236,24 @@ private struct SelectableMarkdownView: NSViewRepresentable {
 
   func updateNSView(_ view: MarkdownNSTextView, context: Context) {
     context.coordinator.openLink = openLink
-    view.readerScroll = outline ? readerScroll : nil
+    let targetScroll = outline ? readerScroll : nil
+    let scrollChanged = view.readerScroll !== targetScroll
+    view.readerScroll = targetScroll
+    if scrollChanged {
+      view.invalidateHeadingReport()
+    }
     let next = signature
-    guard view.renderedSignature != next else { return }
+    guard view.renderedSignature != next else {
+      if scrollChanged { view.reportHeadingOffsets() }
+      return
+    }
     view.renderedSignature = next
-    view.invalidateCachedHeight()
+    view.syncBackgroundColor()
+    view.invalidateCachedLayout()
 
     let built = Self.buildAttributed(
       items: items, size: size, leading: leading, spacingScale: spacingScale,
-      appearance: appearance, outline: outline)
+      appearance: appearance)
     view.linkTextAttributes = [
       .foregroundColor: NSColor(AppleColors.accent),
       .cursor: NSCursor.pointingHand,
@@ -246,7 +262,7 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     view.headingRanges = built.headings
     view.textStorage?.setAttributedString(built.attributed)
     view.needsDisplay = true
-    view.reportHeadingOffsets()
+    if view.bounds.width > 1 { view.reportHeadingOffsets() }
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, nsView: MarkdownNSTextView, context: Context)
@@ -300,8 +316,7 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     size: CGFloat,
     leading: CGFloat,
     spacingScale: CGFloat,
-    appearance: ContentAppearance,
-    outline: Bool
+    appearance: ContentAppearance
   ) -> BuiltContent {
     let result = NSMutableAttributedString()
     var decorations: [MarkdownNSTextView.Decoration] = []
@@ -407,7 +422,7 @@ private struct SelectableMarkdownView: NSViewRepresentable {
       }
 
       let range = NSRange(location: startLocation, length: max(1, result.length - startLocation))
-      if outline && block.heading > 0 {
+      if block.heading > 0 {
         headings.append((index: item.index, range: range))
       }
       if block.quoteDepth > 0 {
@@ -436,17 +451,54 @@ private final class MarkdownNSTextView: NSTextView {
     case rule(NSRange)
   }
 
+  private enum ResolvedDecoration {
+    case quoteBar(NSRect)
+    case codeBox(NSRect)
+    case rule(NSRect)
+  }
+
   var renderedSignature: SelectableMarkdownView.Signature?
-  var decorations: [Decoration] = []
+  var decorations: [Decoration] = [] {
+    didSet {
+      resolvedDecorations.removeAll(keepingCapacity: true)
+      resolvedDecorationsWidth = 0
+    }
+  }
   var headingRanges: [(index: Int, range: NSRange)] = []
   weak var readerScroll: ReaderScroll?
 
   private var cachedWidth: CGFloat = 0
   private var cachedHeight: CGFloat = 0
+  private var contentRevision = 0
+  private var reportedRevision = -1
+  private var reportedWidth: CGFloat = 0
+  private var reportedDocHeight: CGFloat = 0
+  private var resolvedDecorations: [ResolvedDecoration] = []
+  private var resolvedDecorationsWidth: CGFloat = 0
 
-  func invalidateCachedHeight() {
+  func syncBackgroundColor() {
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      backgroundColor = NSColor(AppleColors.card)
+    }
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    syncBackgroundColor()
+    needsDisplay = true
+  }
+
+  func invalidateCachedLayout() {
+    contentRevision += 1
     cachedWidth = 0
     cachedHeight = 0
+    reportedRevision = -1
+    resolvedDecorations.removeAll(keepingCapacity: true)
+    resolvedDecorationsWidth = 0
+  }
+
+  func invalidateHeadingReport() {
+    reportedRevision = -1
   }
 
   func measureHeight(for width: CGFloat) -> CGFloat {
@@ -466,6 +518,7 @@ private final class MarkdownNSTextView: NSTextView {
     if let container = textContainer, abs(container.containerSize.width - bounds.width) >= 0.5 {
       container.containerSize = NSSize(
         width: max(1, bounds.width), height: CGFloat.greatestFiniteMagnitude)
+      resolvedDecorationsWidth = 0
     }
     reportHeadingOffsets()
   }
@@ -473,6 +526,7 @@ private final class MarkdownNSTextView: NSTextView {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     if window != nil {
+      syncBackgroundColor()
       DispatchQueue.main.async { [weak self] in self?.reportHeadingOffsets() }
     }
   }
@@ -482,50 +536,84 @@ private final class MarkdownNSTextView: NSTextView {
       let document = readerScroll.scrollView?.documentView ?? enclosingScrollView?.documentView,
       let container = textContainer, let manager = layoutManager, bounds.width > 1
     else { return }
+    let docHeight = document.bounds.height
+    if reportedRevision == contentRevision && abs(reportedWidth - bounds.width) < 0.5
+      && abs(reportedDocHeight - docHeight) < 0.5
+    {
+      return
+    }
     manager.ensureLayout(for: container)
     for item in headingRanges {
       let glyphRange = manager.glyphRange(forCharacterRange: item.range, actualCharacterRange: nil)
       let rect = manager.boundingRect(forGlyphRange: glyphRange, in: container)
       let docPoint = convert(NSPoint(x: 0, y: rect.minY), to: document)
-      let y = document.isFlipped ? docPoint.y : document.bounds.height - docPoint.y
+      let y = document.isFlipped ? docPoint.y : docHeight - docPoint.y
       readerScroll.setHeadingOffset(y, for: item.index)
     }
+    reportedRevision = contentRevision
+    reportedWidth = bounds.width
+    reportedDocHeight = docHeight
   }
 
-  override func drawBackground(in rect: NSRect) {
-    super.drawBackground(in: rect)
-    guard !decorations.isEmpty, let container = textContainer, let manager = layoutManager else {
-      return
-    }
-    let lineColor = NSColor(AppleColors.line)
-    let surfaceColor = NSColor(AppleColors.surface)
-
+  private func resolveDecorationsIfNeeded() {
+    guard !decorations.isEmpty, abs(resolvedDecorationsWidth - bounds.width) >= 0.5,
+      bounds.width > 1, let container = textContainer, let manager = layoutManager
+    else { return }
+    var resolved: [ResolvedDecoration] = []
+    resolved.reserveCapacity(decorations.count)
     for decoration in decorations {
       switch decoration {
       case .quoteBar(let range, let x):
         let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
         let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
-        guard box.intersects(rect) else { continue }
-        lineColor.setFill()
-        NSRect(x: x, y: box.minY + 2, width: AppleMetrics.space2, height: max(0, box.height - 4))
-          .fill()
+        resolved.append(
+          .quoteBar(
+            NSRect(
+              x: x, y: box.minY + 2, width: AppleMetrics.space2, height: max(0, box.height - 4))))
       case .codeBox(let range):
         let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
         let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
-        let padded = NSRect(
-          x: 0, y: box.minY - AppleMetrics.space8, width: bounds.width,
-          height: box.height + AppleMetrics.space16)
+        resolved.append(
+          .codeBox(
+            NSRect(
+              x: 0, y: box.minY - AppleMetrics.space8, width: bounds.width,
+              height: box.height + AppleMetrics.space16)))
+      case .rule(let range):
+        let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
+        resolved.append(
+          .rule(
+            NSRect(x: 0, y: box.midY, width: bounds.width, height: AppleMetrics.lineWidth)))
+      }
+    }
+    resolvedDecorations = resolved
+    resolvedDecorationsWidth = bounds.width
+  }
+
+  override func drawBackground(in rect: NSRect) {
+    super.drawBackground(in: rect)
+    guard !decorations.isEmpty else { return }
+    resolveDecorationsIfNeeded()
+    guard !resolvedDecorations.isEmpty else { return }
+    let lineColor = NSColor(AppleColors.line)
+    let surfaceColor = NSColor(AppleColors.surface)
+
+    for decoration in resolvedDecorations {
+      switch decoration {
+      case .quoteBar(let bar):
+        guard bar.intersects(rect) else { continue }
+        lineColor.setFill()
+        bar.fill()
+      case .codeBox(let padded):
         guard padded.intersects(rect) else { continue }
         surfaceColor.setFill()
         NSBezierPath(
           roundedRect: padded, xRadius: AppleMetrics.space8, yRadius: AppleMetrics.space8
         ).fill()
-      case .rule(let range):
-        let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-        let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
-        guard box.intersects(rect) else { continue }
+      case .rule(let line):
+        guard line.intersects(rect) else { continue }
         lineColor.setFill()
-        NSRect(x: 0, y: box.midY, width: bounds.width, height: AppleMetrics.lineWidth).fill()
+        line.fill()
       }
     }
   }

@@ -34,13 +34,18 @@ struct RemoteImage<Content: View>: View {
     let visibleArea = viewport
     let alreadyLoaded = loaded == request && phase.image != nil
     content(loaded == request ? phase : .empty)
-      .onGeometryChange(for: Bool.self) { geometry in
-        if alreadyLoaded { return true }
-        guard let viewport = visibleArea else { return true }
-        let nearby = viewport.insetBy(dx: 0, dy: -viewport.height / 2)
-        return nearby.intersects(geometry.frame(in: .named("card-workspace")))
-      } action: {
-        nearViewport = $0
+      .background {
+        // Once this image enters the near-viewport zone (or finishes loading), unmount the
+        // geometry observer completely so scrolling incurs zero geometry checks per card.
+        if !nearViewport && !alreadyLoaded {
+          Color.clear.onGeometryChange(for: Bool.self) { geometry in
+            guard let viewport = visibleArea else { return true }
+            let nearby = viewport.insetBy(dx: 0, dy: -viewport.height / 2)
+            return nearby.intersects(geometry.frame(in: .named("card-workspace")))
+          } action: {
+            if $0 { nearViewport = true }
+          }
+        }
       }
       .task(id: nearViewport ? request : nil) {
         guard nearViewport else { return }

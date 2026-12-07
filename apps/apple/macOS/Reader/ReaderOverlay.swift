@@ -146,18 +146,23 @@ private struct ReaderBackdrop: View {
   }
 }
 
-// Geometry is measured in the feed's static content space (0 callbacks while scrolling) and
-// translated into window coordinates on open/close. Each tile observes only its own `CardState`.
+// Geometry for standalone feed tiles comes directly from `MasonryLayout` (zero scroll-time
+// geometry observers); cards inside an expanded `OpenStack` still measure in `"feed-content"`.
 struct CardGeometrySource: ViewModifier {
   let id: String
   let state: CardState
+  var measure = true
   @Environment(Reader.self) private var reader
   func body(content: Content) -> some View {
     content
-      .onGeometryChange(for: CGRect.self) {
-        $0.frame(in: .named("feed-content"))
-      } action: {
-        reader.cardFrames[id] = $0
+      .background {
+        if measure {
+          Color.clear.onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named("feed-content"))
+          } action: {
+            reader.cardFrames[id] = $0
+          }
+        }
       }
       .opacity(state.hiddenForFlight ? 0 : 1)
       .animation(
@@ -313,6 +318,7 @@ struct CardFlightSurface: AnimatableModifier {
     let blend = id == nil ? 1 : Self.detailOpacity(progress)
     let lift = Double(min(1, max(0, progress)))
     let radius = sourceRadius + (targetRadius - sourceRadius) * lift
+    let restingFull = lift >= 0.999 && targetRadius == 0 && !stationaryContent
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     ZStack(alignment: .topLeading) {
       // The card's own fill and shadow turn into the sheet's as it lifts, so nothing swaps at
@@ -327,8 +333,12 @@ struct CardFlightSurface: AnimatableModifier {
           .shadow(.sheet).opacity(lift)
       }
       ZStack(alignment: .topLeading) {
-        sourceFill
-        AppleColors.card.opacity(sourceFaded ? lift : 1)
+        if !restingFull {
+          if lift < 0.999 || sourceFaded {
+            sourceFill
+          }
+          AppleColors.card.opacity(sourceFaded ? lift : 1)
+        }
         content
           .frame(width: target.width, height: target.height, alignment: .topLeading)
           .opacity(id == nil ? 1 : Self.contentOpacity(progress))

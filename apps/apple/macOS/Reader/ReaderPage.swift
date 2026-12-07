@@ -60,7 +60,11 @@ struct ReaderPage<Content: View>: View {
       .onAppear { scroll.outlineHeadingIndices = headings.map(\.index) }
       .onChange(of: card.id) { scroll.outlineHeadingIndices = headings.map(\.index) }
       if full, card.kind != .media {
-        ReaderProgress(motion: scroll.motion)
+        ReaderProgress(scroll: scroll)
+          .frame(height: AppleMetrics.readerProgressHeight)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
           .modifier(DetailReveal(tools: true))
       }
       if full {
@@ -224,15 +228,78 @@ private struct OutlineTitle: View {
   }
 }
 
-/// The 2px reading line. Only this view observes the per-frame progress.
-private struct ReaderProgress: View {
-  let motion: ReaderMotion
-  var body: some View {
-    AppleColors.accentFill
-      .frame(height: AppleMetrics.readerProgressHeight)
-      .scaleEffect(x: motion.progress, y: 1, anchor: .leading)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+/// The 2px reading line, driven directly via CALayer so 120Hz scrolling triggers zero SwiftUI updates.
+private struct ReaderProgress: NSViewRepresentable {
+  let scroll: ReaderScroll
+
+  func makeNSView(context: Context) -> BarView {
+    let view = BarView()
+    view.setProgress(scroll.motion.progress)
+    scroll.onProgressBar = { [weak view] value in view?.setProgress(value) }
+    view.onDismantle = { [weak scroll] in scroll?.onProgressBar = nil }
+    return view
+  }
+
+  func updateNSView(_ view: BarView, context: Context) {
+    scroll.onProgressBar = { [weak view] value in view?.setProgress(value) }
+    view.onDismantle = { [weak scroll] in scroll?.onProgressBar = nil }
+    view.setProgress(scroll.motion.progress)
+    view.updateColor()
+  }
+
+  static func dismantleNSView(_ view: BarView, coordinator: ()) {
+    view.onDismantle?()
+  }
+
+  final class BarView: NSView {
+    private let fillLayer = CALayer()
+    private var progress: Double = 0
+    var onDismantle: (() -> Void)?
+
+    override init(frame frameRect: NSRect) {
+      super.init(frame: frameRect)
+      wantsLayer = true
+      layer?.masksToBounds = true
+      fillLayer.anchorPoint = CGPoint(x: 0, y: 0)
+      layer?.addSublayer(fillLayer)
+      updateColor()
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override var intrinsicContentSize: NSSize {
+      NSSize(width: NSView.noIntrinsicMetric, height: AppleMetrics.readerProgressHeight)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+      super.layout()
+      syncLayerFrame()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+      super.viewDidChangeEffectiveAppearance()
+      updateColor()
+    }
+
+    func updateColor() {
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        fillLayer.backgroundColor = NSColor(AppleColors.accentFill).cgColor
+      }
+    }
+
+    func setProgress(_ value: Double) {
+      progress = max(0, min(1, value))
+      syncLayerFrame()
+    }
+
+    private func syncLayerFrame() {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      fillLayer.frame = CGRect(
+        x: 0, y: 0, width: bounds.width * progress, height: bounds.height)
+      CATransaction.commit()
+    }
   }
 }

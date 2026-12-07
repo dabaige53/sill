@@ -108,10 +108,22 @@ struct FirstRowHeight: PreferenceKey {
   }
 }
 
+private struct FirstRowReporter: ViewModifier {
+  @State private var height: CGFloat = 0
+  func body(content: Content) -> some View {
+    content
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        height = $0
+      }
+      .preference(key: FirstRowHeight.self, value: height)
+  }
+}
+
 extension View {
   func firstRow() -> some View {
-    background(
-      GeometryReader { Color.clear.preference(key: FirstRowHeight.self, value: $0.size.height) })
+    modifier(FirstRowReporter())
   }
 }
 

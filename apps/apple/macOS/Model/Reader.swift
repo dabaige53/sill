@@ -50,13 +50,15 @@ import SwiftUI
   @ObservationIgnored var viewport: CGRect = .zero
   /// Card frames measured in the feed's static content space (zero callbacks while scrolling).
   @ObservationIgnored var cardFrames: [String: CGRect] = [:]
-  /// Origin of the feed content space inside `"card-workspace"`, updated by one view on scroll.
+  /// Origin of the feed content space inside `"card-workspace"`, queried on demand at open/close.
   @ObservationIgnored var feedContentOrigin: CGPoint = .zero
+  @ObservationIgnored var feedOriginProvider: (() -> CGPoint?)?
   @ObservationIgnored private var hiddenCard: String?
 
   func cardFrame(for id: String) -> CGRect? {
     guard let local = cardFrames[id] else { return nil }
-    return local.offsetBy(dx: feedContentOrigin.x, dy: feedContentOrigin.y)
+    let origin = feedOriginProvider?() ?? feedContentOrigin
+    return local.offsetBy(dx: origin.x, dy: origin.y)
   }
 
   private func syncFlightVisibility() {

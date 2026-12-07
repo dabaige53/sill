@@ -108,14 +108,14 @@ struct CardBlock: View {
   }
 
   private var timeline: some View {
-    GeometryReader { g in
-      ZStack(alignment: .leading) {
-        Rectangle().fill(
-          card.isPodcast ? AppleColors.surface : AppleColors.fixedWhite.opacity(0.45))
-        Rectangle().fill(card.isPodcast ? AppleColors.primary : AppleColors.fixedWhite)
-          .frame(width: g.size.width * played)
-      }
-    }.frame(height: AppleMetrics.space3).clipShape(Capsule())
+    ZStack(alignment: .leading) {
+      Rectangle().fill(
+        card.isPodcast ? AppleColors.surface : AppleColors.fixedWhite.opacity(0.45))
+      Rectangle().fill(card.isPodcast ? AppleColors.primary : AppleColors.fixedWhite)
+        .scaleEffect(x: played, y: 1, anchor: .leading)
+    }
+    .frame(height: AppleMetrics.space3)
+    .clipShape(Capsule())
   }
 
   private var length: String {

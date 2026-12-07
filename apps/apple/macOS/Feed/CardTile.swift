@@ -9,6 +9,9 @@ struct CardTile: View {
   let state: CardState
   let context: CardContext
   var selecting = false
+  /// Standalone feed cards get their frame directly from `MasonryLayout` (zero geometry observers
+  /// during scrolling); cards inside an expanded `OpenStack` still measure via `CardGeometrySource`.
+  var trackGeometry = false
   @Environment(\.cardIntents) private var intents
   @State private var hovered = false
   @State private var pressed = false
@@ -45,7 +48,7 @@ struct CardTile: View {
         return .handled
       }
       .modifier(CardAccessibility(card: card, state: state))
-      .modifier(CardGeometrySource(id: card.id, state: state))
+      .modifier(CardGeometrySource(id: card.id, state: state, measure: trackGeometry))
       // Web `.feed-card`: the whole card opens, so the pointer says so.
       .modifier(HandCursor())
   }
@@ -109,7 +112,11 @@ struct CardFace: View {
           .shadow(lifted ? .hover : .card, visible: !faded)
       )
       .overlay(shape.strokeBorder(border, lineWidth: AppleMetrics.lineWidth))
-      .overlay(shape.strokeBorder(selection, lineWidth: AppleMetrics.selectionLineWidth))
+      .overlay {
+        if selection != .clear {
+          shape.strokeBorder(selection, lineWidth: AppleMetrics.selectionLineWidth)
+        }
+      }
   }
 }
 

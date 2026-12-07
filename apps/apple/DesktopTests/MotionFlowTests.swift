@@ -280,4 +280,29 @@ import Testing
     #expect(!chrome.yielding)
     #expect(!chrome.tucked, "closing brings back bars that reading had tucked")
   }
+
+  // @wu-test type=behavior | scope=ReaderScroll progress callback & hover pause | protects=Push reading progress directly to the layer callback and pause hover while scrolling
+  @Test func readerScrollPushesProgressToLayerCallbackAndPausesHover() async throws {
+    let view = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 600))
+    view.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 2400))
+    let scroll = ReaderScroll()
+    var reported: [Double] = []
+    scroll.onProgressBar = { reported.append($0) }
+    scroll.connected(view)
+    view.contentView.scroll(to: NSPoint(x: 0, y: 450))
+    scroll.boundsChanged()
+    #expect(scroll.moving.active)
+    #expect(reported.last.map { abs($0 - 0.25) < 0.01 } == true)
+    scroll.disconnect()
+    #expect(!scroll.moving.active)
+  }
+
+  // @wu-test type=behavior | scope=Reader.cardFrame on-demand origin | protects=Translate static masonry card frames using on-demand feed origin without per-frame geometry observers
+  @Test func readerCardFrameUsesOnDemandFeedOriginProvider() {
+    let workspace = Workspace(autoload: false)
+    let reader = Reader(workspace: workspace)
+    reader.cardFrames["c1"] = CGRect(x: 40, y: 200, width: 300, height: 180)
+    reader.feedOriginProvider = { CGPoint(x: 0, y: -120) }
+    #expect(reader.cardFrame(for: "c1") == CGRect(x: 40, y: 80, width: 300, height: 180))
+  }
 }

@@ -40,7 +40,8 @@ struct DesktopView: View {
           if let scroll {
             FeedView(
               geometry: geometry, scroll: scroll,
-              topInset: feedTopInset
+              topInset: feedTopInset,
+              horizontalInset: (proxy.size.width - width) / 2
             )
             .modifier(FeedTopBar(header: TopBar(edge: edge, menu: shell.menu) { scrollToTop() }))
           }
@@ -379,6 +380,7 @@ struct DesktopView: View {
         }
       }
       scroll = next
+      reader.feedOriginProvider = { [weak next] in next?.contentOriginInWindow() }
       feed.requestRefresh = { [weak next] in next?.refresh.refresh() }
     }
     let workspace = workspace

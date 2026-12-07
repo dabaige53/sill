@@ -4,6 +4,7 @@
 
 | 记录日期 | 平台或模块 | 症状与检索词 | 诊断正文 |
 | --- | --- | --- | --- |
+| 2026-12-07 | Mac 首页与详情滚动 | 上下滑动卡顿、不流畅、1.2.49、高 CPU、61.2ms、onGeometryChange、ReaderProgress、MarkdownNSTextView、drawBackground、boundsDidChangeNotification | [Mac 首页与详情页上下滑动卡顿（1.2.49 复查）](2026-12-07-macos-scroll-stutter/README.md) |
 | 2026-12-01 | 发布检查 | Ubuntu 镜像超时、Install Chromium、浏览器导航组 | [1.2.46 发布检查重跑](2026-12-01-release-1.2.46/README.md#发布检查重跑) |
 | 2026-12-01 | Mac 刷新测试 | MotionFlowTests、refreshFailureRetryAndSuccess、固定等待 | [1.2.45 Swift 刷新测试](2026-12-01-release-1.2.45/diagnosis.md#swift-刷新测试) |
 | 2026-12-01 | 发布提交 | PreToolUse、超过大小限制、既有测试文件 | [发布提交被既有文件大小限制拦截](2026-12-01-release-1.2.45/diagnosis.md) |

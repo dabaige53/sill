@@ -53,15 +53,43 @@ import SwiftUI
 @MainActor @Observable final class FeedMoving {
   private(set) var active = false
   @ObservationIgnored private var restWork: DispatchWorkItem?
+  @ObservationIgnored private var restDeadline: Double = 0
 
   func moved() {
     if !active { active = true }
-    restWork?.cancel()
+    let target = ProcessInfo.processInfo.systemUptime + AppleMetrics.gestureWheelRest
+    restDeadline = max(restDeadline, target)
+    guard restWork == nil else { return }
+    scheduleRest()
+  }
+
+  private func scheduleRest() {
+    let remaining = restDeadline - ProcessInfo.processInfo.systemUptime
+    guard remaining > 0.002 else {
+      restWork = nil
+      active = false
+      return
+    }
     let work = DispatchWorkItem { [weak self] in
-      MainActor.assumeIsolated { self?.active = false }
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.restWork = nil
+        if ProcessInfo.processInfo.systemUptime >= self.restDeadline - 0.002 {
+          self.active = false
+        } else {
+          self.scheduleRest()
+        }
+      }
     }
     restWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.gestureWheelRest, execute: work)
+    DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
+  }
+
+  func reset() {
+    restWork?.cancel()
+    restWork = nil
+    restDeadline = 0
+    if active { active = false }
   }
 }
 
@@ -79,6 +107,18 @@ import SwiftUI
   private var down: CGFloat = 0
   private var up: CGFloat = 0
   private var restWork: DispatchWorkItem?
+  private var restDeadline: Double = 0
+  weak var contentProbe: NSView?
+
+  /// Computes the feed content origin in the window's top-left coordinate space on demand
+  /// (called only when opening or closing a card, never during scrolling).
+  func contentOriginInWindow() -> CGPoint? {
+    guard let probe = contentProbe, let root = probe.window?.contentView else { return nil }
+    let topLeft = probe.isFlipped ? NSPoint.zero : NSPoint(x: 0, y: probe.bounds.height)
+    let point = probe.convert(topLeft, to: root)
+    let y = root.isFlipped ? point.y : root.bounds.height - point.y
+    return CGPoint(x: point.x, y: y)
+  }
 
   init(chrome: Chrome) { self.chrome = chrome }
 
@@ -117,12 +157,35 @@ import SwiftUI
       if up >= AppleMetrics.chromeShowTravel { chrome.show() }
     }
     if chrome.tucked {
-      let work = DispatchWorkItem { [chrome] in
-        MainActor.assumeIsolated { chrome.show() }
-      }
-      restWork = work
-      DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.chromeRest, execute: work)
+      restDeadline = ProcessInfo.processInfo.systemUptime + AppleMetrics.chromeRest
+      if restWork == nil { scheduleChromeRest() }
+    } else if restWork != nil {
+      restWork?.cancel()
+      restWork = nil
     }
+  }
+
+  private func scheduleChromeRest() {
+    let remaining = restDeadline - ProcessInfo.processInfo.systemUptime
+    guard remaining > 0.002 else {
+      restWork = nil
+      chrome.show()
+      return
+    }
+    let work = DispatchWorkItem { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.restWork = nil
+        guard self.chrome.tucked else { return }
+        if ProcessInfo.processInfo.systemUptime >= self.restDeadline - 0.002 {
+          self.chrome.show()
+        } else {
+          self.scheduleChromeRest()
+        }
+      }
+    }
+    restWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
   }
 
   func receive(_ event: NSEvent) -> Bool {
@@ -134,6 +197,10 @@ import SwiftUI
     let phase = WheelPhase(event)
     let terminal = phase == .ended || phase == .cancelled || phase == .momentum
     guard terminal || abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) else { return false }
+    // Pause card hover hit-testing before AppKit shifts clipView bounds, closing the frame-0 hitch.
+    if phase != .ended && phase != .cancelled && event.scrollingDeltaY != 0 {
+      moving.moved()
+    }
     let consumed = refresh.receive(delta: event.scrollingDeltaY, input: phase, atTop: offset <= 0)
     if consumed { chrome.show() }
     return consumed
@@ -191,13 +258,14 @@ struct ScrollProbe: NSViewRepresentable {
     private func connect() {
       guard observer == nil, let view = enclosingScrollView else { return }
       scroll?.scrollView = view
+      scroll?.contentProbe = self
       monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
         nonisolated(unsafe) let event = event
         return MainActor.assumeIsolated { self?.scroll?.receive(event) == true } ? nil : event
       }
       view.contentView.postsBoundsChangedNotifications = true
       observer = NotificationCenter.default.addObserver(
-        forName: NSView.boundsDidChangeNotification, object: view.contentView, queue: .main
+        forName: NSView.boundsDidChangeNotification, object: view.contentView, queue: nil
       ) { [weak self] _ in
         MainActor.assumeIsolated {
           guard let self, let view = self.scroll?.scrollView, let document = view.documentView
@@ -231,11 +299,13 @@ struct ScrollProbe: NSViewRepresentable {
 
     func disconnect() {
       scroll?.refresh.cancel()
+      scroll?.moving.reset()
       if let monitor { NSEvent.removeMonitor(monitor) }
       monitor = nil
       if let observer { NotificationCenter.default.removeObserver(observer) }
       observer = nil
       scroll?.scrollView = nil
+      scroll?.contentProbe = nil
     }
   }
 }

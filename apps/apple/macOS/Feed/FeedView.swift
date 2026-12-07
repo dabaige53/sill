@@ -8,6 +8,7 @@ struct FeedView: View {
   let geometry: ColumnGeometry
   let scroll: FeedScroll
   let topInset: CGFloat
+  var horizontalInset: CGFloat = 0
   @Environment(Workspace.self) private var workspace
   @Environment(Feed.self) private var feed
   @Environment(Selection.self) private var selection
@@ -28,11 +29,18 @@ struct FeedView: View {
             ShelfEntry(count: feed.shelfCount).frame(width: geometry.columnWidth)
           }
         } else {
-          MasonryLayout(geometry: geometry) {
+          MasonryLayout(
+            geometry: geometry,
+            origin: CGPoint(x: horizontalInset, y: topInset),
+            onFrames: { [reader] frames in
+              for (id, frame) in frames { reader.cardFrames[id] = frame }
+            }
+          ) {
             ForEach(Array(feed.entries.enumerated()), id: \.element.id) { index, entry in
               FeedEntryView(entry: entry, context: context)
                 .transition(feed.animateChanges ? FeedMotion.arrival : .identity)
                 .layoutValue(key: FeedItemID.self, value: entry.measurementID)
+                .layoutValue(key: FeedCardID.self, value: entry.standaloneCardID)
                 .layoutValue(
                   key: StackSpacing.self, value: entry.isStack ? AppleMetrics.stackLayoutExtra : 0)
             }
@@ -52,11 +60,6 @@ struct FeedView: View {
       }
       .frame(maxWidth: .infinity)
       .coordinateSpace(name: "feed-content")
-      .onGeometryChange(for: CGPoint.self) {
-        $0.frame(in: .named("card-workspace")).origin
-      } action: {
-        reader.feedContentOrigin = $0
-      }
       .background(
         ScrollProbe(
           scroll: scroll, request: feed.scrollRequest,
@@ -80,9 +83,9 @@ struct FeedView: View {
     removal: .opacity.animation(Motion.fast))
 }
 
-/// Cards take the pointer only while the feed rests. Under a still pointer a moving feed would
-/// re-test every card's hover on every frame; the card under the pointer lifts once it rests.
-private struct RestingHover: ViewModifier {
+/// Cards take the pointer only while the scroll area rests. Under a still pointer a moving list
+/// would re-test every child's hover on every frame; items under the pointer lift once it rests.
+struct RestingHover: ViewModifier {
   let moving: FeedMoving
   func body(content: Content) -> some View { content.allowsHitTesting(!moving.active) }
 }
@@ -91,6 +94,11 @@ extension FeedEntry {
   var isStack: Bool {
     if case .stack = self { return true }
     return false
+  }
+
+  var standaloneCardID: String? {
+    if case .card(let id) = self { return id }
+    return nil
   }
 }
 
@@ -420,8 +428,11 @@ struct OpenStack: View {
       .padding(.horizontal, AppleMetrics.space4)
       ForEach(cards) { card in
         let state = workspace.state(card.id)
-        CardTile(card: card, state: state, context: compact, selecting: selection.active)
-          .zIndex(state.menuOpen ? 10 : 0)
+        CardTile(
+          card: card, state: state, context: compact, selecting: selection.active,
+          trackGeometry: true
+        )
+        .zIndex(state.menuOpen ? 10 : 0)
       }
     }
   }

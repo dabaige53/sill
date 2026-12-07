@@ -52,15 +52,19 @@ struct StackSpacing: LayoutValueKey {
 }
 
 struct FeedItemID: LayoutValueKey { static let defaultValue = "" }
+struct FeedCardID: LayoutValueKey { static let defaultValue: String? = nil }
 
 /// Shortest-column placement in feed order. Widths are fixed once; moving cards only translate.
 struct MasonryLayout: Layout {
   let geometry: ColumnGeometry
+  var origin: CGPoint = .zero
+  var onFrames: (@MainActor ([String: CGRect]) -> Void)? = nil
 
   struct Cache {
     var frames: [CGRect] = []
     var height: CGFloat = 0
     var geometry: ColumnGeometry?
+    var reportedOrigin: CGPoint?
     var minimums: [String: CGFloat] = [:]
     var measuredWidth: CGFloat = 0
     var measuredAppearance: ContentAppearance?
@@ -103,8 +107,20 @@ struct MasonryLayout: Layout {
   func placeSubviews(
     in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache
   ) {
-    if cache.geometry != geometry || cache.frames.count != subviews.count {
+    let needsMeasure = cache.geometry != geometry || cache.frames.count != subviews.count
+    if needsMeasure {
       measure(subviews, &cache)
+    }
+    if needsMeasure || cache.reportedOrigin != origin, let onFrames {
+      var mapped: [String: CGRect] = [:]
+      mapped.reserveCapacity(subviews.count)
+      for (index, subview) in subviews.enumerated() {
+        if let cardID = subview[FeedCardID.self] {
+          mapped[cardID] = cache.frames[index].offsetBy(dx: origin.x, dy: origin.y)
+        }
+      }
+      cache.reportedOrigin = origin
+      MainActor.assumeIsolated { onFrames(mapped) }
     }
     for (index, subview) in subviews.enumerated() {
       let frame = cache.frames[index]

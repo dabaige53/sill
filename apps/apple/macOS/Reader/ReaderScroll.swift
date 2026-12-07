@@ -11,8 +11,8 @@ import SwiftUI
   var confirmed = false
   var scrolled = false
   var toolsHidden = false
-  /// Drawn by the reader's 2px bar only.
-  var progress: Double = 0
+  /// Updated directly on the CALayer progress bar so scrolling never triggers 120Hz SwiftUI passes.
+  @ObservationIgnored var progress: Double = 0
   /// Active outline section index; observed only by the outline sidebar.
   var activeHeading: Int?
 
@@ -23,8 +23,11 @@ import SwiftUI
 /// Connects a layer's NSScrollView: position, end of text, edge pulls and chrome hiding.
 @MainActor final class ReaderScroll {
   let motion = ReaderMotion()
+  let moving = FeedMoving()
   var inputAllowed: () -> Bool = { true }
   weak var scrollView: NSScrollView?
+  /// Direct CALayer callback for the 2px reading progress bar (zero SwiftUI invalidation).
+  var onProgressBar: ((Double) -> Void)?
   var finishEnabled = false
   /// Space after the end marker (toolbar room and bottom padding).
   var trailing: CGFloat = 0
@@ -85,6 +88,7 @@ import SwiftUI
   private var finishReleased = false
   private var restWork: DispatchWorkItem?
   private var toolsRestWork: DispatchWorkItem?
+  private var toolsRestDeadline: Double = 0
   private var last: CGFloat = 0
   private var down: CGFloat = 0
   private var up: CGFloat = 0
@@ -155,6 +159,8 @@ import SwiftUI
     restWork = nil
     toolsRestWork?.cancel()
     toolsRestWork = nil
+    toolsRestDeadline = 0
+    moving.reset()
   }
 
   private var available: CGFloat {
@@ -170,7 +176,10 @@ import SwiftUI
     let end = document.bounds.height - trailing
     let reached = available <= 2 || offset + visible >= end - AppleMetrics.readEndSlack
     let actual = reached ? 1 : max(0, min(1, offset / max(1, available)))
-    if abs(motion.progress - actual) > 0.001 { motion.progress = actual }
+    if abs(motion.progress - actual) > 0.001 {
+      motion.progress = actual
+      onProgressBar?(actual)
+    }
     progressChanged(actual)
     if reached, available > 2 { report() }
     let scrolled = offset > AppleMetrics.scrolledThreshold
@@ -191,14 +200,17 @@ import SwiftUI
   /// Toolbar and head discs: hide after 28 down, return after 14 up, a 650ms rest or an edge.
   private func tools(offset: CGFloat, atEdge: Bool, nearFinish: Bool) {
     let delta = offset - last
+    if delta != 0 { moving.moved() }
     last = offset
-    toolsRestWork?.cancel()
-    toolsRestWork = nil
     if nearFinish && delta > 0 {
+      toolsRestWork?.cancel()
+      toolsRestWork = nil
       setTools(hidden: true)
       return
     }
     if atEdge {
+      toolsRestWork?.cancel()
+      toolsRestWork = nil
       down = 0
       up = 0
       setTools(hidden: false)
@@ -214,12 +226,35 @@ import SwiftUI
       if up >= AppleMetrics.chromeShowTravel { setTools(hidden: false) }
     }
     if motion.toolsHidden {
-      let work = DispatchWorkItem { [weak self] in
-        MainActor.assumeIsolated { self?.setTools(hidden: false) }
-      }
-      toolsRestWork = work
-      DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.chromeRest, execute: work)
+      toolsRestDeadline = ProcessInfo.processInfo.systemUptime + AppleMetrics.chromeRest
+      if toolsRestWork == nil { scheduleToolsRest() }
+    } else if toolsRestWork != nil {
+      toolsRestWork?.cancel()
+      toolsRestWork = nil
     }
+  }
+
+  private func scheduleToolsRest() {
+    let remaining = toolsRestDeadline - ProcessInfo.processInfo.systemUptime
+    guard remaining > 0.002 else {
+      toolsRestWork = nil
+      setTools(hidden: false)
+      return
+    }
+    let work = DispatchWorkItem { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.toolsRestWork = nil
+        guard self.motion.toolsHidden else { return }
+        if ProcessInfo.processInfo.systemUptime >= self.toolsRestDeadline - 0.002 {
+          self.setTools(hidden: false)
+        } else {
+          self.scheduleToolsRest()
+        }
+      }
+    }
+    toolsRestWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
   }
 
   func setTools(hidden: Bool) {
@@ -233,12 +268,17 @@ import SwiftUI
   /// Trackpad and wheel input at the bottom edge for read-end completion only.
   /// Horizontal scrolling belongs natively to code blocks and embedded media.
   func receive(_ event: NSEvent) -> Bool {
-    guard finishEnabled, available > 2,
-      inputAllowed(), let view = scrollView, let window = view.window, event.window === window,
+    guard inputAllowed(), let view = scrollView, let window = view.window, event.window === window,
       window.attachedSheet == nil,
       view.bounds.contains(view.convert(event.locationInWindow, from: nil))
     else { return false }
     let phase = WheelPhase(event)
+    if phase != .ended && phase != .cancelled
+      && abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) && event.scrollingDeltaY != 0
+    {
+      moving.moved()
+    }
+    guard finishEnabled, available > 2 else { return false }
     if committed {
       // The check waits for the hand: lifting off the trackpad (end or momentum) closes the layer;
       // a mouse wheel lets go when its clicks stop.
@@ -444,7 +484,7 @@ struct ReaderScrollProbe: NSViewRepresentable {
       view.contentView.postsBoundsChangedNotifications = true
       scroll.connected(view)
       observer = NotificationCenter.default.addObserver(
-        forName: NSView.boundsDidChangeNotification, object: view.contentView, queue: .main
+        forName: NSView.boundsDidChangeNotification, object: view.contentView, queue: nil
       ) { [weak self] _ in MainActor.assumeIsolated { self?.scroll?.boundsChanged() } }
       monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
         nonisolated(unsafe) let event = event
