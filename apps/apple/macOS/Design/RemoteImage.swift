@@ -33,7 +33,15 @@ struct RemoteImage<Content: View>: View {
     let request = Request(url: url, pixels: maxPixelSize)
     let visibleArea = viewport
     let alreadyLoaded = loaded == request && phase.image != nil
-    content(loaded == request ? phase : .empty)
+    let displayPhase: AsyncImagePhase =
+      if alreadyLoaded {
+        phase
+      } else if let cached = loader.cachedImage(for: url, maxPixelSize: maxPixelSize) {
+        .success(Image(nsImage: NSImage(cgImage: cached, size: .zero)))
+      } else {
+        loaded == request ? phase : .empty
+      }
+    content(displayPhase)
       .background {
         // Once this image enters the near-viewport zone (or finishes loading), unmount the
         // geometry observer completely so scrolling incurs zero geometry checks per card.

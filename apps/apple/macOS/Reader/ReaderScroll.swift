@@ -98,6 +98,67 @@ import SwiftUI
   private var completionGeneration = 0
   private var dwellGeneration = 0
   private var visibilityObservers: [NSObjectProtocol] = []
+  private var flightMaskLayer: CALayer?
+  private var latestFlightClip: FlightClip?
+
+  struct FlightClip: Equatable {
+    /// Visible portion of the sheet in `content`'s own top-left coordinate space (`0...target.size`).
+    let visibleInContent: CGRect
+    /// Origin of `scrollView` inside `content`'s top-left coordinate space.
+    let scrollOriginInContent: CGPoint
+    let targetSize: CGSize
+    let radius: CGFloat
+    let opacity: Double
+  }
+
+  /// Clips and fades the enclosing AppKit `NSScrollView` (including `MarkdownNSTextView`) to match
+  /// `CardFlightSurface` during open, close and resize animations; clears the mask at rest so
+  /// normal scrolling pays zero masking cost.
+  func updateFlightClip(_ clip: FlightClip) {
+    latestFlightClip = clip
+    applyFlightClip(clip)
+  }
+
+  private func applyFlightClip(_ clip: FlightClip) {
+    guard let scrollView else { return }
+    scrollView.wantsLayer = true
+    guard let layer = scrollView.layer else { return }
+    let resting =
+      clip.opacity >= 0.999
+      && abs(clip.visibleInContent.minX) < 0.5
+      && abs(clip.visibleInContent.minY) < 0.5
+      && abs(clip.visibleInContent.width - clip.targetSize.width) < 0.5
+      && abs(clip.visibleInContent.height - clip.targetSize.height) < 0.5
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    if resting {
+      if layer.mask != nil { layer.mask = nil }
+      if abs(scrollView.alphaValue - 1) > 0.001 { scrollView.alphaValue = 1 }
+    } else {
+      scrollView.alphaValue = CGFloat(max(0, min(1, clip.opacity)))
+      let localX = clip.visibleInContent.minX - clip.scrollOriginInContent.x
+      let localYTop = clip.visibleInContent.minY - clip.scrollOriginInContent.y
+      let maskY =
+        layer.isGeometryFlipped
+        ? localYTop
+        : scrollView.bounds.height - (localYTop + clip.visibleInContent.height)
+      let mask =
+        flightMaskLayer
+        ?? {
+          let created = CALayer()
+          created.backgroundColor = NSColor.black.cgColor
+          created.cornerCurve = .continuous
+          flightMaskLayer = created
+          return created
+        }()
+      mask.frame = CGRect(
+        x: localX, y: maskY,
+        width: clip.visibleInContent.width, height: clip.visibleInContent.height)
+      mask.cornerRadius = clip.radius
+      if layer.mask !== mask { layer.mask = mask }
+    }
+    CATransaction.commit()
+  }
 
   func interruptDwell() {
     dwellGeneration += 1
@@ -125,6 +186,7 @@ import SwiftUI
     let offset = initialProgress.map { CGFloat($0) * max(0, available) } ?? initialOffset
     view.contentView.scroll(to: NSPoint(x: 0, y: offset))
     view.reflectScrolledClipView(view.contentView)
+    if let latestFlightClip { applyFlightClip(latestFlightClip) }
     boundsChanged()
     // Short text has nothing to scroll: an uninterrupted visible dwell counts as reading it.
     scheduleDwell()
@@ -161,6 +223,10 @@ import SwiftUI
     toolsRestWork = nil
     toolsRestDeadline = 0
     moving.reset()
+    scrollView?.layer?.mask = nil
+    scrollView?.alphaValue = 1
+    flightMaskLayer = nil
+    latestFlightClip = nil
   }
 
   private var available: CGFloat {
@@ -476,7 +542,11 @@ struct ReaderScrollProbe: NSViewRepresentable {
         disconnect()
         return
       }
-      DispatchQueue.main.async { [weak self] in self?.connect() }
+      if enclosingScrollView != nil {
+        connect()
+      } else {
+        DispatchQueue.main.async { [weak self] in self?.connect() }
+      }
     }
 
     private func connect() {

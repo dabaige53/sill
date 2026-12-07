@@ -305,4 +305,32 @@ import Testing
     reader.feedOriginProvider = { CGPoint(x: 0, y: -120) }
     #expect(reader.cardFrame(for: "c1") == CGRect(x: 40, y: 80, width: 300, height: 180))
   }
+
+  // @wu-test type=behavior | scope=ReaderScroll AppKit flight clip | protects=Keep AppKit scrollView and MarkdownNSTextView clipped and faded during flight and remove mask at rest
+  @Test func readerScrollClipsAppKitLayerOnlyDuringFlight() {
+    let view = NSScrollView(frame: NSRect(x: 0, y: 0, width: 700, height: 800))
+    view.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 700, height: 2000))
+    let scroll = ReaderScroll()
+    scroll.connected(view)
+    scroll.updateFlightClip(
+      ReaderScroll.FlightClip(
+        visibleInContent: CGRect(x: 0, y: 0, width: 300, height: 220),
+        scrollOriginInContent: .zero,
+        targetSize: CGSize(width: 700, height: 800),
+        radius: 16,
+        opacity: 0.4))
+    #expect(view.layer?.mask != nil)
+    #expect(view.layer?.mask?.frame.size == CGSize(width: 300, height: 220))
+    #expect(abs(view.alphaValue - 0.4) < 0.01)
+    scroll.updateFlightClip(
+      ReaderScroll.FlightClip(
+        visibleInContent: CGRect(x: 0, y: 0, width: 700, height: 800),
+        scrollOriginInContent: .zero,
+        targetSize: CGSize(width: 700, height: 800),
+        radius: 16,
+        opacity: 1))
+    #expect(view.layer?.mask == nil)
+    #expect(abs(view.alphaValue - 1) < 0.01)
+    scroll.disconnect()
+  }
 }

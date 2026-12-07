@@ -36,8 +36,22 @@ import UniformTypeIdentifiers
     responses.setCacheControl("no-cache")
     let cached = try await loader.image(url, maxPixelSize: 80)
     loader.clear()
+    #expect(loader.cachedImage(for: url, maxPixelSize: 80) == nil)
     let afterExit = try await loader.image(url, maxPixelSize: 80)
     #expect(cached !== afterExit)
+    #expect(loader.cachedImage(for: url, maxPixelSize: 80) != nil)
+  }
+
+  // @wu-test type=behavior | scope=RemoteImageLoader synchronous cache | protects=Serve already-decoded cover pixels on frame 0 without retaining no-store images
+  @Test func synchronousCacheReturnsCoverFallbackForReadingSizeAndRespectsNoStore() async throws {
+    let responses = ImageResponses(data: try png(width: 200, height: 100), cacheControl: "no-store")
+    let loader = make(responses)
+    defer { loader.clear() }
+    _ = try await loader.image(url, maxPixelSize: RemoteImageLoader.coverPixels)
+    #expect(loader.cachedImage(for: url, maxPixelSize: RemoteImageLoader.readingPixels) == nil)
+    responses.setCacheControl("no-cache")
+    _ = try await loader.image(url, maxPixelSize: RemoteImageLoader.coverPixels)
+    #expect(loader.cachedImage(for: url, maxPixelSize: RemoteImageLoader.readingPixels) != nil)
   }
 
   // @wu-test type=behavior | scope=Shared image transfers | protects=Coalesce duplicate URLs and keep a download alive when another visible image still needs it

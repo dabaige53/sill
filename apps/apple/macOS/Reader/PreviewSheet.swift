@@ -171,7 +171,8 @@ struct PreviewSheet: View {
       // Close, fullscreen and the toolbar belong to the surface that grows out of the card.
       .modifier(
         CardGeometryDestination(
-          id: card.id, target: target, ready: layer.full || contentHeight > 0)
+          id: card.id, target: target, ready: layer.full || contentHeight > 0,
+          scroll: scroll, scrollOrigin: scrollOrigin(for: width), outlineShift: outlineShift)
       )
 
     }
@@ -192,6 +193,31 @@ struct PreviewSheet: View {
 
   /// The discs sit over the source row, so the title keeps the whole width.
   private var discRoom: CGFloat { expandable ? AppleMetrics.space92 : AppleMetrics.space48 }
+
+  private var showsOutlineInFull: Bool {
+    card.kind == .article && !card.markdown.headings.isEmpty
+      && size.width >= AppleMetrics.readerColumnsBreakpoint
+  }
+
+  private var outlineShift: CGFloat {
+    showsOutlineInFull ? (AppleMetrics.readerOutlineWidth + AppleMetrics.space64) / 2 : 0
+  }
+
+  /// Origin of the reader's `NSScrollView` inside `ReaderPage` so the flight clip mask aligns
+  /// pixel-for-pixel with `CardFlightSurface` in both preview and fullscreen modes.
+  private func scrollOrigin(for surfaceWidth: CGFloat) -> CGPoint {
+    guard layer.full else { return .zero }
+    let top = expandedWorkspace ? AppleMetrics.space64 : AppleMetrics.space88
+    let padX = card.kind == .article ? AppleMetrics.space32 : AppleMetrics.space30
+    let inner = max(0, surfaceWidth - 2 * padX)
+    guard card.kind == .article else { return CGPoint(x: padX, y: top) }
+    let outlineFootprint =
+      showsOutlineInFull ? AppleMetrics.readerOutlineWidth + AppleMetrics.space64 : 0
+    let maxColumn = min(workspace.preferences.readerWidth.width, AppleMetrics.readerColumn)
+    let columnWidth = min(maxColumn, max(0, inner - outlineFootprint))
+    let groupWidth = columnWidth + outlineFootprint
+    return CGPoint(x: padX + max(0, (inner - groupWidth) / 2), y: top)
+  }
 
   private func configure() {
     scroll.initialOffset = reader.positions[layer.id] ?? 0

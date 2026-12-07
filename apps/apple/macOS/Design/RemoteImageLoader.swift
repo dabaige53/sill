@@ -32,6 +32,8 @@ import SillKit
   private let session: URLSession
   private let transport: RemoteImageTransport
   private let decoded = NSCache<NSString, Bitmap>()
+  /// Retain-eligible bitmaps indexed by URL for synchronous frame-0 display while HTTP revalidates.
+  private let recentByURL = NSCache<NSString, Bitmap>()
   private var transfers: [URL: Transfer] = [:]
   private var decoding: [String: Task<Bitmap, any Error>] = [:]
   private var generation = 0
@@ -52,6 +54,23 @@ import SillKit
     self.transport = transport
     session = URLSession(configuration: configuration, delegate: transport, delegateQueue: nil)
     decoded.totalCostLimit = 64 * 1024 * 1024
+    recentByURL.totalCostLimit = 64 * 1024 * 1024
+  }
+
+  /// Synchronous memory lookup for already-decoded retainable images (exact size or cover fallback)
+  /// so opening a card or resizing preview/fullscreen never flashes a blank placeholder frame.
+  func cachedImage(for url: URL, maxPixelSize: Int) -> CGImage? {
+    let pixels = max(1, min(maxPixelSize, Self.readingPixels))
+    if let exact = recentByURL.object(forKey: "\(url.absoluteString):\(pixels)" as NSString) {
+      return exact.image
+    }
+    if pixels != Self.coverPixels,
+      let fallback = recentByURL.object(
+        forKey: "\(url.absoluteString):\(Self.coverPixels)" as NSString)
+    {
+      return fallback.image
+    }
+    return nil
   }
 
   deinit { session.invalidateAndCancel() }
@@ -89,11 +108,16 @@ import SillKit
 
     let pixels = max(1, min(maxPixelSize, Self.readingPixels))
     let key = "\(payload.digest):\(pixels)"
-    if payload.retain, let bitmap = decoded.object(forKey: key as NSString) { return bitmap }
+    let urlKey = "\(url.absoluteString):\(pixels)" as NSString
+    if payload.retain, let bitmap = decoded.object(forKey: key as NSString) {
+      recentByURL.setObject(bitmap, forKey: urlKey, cost: bitmap.cost)
+      return bitmap
+    }
     if let task = decoding[key] {
       let bitmap = try await task.value
       try Task.checkCancellation()
       guard epoch == generation else { throw CancellationError() }
+      if payload.retain { recentByURL.setObject(bitmap, forKey: urlKey, cost: bitmap.cost) }
       return bitmap
     }
     let decode = Task.detached(priority: .userInitiated) {
@@ -103,7 +127,10 @@ import SillKit
     defer { if epoch == generation { decoding[key] = nil } }
     let bitmap = try await decode.value
     guard epoch == generation else { throw CancellationError() }
-    if payload.retain { decoded.setObject(bitmap, forKey: key as NSString, cost: bitmap.cost) }
+    if payload.retain {
+      decoded.setObject(bitmap, forKey: key as NSString, cost: bitmap.cost)
+      recentByURL.setObject(bitmap, forKey: urlKey, cost: bitmap.cost)
+    }
     try Task.checkCancellation()
     return bitmap
   }
@@ -116,6 +143,7 @@ import SillKit
     transfers.removeAll()
     decoding.removeAll()
     decoded.removeAllObjects()
+    recentByURL.removeAllObjects()
     session.configuration.urlCache?.removeAllCachedResponses()
   }
 

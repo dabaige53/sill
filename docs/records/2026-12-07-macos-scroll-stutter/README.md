@@ -57,4 +57,20 @@
 - 定向测试：`swift test --package-path apps/apple --filter "MotionFlowTests|WorkspaceTests"` 通过（`MotionFlowTests` 与 `WorkspaceTests` 共 40 项，含新增的 `readerScrollPushesProgressToLayerCallbackAndPausesHover`、`readerCardFrameUsesOnDemandFeedOriginProvider`）。
 - 静态与结构检查：修改涉及的 15 个 Swift 文件通过 `swift format lint --strict`；仓库通过 `npm run files:check`。
 - 未覆盖范围：未执行完整测试套件，未在真机安装新 DMG 实测滚动帧率与 CPU。
-- 下一步：用户确认后打包发布新版本并在真机同场景录一次性能追踪对比 CPU 占比与主观跟手度；若仍有掉帧，用 `scripts/performance-macos.ts manual --pid <PID> --template "Time Profiler"` 挂载真机抓调用栈，重点区分进程主线程与 WindowServer 材质/玻璃合成开销。
+
+## 1.2.50 真机录屏复查与动画修复（2026-12-07）
+
+安装 `1.2.50` 后的 60fps 真机录屏（21.98s，临时抽帧分析未入库）发现 4 处过渡动画与封面闪烁问题：
+
+1. **打开/关闭飞行期间 `MarkdownNSTextView` 白色正文溢出卡片框**：`MarkdownNSTextView` 为 AppKit `NSView`，不受 SwiftUI `.clipShape` / `.opacity` 裁切控制；在 `1.2.50` 开启 `drawsBackground = true` 后，缩回卡片时实心白底正文直接探出卡片压在邻居卡片上。
+2. **放大/缩小交接时封面图闪纯灰**：[ReaderContent.swift](../../../apps/apple/macOS/Reader/ReaderContent.swift) 的 `articleCover` 及外层 `if page` 分支在切换全屏时销毁并重建 `RemoteImage`，且 [RemoteImageLoader.swift](../../../apps/apple/macOS/Design/RemoteImageLoader.swift) 缺少按 URL 同步读取已解码缓存的入口。
+3. **带目录文章放大首帧左侧标题裁切、缩小时横向跳变**：全屏出现右侧目录后正文整体左移 142pt，[ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift) `CardFlightSurface` 未做水平过渡补偿。
+4. **全屏直接关闭回落时露出左白边并裁掉标题左半边**：全屏页关闭时正文淡出过慢，窗口缩至卡片宽度时把左侧全屏留白裁进卡片。
+
+处理情况：
+
+- [ReaderScroll.swift](../../../apps/apple/macOS/Reader/ReaderScroll.swift) 增加 `updateFlightClip(_:)`，在飞行动画期间直接给 `NSScrollView` 的 `CALayer` 设置与 `CardFlightSurface` 同步的硬件 `mask`（无 1 帧滞后）和 `alphaValue`，静止后移除 `mask` 保持滚动零开销；`ReaderScrollProbe` 在窗口已挂载时同步连接。
+- [ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift) 与 [PreviewSheet.swift](../../../apps/apple/macOS/Reader/PreviewSheet.swift) 接入飞行裁切同步、带目录文章放大缩小的 `outlineShift` 水平插值补偿，以及全屏直接关闭时提前淡出正文。
+- [ReaderContent.swift](../../../apps/apple/macOS/Reader/ReaderContent.swift) 将 `articleCover` 与其边距合并为单一视图分支以保留 `RemoteImage` 身份；[RemoteImageLoader.swift](../../../apps/apple/macOS/Design/RemoteImageLoader.swift) 与 [RemoteImage.swift](../../../apps/apple/macOS/Design/RemoteImage.swift) 为允许缓存（非 `no-store`）的图片增加同步首帧兜底（含封面分辨率回退，退出账号同步清空）。
+- 补充回归测试 `MotionFlowTests.readerScrollClipsAppKitLayerOnlyDuringFlight` 与 `RemoteImageLoaderTests.synchronousCacheReturnsCoverFallbackForReadingSizeAndRespectsNoStore`。
+- 下一步：用户确认后发布 `v1.2.51` 新 DMG 在真机复验过渡动画与滚动手感。

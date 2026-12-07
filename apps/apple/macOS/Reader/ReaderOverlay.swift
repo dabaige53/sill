@@ -178,6 +178,9 @@ struct CardGeometryDestination: ViewModifier {
   let id: String
   let target: CGRect
   var ready = true
+  var scroll: ReaderScroll? = nil
+  var scrollOrigin: CGPoint = .zero
+  var outlineShift: CGFloat = 0
   @Environment(Reader.self) private var reader
   @Environment(Workspace.self) private var workspace
   @Environment(Feed.self) private var feed
@@ -192,6 +195,12 @@ struct CardGeometryDestination: ViewModifier {
     let source =
       reader.matching && reader.matchedCard == id
       ? reader.matchedFrame?.offsetBy(dx: -origin.x, dy: -origin.y) : nil
+    let targetRadius = reader.top?.full == true ? 0 : AppleMetrics.sheetRadius
+    let sourceRadius = resize?.radius ?? CGFloat(AppleMetrics.cardRadius)
+    let resizeShiftX: CGFloat =
+      resize == nil
+      ? 0
+      : (targetRadius == 0 ? outlineShift : sourceRadius == 0 ? -outlineShift : 0)
     content
       .modifier(
         CardFlightSurface(
@@ -200,11 +209,21 @@ struct CardGeometryDestination: ViewModifier {
           progress: resize != nil
             ? (reader.resizeShown ? 1 : 0) : (source != nil && !reader.shown ? 0 : 1),
           stationaryContent: resize != nil,
+          resizeShiftX: resizeShiftX,
           sourceFaded: resize == nil && source != nil && faded,
-          targetRadius: reader.top?.full == true ? 0 : AppleMetrics.sheetRadius,
-          sourceRadius: resize?.radius ?? CGFloat(AppleMetrics.cardRadius),
+          targetRadius: targetRadius,
+          sourceRadius: sourceRadius,
           frameChanged: { frame, radius in
             reader.surfaces[id] = Reader.Surface(frame: frame, radius: radius)
+          },
+          clipChanged: { visibleInContent, radius, opacity in
+            scroll?.updateFlightClip(
+              ReaderScroll.FlightClip(
+                visibleInContent: visibleInContent,
+                scrollOriginInContent: scrollOrigin,
+                targetSize: target.size,
+                radius: radius,
+                opacity: opacity))
           })
       )
       .opacity(ready || reader.shown ? 1 : 0)
@@ -279,10 +298,12 @@ struct CardFlightSurface: AnimatableModifier {
   let target: CGRect
   nonisolated var progress: CGFloat
   var stationaryContent = false
+  var resizeShiftX: CGFloat = 0
   var sourceFaded = false
   var targetRadius: CGFloat
   var sourceRadius: CGFloat = AppleMetrics.cardRadius
   var frameChanged: (CGRect, CGFloat) -> Void = { _, _ in }
+  var clipChanged: (CGRect, CGFloat, Double) -> Void = { _, _, _ in }
   nonisolated var animatableData: CGFloat {
     get { progress }
     set { progress = newValue }
@@ -297,9 +318,13 @@ struct CardFlightSurface: AnimatableModifier {
   }
 
   /// The detail text stays drawn until the frame is nearly the card's size, so the part of the
-  /// frame below the card face never shows an empty sheet while it closes.
-  static func contentOpacity(_ progress: CGFloat) -> Double {
-    let value = min(1, max(0, progress / AppleMetrics.cardBlendStart))
+  /// frame below the card face never shows an empty sheet while it closes. When closing directly
+  /// from fullscreen, fade content earlier before the shrinking frame clips fullscreen side margins.
+  static func contentOpacity(_ progress: CGFloat, fullscreen: Bool = false) -> Double {
+    let value: CGFloat =
+      fullscreen
+      ? min(1, max(0, (progress - 0.5) / 0.35))
+      : min(1, max(0, progress / AppleMetrics.cardBlendStart))
     return Double(value * value * (3 - 2 * value))
   }
 
@@ -319,6 +344,15 @@ struct CardFlightSurface: AnimatableModifier {
     let lift = Double(min(1, max(0, progress)))
     let radius = sourceRadius + (targetRadius - sourceRadius) * lift
     let restingFull = lift >= 0.999 && targetRadius == 0 && !stationaryContent
+    let contentAlpha = id == nil ? 1 : Self.contentOpacity(progress, fullscreen: targetRadius == 0)
+    let shiftX =
+      stationaryContent
+      ? (target.minX - rect.minX) + (1 - progress) * resizeShiftX
+      : 0
+    let shiftY = stationaryContent ? target.minY - rect.minY : 0
+    let visibleInContent = CGRect(
+      x: -shiftX, y: -shiftY, width: rect.width, height: rect.height)
+    let _ = clipChanged(visibleInContent, radius, contentAlpha)
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     ZStack(alignment: .topLeading) {
       // The card's own fill and shadow turn into the sheet's as it lifts, so nothing swaps at
@@ -341,10 +375,8 @@ struct CardFlightSurface: AnimatableModifier {
         }
         content
           .frame(width: target.width, height: target.height, alignment: .topLeading)
-          .opacity(id == nil ? 1 : Self.contentOpacity(progress))
-          .offset(
-            x: stationaryContent ? target.minX - rect.minX : 0,
-            y: stationaryContent ? target.minY - rect.minY : 0)
+          .opacity(contentAlpha)
+          .offset(x: shiftX, y: shiftY)
         if let id, blend < 0.999 {
           CardTransitionFace(id: id)
             .frame(width: source.width, height: source.height, alignment: .topLeading)

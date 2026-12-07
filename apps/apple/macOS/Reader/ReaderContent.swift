@@ -66,12 +66,9 @@ struct ReaderContent: View {
         if card.cover != nil,
           recipe.body.contains(where: { $0.name == "cover" && $0.string("preview") == "hoist" })
         {
-          if page {
-            articleCover
-          } else {
-            articleCover.padding(.horizontal, -AppleMetrics.articleGutter + AppleMetrics.space8)
-              .padding(.top, -AppleMetrics.space16)
-          }
+          articleCover
+            .padding(.horizontal, page ? 0 : -AppleMetrics.articleGutter + AppleMetrics.space8)
+            .padding(.top, page ? 0 : -AppleMetrics.space16)
         }
         head
         // Info rows (facts, time and place, people) lead; the summary follows them, then the body.
@@ -391,20 +388,15 @@ struct ReaderContent: View {
   }
 
   /// The preview keeps a fixed band; expanded, the cover spans the column at `readerCoverRatio`.
-  @ViewBuilder private var articleCover: some View {
-    if page {
-      Color.clear
-        .aspectRatio(AppleMetrics.readerCoverRatio, contentMode: .fit)
-        .frame(maxWidth: .infinity)
-        .overlay { CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels) }
-        .clipShape(RoundedRectangle(cornerRadius: AppleMetrics.previewCoverRadius))
-    } else {
-      CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels)
-        .frame(height: AppleMetrics.space220)
-        .frame(maxWidth: .infinity)
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: AppleMetrics.previewCoverRadius))
-    }
+  /// Keeping one structural branch preserves `RemoteImage` state across preview/fullscreen resize.
+  private var articleCover: some View {
+    Color.clear
+      .frame(maxWidth: .infinity)
+      .frame(height: page ? nil : AppleMetrics.space220)
+      .aspectRatio(page ? AppleMetrics.readerCoverRatio : nil, contentMode: .fit)
+      .overlay { CoverImage(name: card.cover, maxPixelSize: RemoteImageLoader.readingPixels) }
+      .clipped()
+      .clipShape(RoundedRectangle(cornerRadius: AppleMetrics.previewCoverRadius))
   }
 
   private var related: some View {
