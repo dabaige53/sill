@@ -14,13 +14,15 @@ import SillKit
   private(set) var location: CGPoint = .zero
   /// Whether the pile has moved far enough to be drawn.
   private(set) var moved = false
+  @ObservationIgnored private(set) var hadSelection = false
   @ObservationIgnored private(set) var ids: [String] = []
   @ObservationIgnored private var start: CGPoint = .zero
   /// The AI box, in window coordinates; set by the box itself.
   @ObservationIgnored var target: CGRect = .null
 
-  func begin(_ ids: [String], at point: CGPoint) {
+  func begin(_ ids: [String], at point: CGPoint, hadSelection: Bool = true) {
     self.ids = ids
+    self.hadSelection = hadSelection
     start = point
     location = point
     moved = false

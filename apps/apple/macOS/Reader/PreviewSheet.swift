@@ -172,7 +172,6 @@ struct PreviewSheet: View {
     }
     .padding(.top, target.minY)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .modifier(ReaderSurfaceOffset(motion: scroll.motion))
     .onAppear { configure() }
     .onChange(of: layer.full) {
       scroll.cancelGesture()

@@ -7,11 +7,11 @@ import SwiftUI
 struct FeedView: View {
   let geometry: ColumnGeometry
   let scroll: FeedScroll
-  @State private var mousePull: Bool?
   let topInset: CGFloat
   @Environment(Workspace.self) private var workspace
   @Environment(Feed.self) private var feed
   @Environment(Selection.self) private var selection
+  @Environment(Reader.self) private var reader
 
   var body: some View {
     let preferences = workspace.preferences
@@ -51,36 +51,11 @@ struct FeedView: View {
         Color.clear.frame(height: AppleMetrics.feedBottom)
       }
       .frame(maxWidth: .infinity)
-      .background {
-        // Only empty feed space owns this gesture; cards and controls keep their own input.
-        Color.clear.contentShape(Rectangle())
-          .gesture(
-            DragGesture(minimumDistance: 4, coordinateSpace: .named("card-workspace"))
-              .onChanged { value in
-                if mousePull == nil {
-                  mousePull =
-                    scroll.refreshAllowed() && scroll.offset <= 0
-                    && value.translation.height > abs(value.translation.width)
-                }
-                guard mousePull == true else { return }
-                guard scroll.refreshAllowed(), scroll.offset <= 0,
-                  value.translation.height >= -4,
-                  abs(value.translation.width) <= max(12, value.translation.height)
-                else {
-                  scroll.refresh.release(cancelled: true)
-                  mousePull = false
-                  return
-                }
-                scroll.chrome.show()
-                scroll.refresh.drag(value.translation.height)
-              }
-              .onEnded { _ in
-                if mousePull == true {
-                  scroll.refresh.release(cancelled: !scroll.refreshAllowed())
-                }
-                mousePull = nil
-              }
-          )
+      .coordinateSpace(name: "feed-content")
+      .onGeometryChange(for: CGPoint.self) {
+        $0.frame(in: .named("card-workspace")).origin
+      } action: {
+        reader.feedContentOrigin = $0
       }
       .background(
         ScrollProbe(
@@ -90,10 +65,6 @@ struct FeedView: View {
       .modifier(FeedPullOffset(refresh: scroll.refresh))
     }
     .scrollIndicators(.hidden)
-    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
-      if mousePull == true { scroll.refresh.release(cancelled: true) }
-      mousePull = nil
-    }
   }
 
   /// Browsing only, after the last page, and only with something on the shelf.
@@ -129,6 +100,7 @@ private struct FeedEntryView: View {
   @Environment(Workspace.self) private var workspace
   @Environment(Feed.self) private var feed
   @Environment(Selection.self) private var selection
+  @Environment(Reader.self) private var reader
 
   var body: some View {
     switch entry {

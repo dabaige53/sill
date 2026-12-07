@@ -7,14 +7,17 @@ import type { AppController } from "./app.ts";
 const originalDots = new Map<HTMLElement, Node[]>();
 const READ_STATES = ["is-read", "is-ended", "is-complete"];
 
+function readStates(node: HTMLElement) {
+	return READ_STATES.filter((name) => node.classList.contains(name)).join(" ");
+}
+
 function readSurface(node: HTMLElement) {
 	const style = getComputedStyle(node);
 	return {
-		states: READ_STATES.filter((name) => node.classList.contains(name)).join(" "),
+		states: readStates(node),
 		frame: {
 			backgroundColor: style.backgroundColor,
 			borderColor: style.borderColor,
-			boxShadow: style.boxShadow,
 		},
 	};
 }
@@ -26,12 +29,11 @@ export function settleReadColors(root: ParentNode, change: () => void) {
 	change();
 	for (const node of cards()) {
 		const old = before.get(node.dataset.card);
-		if (!old) continue;
+		if (!old || old.states === readStates(node)) continue;
 		const next = readSurface(node);
-		if (old.states !== next.states)
-			MotionEngine.animate(node, [old.frame, next.frame], {
-				duration: MotionEngine.time("dur-read"),
-			});
+		MotionEngine.animate(node, [old.frame, next.frame], {
+			duration: MotionEngine.time("dur-read"),
+		});
 	}
 }
 

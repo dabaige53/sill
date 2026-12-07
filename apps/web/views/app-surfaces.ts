@@ -4,7 +4,7 @@ import { Store } from "../data/store.ts";
 import { MotionEngine } from "../interactions/motion.ts";
 import { closePhoneDrawer, configurePhoneDrawer } from "../interactions/phone-drawer.tsx";
 import { resetPhoneSearch } from "../interactions/phone-search-motion.ts";
-import { flushReadingRefresh, flushReadingRefreshLater } from "../interactions/reading-feedback.ts";
+import { flushReadingRefreshLater } from "../interactions/reading-feedback.ts";
 import { markOpenPage } from "../interactions/status-bar.ts";
 import type { AppController } from "./app.ts";
 import { flushReadingProgress } from "./app-panels.ts";
@@ -217,13 +217,7 @@ export const appSurfacesMethods = {
 			animate &&
 			(!this.isPage(this.modalKind) || ["reader", "lightbox"].includes(this.modalKind))
 		) {
-			// A desktop detail returns into its card, so the card takes its read colour now. A phone
-			// sheet slides away instead; the feed redraws only once it has gone.
-			if (
-				!matchMedia("(max-width:650px)").matches &&
-				["preview", "reader"].includes(this.modalKind)
-			)
-				flushReadingRefresh(this);
+			// Defer feed redraw until after the close transition finishes so frame 0 never stutters.
 			const token = this.modalToken,
 				sheet = MotionEngine.surface(this.dialog),
 				opacity = getComputedStyle(sheet).opacity;
@@ -253,15 +247,6 @@ export const appSurfacesMethods = {
 			const carried = destination
 				? MotionEngine.carryCapsule(this.dialog, sheet, transform, destination, false)
 				: null;
-			const sourceNode = MotionEngine.matchedSources.get(this.dialog)?.source as
-				| HTMLElement
-				| undefined;
-			const radius =
-				face && sourceNode ? parseFloat(getComputedStyle(sourceNode).borderTopLeftRadius) || 0 : 0;
-			const targetRect = sheet.getBoundingClientRect();
-			const endRadius = returning
-				? `${(radius * targetRect.width) / returning.width}px / ${(radius * targetRect.height) / returning.height}px`
-				: "";
 			this.sheetLeaving = true;
 			this.dialog.inert = true;
 			// The bars come back with the card, from its first frame and on the same spring.
@@ -279,14 +264,9 @@ export const appSurfacesMethods = {
 			const animation = MotionEngine.animate(
 				sheet,
 				[
-					destination
-						? { transform, ...(face ? { borderRadius: getComputedStyle(sheet).borderRadius } : {}) }
-						: phoneSheet
-							? { transform }
-							: { opacity, transform },
+					destination ? { transform } : phoneSheet ? { transform } : { opacity, transform },
 					{
 						...(destination || phoneSheet ? {} : { opacity: 0 }),
-						...(face ? { borderRadius: endRadius } : {}),
 						transform: destination || (phoneSheet ? "translateY(100%)" : "translateY(10px)"),
 					},
 				],

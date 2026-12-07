@@ -66,6 +66,10 @@ struct CardModel: Identifiable, Equatable, Sendable {
   let publishedAt: String?
   /// The local day of `publishedAt`.
   let publishedDay: Date?
+  /// True when `publishedAt` included a clock time (longer than bare YYYY-MM-DD).
+  let hasPublishedTime: Bool
+  /// Pre-formatted fallback date label when the card has no publication date.
+  let addedDateLabel: String
   /// The day an article belongs to: published, else the card's own time.
   let articleDate: Date?
   /// Lowercased title, summary, source and body for search (Web `matches`, without state fields).
@@ -79,17 +83,18 @@ struct CardModel: Identifiable, Equatable, Sendable {
   var isCapture: Bool { kind == .note && sourceKind == "capture" && !isQuote }
   var cover: String? { images.first }
   var hasCover: Bool { (cover != nil && (kind == .article || kind == .media)) || kind == .photo }
-  var publicationDate: String? { publishedAt.flatMap { Format.publication($0) } }
+  var publicationDate: String? { publishedDay.map { Format.shortDay($0) } }
   var displayDate: String {
-    if let publishedAt, let label = Format.publication(publishedAt, includeTime: kind == .mail) {
-      return label
+    if let publishedDay {
+      let day = Format.shortDay(publishedDay)
+      return kind == .mail && hasPublishedTime
+        ? "\(day) \(Format.time(Format.milliseconds(publishedDay)))" : day
     }
-    guard addedTime > 0 else { return "" }
-    return Format.dateLabel(addedTime)
+    return addedDateLabel
   }
   /// The date is the time the card entered Sill, not a date from the content (Web `cardDateSource`).
   var displayDateIsAdded: Bool {
-    !displayDate.isEmpty && publishedAt.flatMap { Format.publication($0) } == nil
+    publishedDay == nil && !addedDateLabel.isEmpty
   }
   /// Source names plus reading time (Web `sourceLine`).
   var sourceLine: String { sourceLine(day: nil, now: .now) }
@@ -125,9 +130,10 @@ struct CardModel: Identifiable, Equatable, Sendable {
     sources = (value.sources ?? []).map { Source(name: $0.name, kind: $0.kind) }
     sourceName = sources.map(\.name).joined(separator: " · ")
     sourceKind = sources.first?.kind ?? "local"
-    let minutes = Self.readingMinutes(body.joined(separator: "\n"))
+    let minutes =
+      Self.readingKinds.contains(kind) ? Self.readingMinutes(body.joined(separator: "\n")) : 0
     readingTime =
-      Self.readingKinds.contains(kind) && minutes > 0
+      minutes > 0
       ? "\(Copy.text("web.metadata.readingFull")) \(minutes) \(Copy.text("web.metadata.readingSuffix"))"
       : ""
     tags = value.tags ?? []
@@ -167,6 +173,8 @@ struct CardModel: Identifiable, Equatable, Sendable {
     }
     publishedAt = value.publishedAt
     publishedDay = value.publishedAt.flatMap(Format.localDay)
+    hasPublishedTime = (value.publishedAt?.count ?? 0) > 10
+    addedDateLabel = addedTime > 0 ? Format.dateLabel(addedTime) : ""
     articleDate = publishedDay ?? (time > 0 ? Format.date(time) : nil)
     searchText = ([title, summary, sourceName] + body).joined(separator: " ").lowercased()
     self.raw = raw

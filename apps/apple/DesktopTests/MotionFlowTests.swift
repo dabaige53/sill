@@ -65,19 +65,16 @@ import Testing
     scroll.disconnect()
   }
 
-  // @wu-test type=behavior | scope=Reader dismissal animation | protects=Keep text aligned while the reader dismisses | debt=impl-detail
-  @Test func dismissalMovesSurfaceAndDimsWithoutMovingTextTwice() {
+  // @wu-test type=behavior | scope=Reader surface motion | protects=Keep the reader backdrop stable and move content only for bottom finish pull
+  @Test func readerMotionKeepsBackdropStableAndOffsetsOnlyForFinish() {
     let motion = ReaderMotion()
-    motion.surfaceWidth = 800
     #expect(motion.dimOpacity == 1)
-    motion.dismiss = AppleMetrics.gestureDismissDistance / 2
-    #expect(abs(motion.dimOpacity - 0.65) < 0.001)
     #expect(motion.contentOffset == 0)
-    motion.swipe = 800 * AppleMetrics.motionDeckTravel
-    #expect(abs(motion.dimOpacity - 0.3) < 0.001)
-    motion.dismiss = 0
-    motion.swipe = 0
+    motion.finish = AppleMetrics.gestureFinishDistance
+    #expect(motion.contentOffset < 0)
     #expect(motion.dimOpacity == 1)
+    motion.finish = 0
+    #expect(motion.contentOffset == 0)
   }
 
   // @wu-test type=behavior | scope=Feed refresh gesture | protects=Continue a new pull from the visible position and show failure | debt=flaky,impl-detail

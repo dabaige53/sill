@@ -356,7 +356,7 @@ test("desktop pull fades from the release position; phone keeps its downward sli
 			f.gestures.exitSurface(sheet, () => f.app.closeModal());
 			const exit = animations.at(-1);
 			assert.match(exit.frames[0].transform, /translateY\(140px\)/);
-			assert.equal(exit.options.duration, phone ? 260 : 220);
+			assert.equal(exit.options.duration, phone ? 260 : 170);
 			if (!phone) {
 				assert.match(exit.frames[1].transform, /translateY\(150px\)/);
 				assert.equal(exit.frames[1].opacity, 0);

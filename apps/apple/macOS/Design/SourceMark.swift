@@ -1,9 +1,12 @@
 import SillKit
 import SwiftUI
+import os
 
 struct SourceBrand: Decodable, Sendable {
   let names: [String]
   let kinds: [String]
+  private let lowerNames: [String]
+  private let lowerKinds: Set<String>
   /// Parsed once on load: hit testing asks a shape for its path on every scroll frame.
   let path: Path
 
@@ -13,6 +16,8 @@ struct SourceBrand: Decodable, Sendable {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     names = try container.decode([String].self, forKey: .names)
     kinds = try container.decode([String].self, forKey: .kinds)
+    lowerNames = names.map { $0.lowercased() }
+    lowerKinds = Set(kinds.map { $0.lowercased() })
     path = SVGPathParser(try container.decode(String.self, forKey: .path)).path()
   }
 
@@ -22,15 +27,24 @@ struct SourceBrand: Decodable, Sendable {
       [String: SourceBrand].self, from: Data(SourceMarkData.json.utf8))) ?? [:])
     .sorted { $0.key < $1.key }
 
+  private static let matchCache = OSAllocatedUnfairLock(initialState: [String: SourceBrand?]())
+
   static func matching(name: String, kind: String) -> SourceBrand? {
-    let name = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    return brands.first { _, brand in
-      brand.kinds.contains(kind.lowercased())
-        || brand.names.contains { alias in
-          let label = alias.lowercased()
-          return name == label || name.hasPrefix(label + " · ")
+    let cacheKey = "\(kind)\0\(name)"
+    if let cached = matchCache.withLock({ $0[cacheKey] }) { return cached }
+    let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let normalizedKind = kind.lowercased()
+    let found = brands.first { _, brand in
+      brand.lowerKinds.contains(normalizedKind)
+        || brand.lowerNames.contains { label in
+          normalizedName == label || normalizedName.hasPrefix(label + " · ")
         }
     }?.value
+    matchCache.withLock {
+      if $0.count > 512 { $0.removeAll(keepingCapacity: true) }
+      $0[cacheKey] = found
+    }
+    return found
   }
 }
 

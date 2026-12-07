@@ -35,106 +35,36 @@ test("page startup keeps the disabled refresh ring invisible until a pull begins
 	}
 });
 
-// @wu-test type=boundary | scope=desktop wheel refresh input | protects=prevents refresh from intercepting horizontal scrolling or gestures while a dialog is open
-test("wheel pull claims only a vertical top-edge gesture", () => {
+// @wu-test type=boundary | scope=desktop scroll and pointer ownership | protects=prevents desktop wheel scrolling and background mouse dragging from hijacking input into pull-to-refresh
+test("desktop wheel and mouse background drag never hijack scroll into pull-to-refresh", () => {
 	const f = fixture({ kind: "desk" });
 	try {
-		const wheel = (deltaY: number, deltaX = 0) => {
-			const event = new f.w.WheelEvent("wheel", { deltaY, deltaX, cancelable: true });
-			f.w.dispatchEvent(event);
-			return event.defaultPrevented;
-		};
-		assert.equal(wheel(30), false);
-		assert.equal(wheel(-30, 50), false);
-		assert.equal(wheel(-30), true);
-		f.dialog.open = true;
-		assert.equal(wheel(-30), false);
-	} finally {
-		f.dom.window.close();
-	}
-});
-
-function mousePull(
-	f: ReturnType<typeof fixture>,
-	type: string,
-	y = 200,
-	target = f.document.querySelector("main p"),
-) {
-	const event = new f.w.MouseEvent(type, {
-		bubbles: true,
-		cancelable: true,
-		clientX: 120,
-		clientY: y,
-		button: 0,
-		buttons: type === "pointerup" ? 0 : 1,
-	});
-	Object.assign(event, { pointerType: "mouse", pointerId: 7 });
-	target.dispatchEvent(event);
-}
-
-// @wu-test type=behavior | scope=mouse pull to refresh | protects=prevents refresh while the mouse is held and duplicate refreshes on release
-test("mouse refresh follows the next frame, holds without loading, and commits once on release", async () => {
-	const f = fixture({ kind: "desk" });
-	try {
-		mousePull(f, "pointerdown");
-		mousePull(f, "pointermove", 205);
-		mousePull(f, "pointermove", 470);
+		const wheelEvent = new f.w.WheelEvent("wheel", { deltaY: -120, cancelable: true });
+		f.w.dispatchEvent(wheelEvent);
+		assert.equal(wheelEvent.defaultPrevented, false);
+		const target = f.document.querySelector("main p");
+		for (const [type, y] of [
+			["pointerdown", 200],
+			["pointermove", 470],
+			["pointerup", 470],
+		] as const) {
+			const event = new f.w.MouseEvent(type, {
+				bubbles: true,
+				cancelable: true,
+				clientX: 120,
+				clientY: y,
+				button: 0,
+				buttons: type === "pointerup" ? 0 : 1,
+			});
+			Object.assign(event, { pointerType: "mouse", pointerId: 7 });
+			target.dispatchEvent(event);
+		}
 		f.flush(f.frames);
-		assert.ok(parseFloat(f.document.querySelector("main").style.translate.split(" ")[1]) >= 64);
-		assert.equal(f.document.querySelector("#pull-ring").hasAttribute("data-ready"), true);
-		f.w.dispatchEvent(new f.w.WheelEvent("wheel", { deltaY: -180, buttons: 1, cancelable: true }));
-		f.flush();
-		assert.equal(f.app.refreshes, 0, "a stationary held mouse must never load");
-		mousePull(f, "pointerup", 470);
-		assert.equal(f.app.refreshes, 1);
-		mousePull(f, "pointerup", 470);
-		assert.equal(f.app.refreshes, 1);
-		for (let i = 0; i < 8; i++) await Promise.resolve();
+		assert.equal(f.app.refreshes, 0);
+		assert.equal(f.document.querySelector("main").style.translate, "");
+		assert.equal(f.document.querySelector("#pull-ring").dataset.state, "idle");
 	} finally {
 		f.dom.window.close();
-	}
-});
-
-// @wu-test type=boundary | scope=mouse refresh cancellation | protects=prevents a short or interrupted mouse pull from refreshing
-test("mouse refresh cancels short pulls, interruptions, and movement back below threshold", () => {
-	for (const interruption of ["short", "reverse", "pointercancel", "blur", "dialog"]) {
-		const f = fixture({ kind: "desk" });
-		try {
-			mousePull(f, "pointerdown");
-			mousePull(f, "pointermove", 205);
-			mousePull(f, "pointermove", interruption === "short" ? 220 : 470);
-			if (interruption === "reverse") mousePull(f, "pointermove", 220);
-			if (interruption === "pointercancel") mousePull(f, "pointercancel");
-			if (interruption === "blur") f.w.dispatchEvent(new f.w.Event("blur"));
-			if (interruption === "dialog") f.dialog.open = true;
-			mousePull(f, "pointerup", 470);
-			f.flush(f.frames);
-			f.flush();
-			assert.equal(f.app.refreshes, 0, interruption);
-			assert.equal(f.document.querySelector("main").style.translate, "", interruption);
-		} finally {
-			f.dom.window.close();
-		}
-	}
-});
-
-// @wu-test type=boundary | scope=mouse refresh input ownership | protects=prevents mouse refresh from taking input intended for cards, controls, or phone interaction
-test("mouse refresh leaves cards, controls and phone input to their existing handlers", () => {
-	for (const excluded of ["card", "button", "phone"]) {
-		const f = fixture({ kind: "desk", phone: excluded === "phone" });
-		try {
-			const target = f.document.querySelector("main p");
-			if (excluded === "card") target.dataset.card = "article";
-			if (excluded === "button") target.setAttribute("role", "button");
-			mousePull(f, "pointerdown");
-			mousePull(f, "pointermove", 280);
-			mousePull(f, "pointerup", 280);
-			f.flush(f.frames);
-			f.flush();
-			assert.equal(f.app.refreshes, 0, excluded);
-		} finally {
-			f.dom.window.close();
-		}
 	}
 });
 
@@ -359,98 +289,6 @@ test("direct refresh leaves cards in place and ignores repeat activation while b
 		assert.equal(f.app.refreshes, 1);
 	} finally {
 		f.dom.window.close();
-	}
-});
-
-// @wu-test type=behavior | scope=wheel pull to refresh | protects=prevents wheel refresh from firing before release or more than once
-test("wheel threshold arms refresh, release commits once, and Sill stays visible on phone", async () => {
-	for (const phone of [false, true]) {
-		const f = fixture({ kind: "desk", phone });
-		try {
-			const heading = f.document.createElement("div");
-			heading.className = "home-heading";
-			heading.innerHTML = '<span class="home-mark">Sill</span>';
-			f.document.body.append(heading);
-			let resolve: () => void;
-			f.app.refresh = () => {
-				f.app.refreshes++;
-				return new Promise<void>((done) => (resolve = done));
-			};
-			const wheel = (deltaY) =>
-				f.w.dispatchEvent(new f.w.WheelEvent("wheel", { deltaY, cancelable: true }));
-			for (const delta of [-40, -120, -140]) wheel(delta);
-			f.flush(f.frames);
-			const ring = f.document.querySelector("#pull-ring");
-			assert.equal(ring.hasAttribute("data-ready"), true);
-			assert.equal(ring.dataset.state, "pulling");
-			assert.equal(f.app.refreshes, 0, "filling the ring must not refresh while pulling");
-			wheel(-150);
-			assert.equal(f.app.refreshes, 0, "continued active input keeps the action armed");
-			wheel(-100);
-			assert.equal(f.app.refreshes, 0, "one smaller event must not be treated as release");
-			wheel(-80);
-			assert.equal(f.app.refreshes, 0, "release needs sustained decay");
-			wheel(-60);
-			assert.equal(f.app.refreshes, 1, "clear decay releases without waiting for the full tail");
-			assert.equal(f.document.querySelector("#pull-ring").dataset.state, "loading");
-			assert.equal(heading.classList.contains("has-refresh"), false);
-			for (const d of [-20, -10, -4]) wheel(d);
-			assert.equal(f.app.refreshes, 1);
-			resolve();
-			await finishFeedback(f);
-			assert.equal(f.document.querySelector("#pull-ring").dataset.state, "idle");
-		} finally {
-			f.dom.window.close();
-		}
-	}
-});
-
-// @wu-test type=boundary | scope=wheel refresh threshold | protects=prevents a single wheel tick or short pull from causing an unwanted refresh
-test("one large wheel tick or a short pull returns without refreshing", () => {
-	for (const deltas of [[-240], [-12, -18, -24]]) {
-		const f = fixture({ kind: "desk" });
-		try {
-			for (const deltaY of deltas)
-				f.w.dispatchEvent(new f.w.WheelEvent("wheel", { deltaY, cancelable: true }));
-			f.flush(f.frames);
-			assert.equal(f.document.querySelector("#pull-ring").hasAttribute("data-ready"), false);
-			f.flush(undefined, 80);
-			assert.equal(f.app.refreshes, 0);
-			assert.equal(f.document.querySelector("#pull-ring").dataset.state, "idle");
-			assert.equal(f.document.querySelector("main").style.translate, "");
-		} finally {
-			f.dom.window.close();
-		}
-	}
-});
-
-// @wu-test type=boundary | scope=wheel refresh interruption | protects=prevents an interrupted armed wheel gesture from refreshing
-test("armed wheel refresh uses the short release fallback and cancels on reversal or interruption", async () => {
-	for (const interruption of ["none", "reverse", "dialog", "selection", "blur", "browser"]) {
-		const f = fixture({ kind: "desk" });
-		try {
-			const wheel = (deltaY: number) =>
-				f.w.dispatchEvent(new f.w.WheelEvent("wheel", { deltaY, cancelable: true }));
-			for (const delta of [-40, -120, -140]) wheel(delta);
-			f.flush(f.frames);
-			assert.equal(f.document.querySelector("#pull-ring").hasAttribute("data-ready"), true);
-			assert.equal(f.app.refreshes, 0);
-			if (interruption === "reverse") wheel(20);
-			if (interruption === "dialog") f.dialog.open = true;
-			if (interruption === "selection") f.app.selected.add("article");
-			if (interruption === "blur") f.w.dispatchEvent(new f.w.Event("blur"));
-			if (interruption === "browser")
-				f.w.dispatchEvent(new f.w.WheelEvent("wheel", { deltaY: -20, cancelable: false }));
-			f.flush(undefined, 79);
-			assert.equal(f.app.refreshes, 0, "no commit while release is still unknown");
-			f.flush(undefined, 80);
-			assert.equal(f.app.refreshes, interruption === "none" ? 1 : 0, interruption);
-			f.flush(undefined, 80);
-			assert.equal(f.app.refreshes, interruption === "none" ? 1 : 0, "commit is single shot");
-			for (let i = 0; i < 8; i++) await Promise.resolve();
-		} finally {
-			f.dom.window.close();
-		}
 	}
 });
 

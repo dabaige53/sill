@@ -25,10 +25,11 @@ export function columnGeometry(
 class FeedLayout {
 	declare container: any;
 	declare frame: any;
-	declare animateNext: any;
+	declare animateNext: boolean;
 	declare resizeNext: boolean;
 	declare onResize: any;
 	declare observedWidth: any;
+	declare lastFeedLeft: string;
 	declare observer: any;
 
 	constructor(container?: any) {
@@ -36,6 +37,7 @@ class FeedLayout {
 		this.frame = 0;
 		this.animateNext = false;
 		this.resizeNext = false;
+		this.lastFeedLeft = "";
 		// A live resize follows the viewport; replaying FLIP makes cards trail the pointer
 		// and restarts their content fade for every new width.
 		this.onResize = () => {
@@ -52,7 +54,7 @@ class FeedLayout {
 		});
 		this.observer.observe(container);
 	}
-	schedule(animate: any = false) {
+	schedule(animate = false) {
 		this.animateNext = this.animateNext || animate;
 		if (this.frame) return;
 		this.frame = requestAnimationFrame(() => {
@@ -102,22 +104,27 @@ class FeedLayout {
 		}
 		if (!width) return;
 		const { columns: cols, columnWidth: col, inset, gap } = this.geometry(width);
+		const shouldFlip = Boolean(animate) && window.innerWidth > 650;
 		if (el.id === "feed-grid") {
 			const header = document.getElementById("home-top");
 			if (header) {
-				header.style.setProperty("--feed-left", `${el.getBoundingClientRect().left + inset}px`);
+				const feedLeft = `${el.getBoundingClientRect().left + inset}px`;
+				if (this.lastFeedLeft !== feedLeft) {
+					this.lastFeedLeft = feedLeft;
+					header.style.setProperty("--feed-left", feedLeft);
+				}
 			}
 		}
-		const old =
-			animate && window.innerWidth > 650
-				? new Map<any, any>(items.map((n?: any) => [n, n.getBoundingClientRect()]))
-				: null;
+		const old = shouldFlip
+			? new Map<any, any>(items.map((n?: any) => [n, n.getBoundingClientRect()]))
+			: null;
 		// Measure the visible positions first, then remove old transforms before final layout.
 		items.forEach((n: HTMLElement) => {
 			MotionEngine.layoutAnimations.get(n)?.cancel();
 			MotionEngine.layoutAnimations.delete(n);
 		});
 		el.dataset.columns = cols;
+		const nextWidth = col + "px";
 		items.forEach((n?: any) => {
 			// Heights held during a content update are only valid at that card width.
 			if (Math.abs(Number.parseFloat(n.style.width) - col) > 0.5) {
@@ -127,7 +134,7 @@ class FeedLayout {
 				MotionEngine.layoutFades.get(n)?.cancel();
 				MotionEngine.layoutFades.delete(n);
 			}
-			n.style.width = col + "px";
+			if (n.style.width !== nextWidth) n.style.width = nextWidth;
 		});
 		// Measure once after setting every width, then write positions together.
 		// Interleaving offsetHeight and top/left forces a layout for each card.
@@ -136,11 +143,14 @@ class FeedLayout {
 		items.forEach((n?: any, index?: any) => {
 			let c = 0;
 			for (let i = 1; i < cols; i++) if (heights[i] < heights[c] - 1) c = i;
-			n.style.left = inset + c * (col + gap) + "px";
-			n.style.top = heights[c] + "px";
+			const nextLeft = inset + c * (col + gap) + "px";
+			const nextTop = heights[c] + "px";
+			if (n.style.left !== nextLeft) n.style.left = nextLeft;
+			if (n.style.top !== nextTop) n.style.top = nextTop;
 			heights[c] += sizes[index] + gap + (n.classList.contains("stack-card") ? 10 : 0);
 		});
-		el.style.height = Math.max(...heights) - gap + "px";
+		const nextHeight = Math.max(...heights) - gap + "px";
+		if (el.style.height !== nextHeight) el.style.height = nextHeight;
 		if (old) {
 			const next = items.map((n?: any) => n.getBoundingClientRect());
 			items.forEach((n?: any, i?: any) => {

@@ -24,8 +24,8 @@ test("cancelling a phone drag fades its backdrop back from the drawn opacity", (
 	}
 });
 
-// @wu-test type=boundary | scope=reader horizontal gestures | protects=prevents scrolling horizontal content or using player controls from dismissing the reader
-test("horizontal content and player buttons do not start reader dismissal", () => {
+// @wu-test type=boundary | scope=reader horizontal gestures | protects=prevents any horizontal swipe on the reader from moving or dismissing it
+test("horizontal swipes never move or dismiss the reader", () => {
 	const f = fixture({ kind: "reader", phone: true });
 	try {
 		const pre = f.document.createElement("pre"),
@@ -33,7 +33,8 @@ test("horizontal content and player buttons do not start reader dismissal", () =
 		pre.style.overflowX = "auto";
 		Object.defineProperties(pre, { scrollWidth: { value: 900 }, clientWidth: { value: 280 } });
 		f.scroll.append(pre, button);
-		for (const target of [pre, button]) {
+		const text = f.scroll.querySelector("p");
+		for (const target of [pre, button, text]) {
 			f.fire(target, "touchstart");
 			f.fire(target, "touchmove", 500, 200);
 			f.fire(target, "touchend", 500, 200);
@@ -43,20 +44,6 @@ test("horizontal content and player buttons do not start reader dismissal", () =
 			assert.equal(f.dialog.style.translate, "");
 			assert.equal(f.dialog.classList.contains("is-drag"), false);
 		}
-		const text = f.scroll.querySelector("p");
-		f.fire(text, "touchstart");
-		assert.equal(
-			f.dialog.classList.contains("is-drag"),
-			false,
-			"a tap does not capture the reader",
-		);
-		for (const x of [140, 160, 180]) f.fire(text, "touchmove", x, 200);
-		assert.equal(f.frames.size, 1, "multiple moves paint once");
-		f.flush(f.frames);
-		assert.equal(f.dialog.style.translate, "60px 0");
-		f.fire(text, "touchcancel");
-		assert.equal(f.frames.size, 0);
-		assert.equal(f.dialog.style.translate, "");
 	} finally {
 		f.dom.window.close();
 	}

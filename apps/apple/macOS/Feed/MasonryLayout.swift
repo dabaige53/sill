@@ -116,8 +116,10 @@ struct MasonryLayout: Layout {
 
   private func measure(_ subviews: Subviews, _ cache: inout Cache) {
     cache.prepare(geometry)
-    let ids = Set(subviews.map { $0[FeedItemID.self] })
-    cache.minimums = cache.minimums.filter { ids.contains($0.key) }
+    if !cache.minimums.isEmpty {
+      let ids = Set(subviews.map { $0[FeedItemID.self] })
+      cache.minimums = cache.minimums.filter { ids.contains($0.key) }
+    }
     let columns = Swift.max(1, geometry.columns)
     var heights = Array(repeating: CGFloat(0), count: columns)
     var frames: [CGRect] = []

@@ -18,11 +18,21 @@ import SwiftUI
   private(set) var layers: [Layer] = []
   /// Drawn visibility of the whole overlay; the overlay stays mounted until its exit finishes.
   private(set) var shown = false {
-    didSet { if shown != oldValue { onShown(shown) } }
+    didSet {
+      if shown != oldValue {
+        syncFlightVisibility()
+        onShown(shown)
+      }
+    }
   }
-  private(set) var returning = false
+  private(set) var returning = false {
+    didSet { if returning != oldValue { syncFlightVisibility() } }
+  }
+  private(set) var closing = false
   private(set) var travelling = false
-  private(set) var matchedCard: String?
+  private(set) var matchedCard: String? {
+    didSet { if matchedCard != oldValue { syncFlightVisibility() } }
+  }
   private(set) var matchedFrame: CGRect?
   private(set) var contentShown = false
   private(set) var toolsShown = false
@@ -38,7 +48,24 @@ import SwiftUI
   @ObservationIgnored private var showPending = false
 
   @ObservationIgnored var viewport: CGRect = .zero
+  /// Card frames measured in the feed's static content space (zero callbacks while scrolling).
   @ObservationIgnored var cardFrames: [String: CGRect] = [:]
+  /// Origin of the feed content space inside `"card-workspace"`, updated by one view on scroll.
+  @ObservationIgnored var feedContentOrigin: CGPoint = .zero
+  @ObservationIgnored private var hiddenCard: String?
+
+  func cardFrame(for id: String) -> CGRect? {
+    guard let local = cardFrames[id] else { return nil }
+    return local.offsetBy(dx: feedContentOrigin.x, dy: feedContentOrigin.y)
+  }
+
+  private func syncFlightVisibility() {
+    let next = (shown || returning) ? matchedCard : nil
+    guard next != hiddenCard else { return }
+    if let old = hiddenCard { workspace.state(old).hiddenForFlight = false }
+    hiddenCard = next
+    if let next { workspace.state(next).hiddenForFlight = true }
+  }
   /// Where the overlay's own origin lies in the space cards are measured in. The feed's space
   /// starts below the title bar while the overlay covers the whole window, so a card's frame is
   /// moved by this before the overlay draws it; otherwise the flight lands off the card.
@@ -65,6 +92,8 @@ import SwiftUI
   init(workspace: Workspace) { self.workspace = workspace }
 
   var presented: Bool { !layers.isEmpty }
+  /// True while the overlay still owns input; false the moment a close begins.
+  var active: Bool { presented && !closing }
   var top: Layer? { layers.last }
 
   /// Matches the Web entrance rule: a short body is still eligible for full reading.
@@ -83,8 +112,9 @@ import SwiftUI
     let full = full && card.kind != .media
     token += 1
     // A click on another card while the previous one is still flying home starts over at once.
-    let interrupted = returning
+    let interrupted = returning || closing
     returning = false
+    closing = false
     if interrupted, layers.last?.card != id { releaseHeld() }
     hold(id)
     workspace.recorder.opened(id)
@@ -96,8 +126,8 @@ import SwiftUI
         origin = origin ?? id
         matchedCard =
           !Motion.keyboardDriven && card.kind != .photo
-            && cardFrames[id].map { $0.intersects(viewport) } == true ? id : nil
-        matchedFrame = matchedCard.flatMap { cardFrames[$0] }
+            && cardFrame(for: id).map { $0.intersects(viewport) } == true ? id : nil
+        matchedFrame = matchedCard.flatMap { cardFrame(for: $0) }
         contentShown = false
         toolsShown = false
         layers = [Layer(card: id, full: full)]
@@ -149,6 +179,8 @@ import SwiftUI
     sessionActive = false
     layers = []
     shown = false
+    returning = false
+    closing = false
     positions = [:]
     focusOrigins = [:]
     surfaces = [:]
@@ -173,7 +205,7 @@ import SwiftUI
   func closeAll() {
     guard presented else { return }
     resizeSource = nil
-    if let matchedCard, cardFrames[matchedCard].map({ $0.intersects(viewport) }) != true {
+    if let matchedCard, cardFrame(for: matchedCard).map({ $0.intersects(viewport) }) != true {
       self.matchedCard = nil
     }
     token += 1
@@ -184,8 +216,9 @@ import SwiftUI
       finish()
       return
     }
-    matchedFrame = matchedCard.flatMap { cardFrames[$0] }
+    matchedFrame = matchedCard.flatMap { cardFrame(for: $0) }
     returning = matching
+    closing = true
     toolsShown = false
     // Keep the content in the returning surface until the source-card handoff.
     if !matching { contentShown = false }
@@ -195,7 +228,7 @@ import SwiftUI
       return
     }
     withAnimation(
-      matching ? Motion.card : Motion.close, completionCriteria: .removed
+      matching ? Motion.card : Motion.close, completionCriteria: .logicallyComplete
     ) {
       shown = false
     } completion: { [weak self] in
@@ -267,7 +300,7 @@ import SwiftUI
   func geometryReady(_ id: String) {
     if top?.card == id, resizeSource != nil, !resizeShown {
       let current = token
-      withAnimation(Motion.expanded, completionCriteria: .removed) {
+      withAnimation(Motion.expanded, completionCriteria: .logicallyComplete) {
         resizeShown = true
       } completion: { [weak self] in
         guard let self, self.token == current else { return }
@@ -328,6 +361,7 @@ import SwiftUI
     let returning = origin
     layers = []
     self.returning = false
+    closing = false
     travelling = false
     matchedCard = nil
     matchedFrame = nil

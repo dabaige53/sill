@@ -1,9 +1,8 @@
 import { copy } from "../copy.ts";
-import { wheelPixels } from "./gesture-input.ts";
 import type { Gestures } from "./gestures.ts";
 import { MotionEngine } from "./motion.ts";
 import type { Playback } from "./motion-playback.ts";
-import { refreshBand, refreshConfig, refreshUnband, refreshWheel } from "./refresh-input.ts";
+import { refreshBand, refreshConfig, refreshUnband } from "./refresh-input.ts";
 
 /** Homepage refresh owns one visible displacement, from tracking through request and return. */
 // @design pull-refresh
@@ -20,20 +19,17 @@ export function bindRefresh(this: Gestures) {
 	document.body.appendChild(ring);
 	const main = document.querySelector("main"),
 		circle = ring.querySelector("circle"),
-		wheel = refreshWheel(),
 		need = refreshConfig.threshold;
 	let pull = 0,
 		drawn = 0,
 		busy = false,
 		frame = 0,
-		timer = 0,
 		feedbackTimer = 0,
 		inset = 16,
 		headingTop: number | null = null,
 		suppressRing = true,
 		resultFade: Playback | null = null,
 		start: { x: number; y: number } | null = null,
-		mouse: { id: number; x: number; y: number; live: boolean } | null = null,
 		gesture: { base: number; velocity: ReturnType<Gestures["velocity"]> } | null = null;
 	const labels = {
 		idle: copy("web.refresh.pull"),
@@ -142,10 +138,8 @@ export function bindRefresh(this: Gestures) {
 		schedulePaint();
 	};
 	const clearInput = () => {
-		start = mouse = null;
+		start = null;
 		gesture = null;
-		wheel.reset();
-		clearTimeout(timer);
 		document.body.classList.remove("is-pulling");
 	};
 	const cancel = () => {
@@ -219,50 +213,11 @@ export function bindRefresh(this: Gestures) {
 		this.app.selected.size ||
 		this.app.drag?.active ||
 		this.app.drag?.menu?.open;
-	const unavailable = () => blocked() || scrollY > 0;
-	document.addEventListener("pointerdown", (event: PointerEvent) => {
-		if (event.pointerType !== "mouse" || event.button !== 0 || this.phone.matches) return;
-		cancel();
-		const target = event.target as Element;
-		if (
-			unavailable() ||
-			!target.closest?.("main,.home-heading") ||
-			target.closest(
-				"[data-card],.deck,button,a,input,textarea,select,[role=button],[contenteditable]",
-			)
-		)
-			return;
-		mouse = { id: event.pointerId, x: event.clientX, y: event.clientY, live: false };
-	});
-	document.addEventListener("pointermove", (event: PointerEvent) => {
-		if (!mouse || event.pointerId !== mouse.id) return;
-		if (!(event.buttons & 1) || unavailable()) return cancel();
-		const dy = event.clientY - mouse.y,
-			dx = Math.abs(event.clientX - mouse.x);
-		if (!mouse.live) {
-			if (dy < -refreshConfig.dragSlop || dx > Math.max(refreshConfig.dragSlop, dy))
-				return cancel();
-			if (dy <= refreshConfig.dragSlop) return;
-			mouse.live = true;
-			mouse.y = event.clientY;
-			begin();
-		}
-		event.preventDefault();
-		track(event.clientY - mouse.y);
-	});
-	window.addEventListener("pointerup", (event: PointerEvent) => {
-		if (mouse && event.pointerId === mouse.id && event.button === 0) release();
-	});
-	window.addEventListener("pointercancel", (event: PointerEvent) => {
-		if (mouse && event.pointerId === mouse.id) cancel();
-	});
 	window.addEventListener("blur", cancel);
 	document.addEventListener(
 		"touchstart",
 		(event: TouchEvent) => {
 			cancel();
-			// A touch may start mid-page or while momentum settles; the top is checked as it moves.
-			// It may also start on a card's button or link: pulling past the slop ends their tap.
 			if (
 				blocked() ||
 				event.touches.length !== 1 ||
@@ -293,18 +248,13 @@ export function bindRefresh(this: Gestures) {
 					start = point;
 					return;
 				}
-				// Judge direction over the slop like the mouse: one tiny diagonal move used to drop
-				// the whole touch, so a pull that eased in at the top needed lifting and retrying.
 				if (dx > Math.max(refreshConfig.dragSlop, dy)) return cancel();
-				// Wider layouts keep the browser's own top edge (base.css); it must not run twice.
-				if (!event.cancelable && !this.phone.matches) return cancel();
 				if (dy <= refreshConfig.dragSlop) {
 					if (event.cancelable) event.preventDefault();
 					return;
 				}
 				begin();
 			}
-			// A touch that stopped momentum stays uncancelable, but at the top nothing scrolls under it.
 			if (event.cancelable) event.preventDefault();
 			track(dy);
 		},
@@ -314,33 +264,6 @@ export function bindRefresh(this: Gestures) {
 		if (start) release();
 	});
 	document.addEventListener("touchcancel", cancel, { passive: true });
-	window.addEventListener(
-		"wheel",
-		(event: WheelEvent) => {
-			if (mouse || start || event.buttons) return;
-			if (
-				event.ctrlKey ||
-				Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
-				this.fromField(event)
-			) {
-				cancel();
-				wheel.reset(false);
-				return;
-			}
-			const delta = -wheelPixels(event, innerHeight),
-				eligible = !unavailable() && delta > 0,
-				next = wheel.feed(delta, eligible);
-			if (!eligible || !event.cancelable) return cancel();
-			if (next.phase === "ignore") return;
-			event.preventDefault();
-			if (next.phase === "start") begin();
-			if (next.phase === "release") return release();
-			track(next.distance);
-			clearTimeout(timer);
-			timer = window.setTimeout(release, refreshConfig.wheel.releaseIdleMs);
-		},
-		{ passive: false },
-	);
 	ring.addEventListener("click", () => {
 		if (state === "error") void refresh();
 	});

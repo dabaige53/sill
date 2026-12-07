@@ -103,7 +103,7 @@ struct DesktopView: View {
             .padding(.leading, shell.searchFrame.minX)
             .padding(.top, shell.searchFrame.maxY + AppleMetrics.space8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }.disabled(reader.shown || panels.kind != nil)
+        }.allowsHitTesting(!(reader.shown || panels.kind != nil))
           .accessibilityHidden(reader.shown || panels.kind != nil)
         ReaderOverlay().disabled(panels.kind != nil)
         PanelOverlay()
@@ -163,17 +163,10 @@ struct DesktopView: View {
     .onChange(of: selection.active) { _, active in
       if active, !drag.active { ai.event(.select) }
     }
-    .task(id: barShown) {
-      let selecting = barShown
+    .onChange(of: barShown, initial: true) { _, selecting in
       withAnimation(Motion.fast) {
-        if selecting { dockShown = false } else { selectionShown = false }
-      }
-      if !carrying {
-        do { try await Task.sleep(for: .seconds(AppleMetrics.motionFast)) } catch { return }
-      }
-      guard !Task.isCancelled else { return }
-      withAnimation(Motion.reveal) {
-        if selecting { selectionShown = true } else { dockShown = true }
+        dockShown = !selecting
+        selectionShown = selecting
       }
     }
     .onChange(of: workspace.preferences) { _, value in feed.preferencesChanged(value) }
@@ -406,12 +399,19 @@ struct DesktopView: View {
     let drag = drag
     cardIntents.carry = CardCarry(
       begin: { id, point in
+        let hadSelection = selection.active
         selection.select(id, add: true)
-        drag.begin(selection.ids, at: point)
+        drag.begin(selection.ids, at: point, hadSelection: hadSelection)
       },
       move: { point in drag.move(to: point) },
       end: { point in
-        guard let ids = drag.end(at: point) else { return }
+        let moved = drag.moved
+        let hadSelection = drag.hadSelection
+        guard let ids = drag.end(at: point) else {
+          // Dropping a single dragged card outside the AI box returns cleanly to browsing.
+          if moved && !hadSelection { selection.clear() }
+          return
+        }
         ai.add(ids, handoff: true)
         selection.clear()
       })
@@ -434,11 +434,7 @@ struct DesktopView: View {
     selectionIntents.toAI = {
       ai.add(selection.ids, handoff: true)
       selection.clear()
-      // The bar leaves first (180ms); the AI box takes focus once it is back.
-      Task {
-        try? await Task.sleep(for: .seconds(AppleMetrics.motionFast))
-        ai.requestFocus()
-      }
+      ai.requestFocus()
     }
     selectionIntents.cancel = { selection.clear() }
     installEscape()

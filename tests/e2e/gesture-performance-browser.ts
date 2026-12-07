@@ -293,7 +293,7 @@ try {
 				.map((animation) => animation.effect.getTiming().duration);
 		});
 		assert.ok(
-			duration.includes(reading ? 220 : 260),
+			duration.includes(reading ? 170 : 260),
 			"the completion check is followed by a visible exit",
 		);
 		await page.waitForFunction(() => !(document.querySelector("#modal") as HTMLDialogElement).open);
@@ -301,7 +301,7 @@ try {
 	}
 	console.log("PASS read completion confirms first, then animates preview and reader exits");
 
-	// @wu-test type=behavior | scope=wheel refresh feedback | protects=prevent refresh before release or missing loading and success feedback | debt=flaky
+	// @wu-test type=behavior | scope=desktop wheel and direct refresh feedback | protects=prevent desktop wheel from hijacking scroll while retaining direct refresh feedback | debt=flaky
 	await page.waitForFunction(() => !document.querySelector<HTMLDialogElement>("#modal").open);
 	await page.evaluate(() => {
 		(document.activeElement as HTMLElement)?.blur();
@@ -313,17 +313,18 @@ try {
 		};
 	});
 	await page.waitForFunction(() => scrollY === 0 && !window.__app.sheetLeaving);
-	await page.waitForTimeout(700);
+	await page.waitForTimeout(300);
 	await page.mouse.move(180, 350);
-	for (const delta of [40, 40, 40, 40, 34, 28, 22, 16, 12]) {
+	for (const delta of [40, 40, 40, 40]) {
 		await page.mouse.wheel(0, -delta);
-		await page.waitForTimeout(35);
-		assert.equal(
-			await page.evaluate(() => window.__refreshCalls),
-			0,
-			"slower wheel input is not release",
-		);
+		await page.waitForTimeout(25);
 	}
+	assert.equal(
+		await page.evaluate(() => window.__refreshCalls),
+		0,
+		"desktop wheel at top does not hijack scrolling into pull-to-refresh",
+	);
+	await page.keyboard.press("r");
 	await page.waitForFunction(() => window.__refreshCalls === 1);
 	await page.waitForTimeout(70);
 	assert.equal(await page.locator("#pull-ring").getAttribute("data-state"), "loading");
@@ -331,7 +332,7 @@ try {
 	assert.equal(await page.locator("#pull-ring").getAttribute("data-state"), "success");
 	await page.screenshot({ path: "tests/artifacts/gesture-refresh-success.png" });
 	assert.deepEqual(errors, []);
-	console.log("PASS wheel refresh waits for release and fast requests retain feedback");
+	console.log("PASS desktop wheel preserves native scroll and direct refresh retains feedback");
 } finally {
 	await browser.close();
 	server.close();

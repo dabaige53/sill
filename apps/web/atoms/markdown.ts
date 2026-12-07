@@ -37,7 +37,10 @@ md.renderer.rules.table_open = (tokens, index, options, _env, self) =>
 md.renderer.rules.table_close = (tokens, index, options, _env, self) =>
 	`${self.renderToken(tokens, index, options)}</div>`;
 
-export function markdownHtml(text: string, headingPrefix?: string): string {
+const renderedHtml = textMemo((key: string) => {
+	const split = key.indexOf("\0");
+	const headingPrefix = key.slice(0, split);
+	const text = key.slice(split + 1);
 	const tokens = md.parse(text, {});
 	let index = 0;
 	if (headingPrefix)
@@ -45,31 +48,40 @@ export function markdownHtml(text: string, headingPrefix?: string): string {
 			if (token.type === "heading_open") token.attrSet("id", `${headingPrefix}-${index++}`);
 		}
 	return md.renderer.render(tokens, md.options, {});
+});
+
+const parsedHeadings = textMemo((text: string) => {
+	const tokens = md.parse(text, {});
+	return tokens.flatMap((token, index) =>
+		token.type === "heading_open"
+			? [
+					{
+						depth: Number(token.tag.slice(1)),
+						title: (tokens[index + 1]?.children || [])
+							.map((child) =>
+								["text", "code_inline", "image"].includes(child.type)
+									? child.content
+									: ["softbreak", "hardbreak"].includes(child.type)
+										? " "
+										: "",
+							)
+							.join(""),
+					},
+				]
+			: [],
+	);
+});
+
+export function markdownHtml(text: string, headingPrefix?: string): string {
+	return renderedHtml(`${headingPrefix || ""}\0${text}`);
 }
 
 /** Outline entries use the same parsed headings and IDs as the rendered body. */
 export function markdownHeadings(text: string, prefix = "reader-section") {
-	const tokens = md.parse(text, {});
-	return tokens
-		.flatMap((token, index) =>
-			token.type === "heading_open"
-				? [
-						{
-							depth: Number(token.tag.slice(1)),
-							title: (tokens[index + 1]?.children || [])
-								.map((child) =>
-									["text", "code_inline", "image"].includes(child.type)
-										? child.content
-										: ["softbreak", "hardbreak"].includes(child.type)
-											? " "
-											: "",
-								)
-								.join(""),
-						},
-					]
-				: [],
-		)
-		.map((heading, index) => ({ ...heading, id: `${prefix}-${index}` }));
+	return parsedHeadings(text).map((heading, index) => ({
+		...heading,
+		id: `${prefix}-${index}`,
+	}));
 }
 
 /** Card links in authored text stay in the current workspace. External links keep their destination. */

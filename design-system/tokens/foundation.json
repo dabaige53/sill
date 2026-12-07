@@ -422,12 +422,12 @@
 			},
 			{
 				"name": "dur-open",
-				"value": "280ms",
+				"value": "220ms",
 				"usage": "桌面详情最终字号淡入，上移10px；不缩放正文。"
 			},
 			{
 				"name": "dur-close",
-				"value": "220ms",
+				"value": "170ms",
 				"usage": "桌面详情沿10px原路淡出。"
 			},
 			{
@@ -452,8 +452,8 @@
 			},
 			{
 				"name": "dur-tuck",
-				"value": "240ms",
-				"usage": "工具条收起240ms；出现使用dur-show。"
+				"value": "180ms",
+				"usage": "工具条收起180ms；出现使用dur-reveal。"
 			},
 			{
 				"name": "dur-lens",
@@ -492,12 +492,12 @@
 			},
 			{
 				"name": "dur-reveal",
-				"value": "420ms",
+				"value": "260ms",
 				"usage": "底部区域、手机顶栏与详情工具恢复；随卡片关闭恢复时不用。"
 			},
 			{
 				"name": "dur-top-reveal",
-				"value": "560ms",
+				"value": "280ms",
 				"usage": "Web 桌面顶部栏从上方向下恢复；停顿等待和随卡片关闭的弹簧独立。"
 			},
 			{
@@ -614,27 +614,27 @@
 			"duration": 1200,
 			"opacity": 0.45
 		},
-		"detailContentDelay": 100,
-		"detailFade": 120,
-		"expandedContentFade": 280,
-		"expandedContentY": 8,
+		"detailContentDelay": 40,
+		"detailFade": 100,
+		"expandedContentFade": 160,
+		"expandedContentY": 4,
 		"cardContentReturn": {
-			"delay": 80,
-			"duration": 140,
+			"delay": 40,
+			"duration": 110,
 			"easing": "linear"
 		},
 		"cardHandoff": {
-			"delay": 220,
-			"duration": 100,
+			"delay": 140,
+			"duration": 80,
 			"easing": "linear"
 		},
 		"cardReturn": {
-			"duration": 320
+			"duration": 220
 		},
 		"cardSpring": {
 			"mass": 1,
-			"stiffness": 274,
-			"damping": 30
+			"stiffness": 420,
+			"damping": 38
 		},
 		"spring": {
 			"mass": 1,
@@ -648,8 +648,8 @@
 		"finishTravel": 0.6,
 		"expandedSpring": {
 			"mass": 1,
-			"stiffness": 274,
-			"damping": 27
+			"stiffness": 420,
+			"damping": 38
 		},
 		"toggleSpring": {
 			"visualDuration": 0.32,

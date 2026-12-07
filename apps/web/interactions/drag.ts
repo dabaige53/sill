@@ -11,6 +11,7 @@ class DragManager {
 	declare timer: any;
 	declare suppressedClick: { element: HTMLElement; until: number } | null;
 	declare ghost: HTMLElement | null;
+	declare moveFrame: number;
 
 	constructor(app?: any) {
 		this.app = app;
@@ -19,6 +20,7 @@ class DragManager {
 		this.timer = 0;
 		this.suppressedClick = null;
 		this.ghost = null;
+		this.moveFrame = 0;
 		document.addEventListener(
 			"click",
 			(e) => {
@@ -144,14 +146,18 @@ class DragManager {
 		clearTimeout(this.timer);
 		this.pending = null;
 	}
-	start(p: any) {
+	start(p: any, quickDrag = false) {
 		if (this.active || !p.element.isConnected || !Store.card(p.id)) return;
+		const hadSelection = this.app.selected.size > 0;
 		this.app.select(p.id, { add: true });
 		const ids = [...this.app.selected].filter((id) => Store.card(id));
 		this.active = {
 			...p,
 			ids,
+			hadSelection,
+			quickDrag,
 			moved: false,
+			targetRect: null as DOMRect | null,
 			target:
 				this.app.desktop() && !this.app.selectionContext().search
 					? document.getElementById("ai-dock")
@@ -236,13 +242,22 @@ class DragManager {
 	}
 	track(x: number, y: number) {
 		if (this.pending && Math.hypot(x - this.pending.x, y - this.pending.y) > 8) {
-			if (this.pending.mouse && this.app.desktop()) this.start(this.pending);
+			if (this.pending.mouse && this.app.desktop()) this.start(this.pending, true);
 			else this.clearPending();
 		}
 		if (this.active) {
-			if (Math.hypot(x - this.active.x, y - this.active.y) > 8) this.active.moved = true;
+			const justMoved = !this.active.moved && Math.hypot(x - this.active.x, y - this.active.y) > 8;
+			if (justMoved) this.active.moved = true;
 			this.active.point = { x, y };
-			this.move(x, y);
+			if (!this.active.moved) return;
+			if (justMoved || !this.ghost) {
+				this.move(x, y);
+			} else if (!this.moveFrame) {
+				this.moveFrame = requestAnimationFrame(() => {
+					this.moveFrame = 0;
+					if (this.active?.point) this.move(this.active.point.x, this.active.point.y);
+				});
+			}
 		}
 	}
 	move(x: number, y: number) {
@@ -265,7 +280,10 @@ class DragManager {
 					duration: MotionEngine.time("fast"),
 				});
 		}
-		const rect = target?.getBoundingClientRect();
+		if (!this.active.targetRect && target) {
+			this.active.targetRect = target.getBoundingClientRect();
+		}
+		const rect = this.active.targetRect;
 		const ready =
 			!!rect &&
 			rect.width > 0 &&
@@ -306,18 +324,34 @@ class DragManager {
 	finish(releasePoint?: { x: number; y: number }) {
 		this.clearPending();
 		if (!this.active) return;
+		cancelAnimationFrame(this.moveFrame);
+		this.moveFrame = 0;
 		if (releasePoint) this.move(releasePoint.x, releasePoint.y);
-		const { ids, moved, ready } = this.active;
+		const { ids, moved, ready, hadSelection, quickDrag } = this.active;
 		this.active.dropped = moved && ready;
 		this.cleanup();
+		// Dropping a single mouse-dragged card from idle outside the AI dock returns cleanly to browsing.
+		if (quickDrag && moved && !ready && !hadSelection) {
+			this.app.selected.clear();
+			this.app.updateSelection();
+		}
 		// A local preview only; no model call, transmission or card mutation.
 		if (moved && ready) this.app.openSelectionAI(ids);
 	}
 	cancel() {
 		this.clearPending();
-		if (this.active) this.cleanup();
+		if (this.active) {
+			const shouldClear = this.active.quickDrag && this.active.moved && !this.active.hadSelection;
+			this.cleanup();
+			if (shouldClear) {
+				this.app.selected.clear();
+				this.app.updateSelection();
+			}
+		}
 	}
 	cleanup() {
+		cancelAnimationFrame(this.moveFrame);
+		this.moveFrame = 0;
 		if (this.active) {
 			this.suppressedClick = { element: this.active.element, until: Date.now() + 400 };
 		}

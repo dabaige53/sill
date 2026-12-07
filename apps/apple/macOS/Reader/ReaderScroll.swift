@@ -3,17 +3,11 @@ import Observation
 import SillKit
 import SwiftUI
 
-/// What one open layer draws from its scrolling: pulls, the finish ring, chrome and progress.
+/// What one open layer draws from its scrolling: finish ring, chrome and progress.
 /// Only the few small views that move observe it; the article text never redraws per frame.
 @MainActor @Observable final class ReaderMotion {
   /// Bottom pull past the end (0…`gesture-finish-distance`).
   var finish: CGFloat = 0
-  /// Elastic offset at an edge when the finish gesture does not apply (at most 14px).
-  var edge: CGFloat = 0
-  /// Top pull (pull down to close).
-  var dismiss: CGFloat = 0
-  /// Sideways swipe to close.
-  var swipe: CGFloat = 0
   var confirmed = false
   var scrolled = false
   var scrollOffset: CGFloat = 0
@@ -21,14 +15,8 @@ import SwiftUI
   /// Drawn by the reader's 2px bar only.
   var progress: Double = 0
 
-  var contentOffset: CGFloat { -finish * AppleMetrics.gestureFinishTravel + edge }
-  var surfaceWidth: CGFloat = 1
-  var dimOpacity: Double {
-    let progress = max(
-      dismiss / AppleMetrics.gestureDismissDistance,
-      swipe / max(1, surfaceWidth * AppleMetrics.motionDeckTravel))
-    return Double(1 - min(1, max(0, progress)) * 0.7)
-  }
+  var contentOffset: CGFloat { -finish * AppleMetrics.gestureFinishTravel }
+  var dimOpacity: Double { 1 }
 }
 
 /// Connects a layer's NSScrollView: position, end of text, edge pulls and chrome hiding.
@@ -66,9 +54,12 @@ import SwiftUI
   private var dwellGeneration = 0
   private var visibilityObservers: [NSObjectProtocol] = []
 
-  func interruptDwell() { dwellGeneration += 1 }
+  func interruptDwell() {
+    dwellGeneration += 1
+    scheduleDwell()
+  }
 
-  private enum Edge { case bottom, right }
+  private enum Edge { case bottom }
 
   // MARK: Position
 
@@ -78,6 +69,7 @@ import SwiftUI
     for observer in visibilityObservers { NotificationCenter.default.removeObserver(observer) }
     visibilityObservers = [
       NSApplication.didResignActiveNotification, NSWindow.didResignKeyNotification,
+      NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification,
     ].map { name in
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
         [weak self] _ in
@@ -90,30 +82,24 @@ import SwiftUI
     view.reflectScrolledClipView(view.contentView)
     boundsChanged()
     // Short text has nothing to scroll: an uninterrupted visible dwell counts as reading it.
-    if available <= 2 {
-      dwell?.cancel()
-      dwell = Task { [weak self] in
-        var visibleSince: TimeInterval?
-        var generation = self?.dwellGeneration
-        while !Task.isCancelled {
-          guard let self, self.connected else { return }
-          if generation != self.dwellGeneration {
-            visibleSince = nil
-            generation = self.dwellGeneration
-          }
-          let visible =
-            NSApp.isActive && self.scrollView?.window?.isKeyWindow == true && self.inputAllowed()
-          let now = ProcessInfo.processInfo.systemUptime
-          if !visible {
-            visibleSince = nil
-          } else if let since = visibleSince, now - since >= AppleMetrics.readDwell {
-            self.report()
-            return
-          } else if visibleSince == nil {
-            visibleSince = now
-          }
-          do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
-        }
+    scheduleDwell()
+  }
+
+  private func scheduleDwell() {
+    dwell?.cancel()
+    dwell = nil
+    guard connected, !reported, available <= 2 else { return }
+    let visible =
+      NSApp.isActive && scrollView?.window?.isKeyWindow == true && inputAllowed()
+    guard visible else { return }
+    let generation = dwellGeneration
+    dwell = Task { [weak self] in
+      do { try await Task.sleep(for: .seconds(AppleMetrics.readDwell)) } catch { return }
+      guard !Task.isCancelled, let self, self.connected, self.dwellGeneration == generation else {
+        return
+      }
+      if NSApp.isActive && self.scrollView?.window?.isKeyWindow == true && self.inputAllowed() {
+        self.report()
       }
     }
   }
@@ -200,13 +186,14 @@ import SwiftUI
 
   // MARK: Edge pulls
 
-  /// Trackpad and wheel input at the text's edges. Returns true when the event is consumed.
+  /// Trackpad and wheel input at the bottom edge for read-end completion only.
+  /// Horizontal scrolling belongs natively to code blocks and embedded media.
   func receive(_ event: NSEvent) -> Bool {
-    guard inputAllowed(), let view = scrollView, let window = view.window, event.window === window,
+    guard finishEnabled, available > 2,
+      inputAllowed(), let view = scrollView, let window = view.window, event.window === window,
       window.attachedSheet == nil,
       view.bounds.contains(view.convert(event.locationInWindow, from: nil))
     else { return false }
-    motion.surfaceWidth = view.bounds.width
     let phase = WheelPhase(event)
     if committed {
       // The check waits for the hand: lifting off the trackpad (end or momentum) closes the layer;
@@ -230,20 +217,11 @@ import SwiftUI
     let atBottom = offset >= available - 1
     let sideways = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
     let edge: Edge? =
-      edgeName
-      ?? (sideways && event.scrollingDeltaX > 0
-        ? .right
-        : sideways
-          ? nil
-          : atBottom && event.scrollingDeltaY < 0 ? .bottom : nil)
+      edgeName ?? (!sideways && atBottom && event.scrollingDeltaY < 0 ? .bottom : nil)
     guard let edge else { return false }
     edgeName = edge
-    let delta: CGFloat =
-      switch edge {
-      case .bottom: -event.scrollingDeltaY
-      case .right: event.scrollingDeltaX
-      }
-    let travel = edge == .bottom && finishEnabled ? min(AppleMetrics.space40, delta) * 0.5 : delta
+    let delta = -event.scrollingDeltaY
+    let travel = min(AppleMetrics.space40, delta) * 0.5
     distance = max(0, distance + travel)
     samples.append((event.timestamp, distance))
     samples.removeAll { event.timestamp - $0.0 > AppleMetrics.gestureVelocityWindow }
@@ -251,10 +229,7 @@ import SwiftUI
     rest?.cancel()
     if phase == .discrete {
       rest = Task { [weak self] in
-        try? await Task.sleep(
-          for: .seconds(
-            self?.finishEnabled == true
-              ? AppleMetrics.finishWheelRest : AppleMetrics.gestureWheelRest))
+        try? await Task.sleep(for: .seconds(AppleMetrics.finishWheelRest))
         guard !Task.isCancelled, let self else { return }
         if self.committed { self.releaseFinish() } else { self.release(cancelled: false) }
       }
@@ -282,15 +257,10 @@ import SwiftUI
 
   private func follow(_ edge: Edge) {
     switch edge {
-    case .right:
-      motion.swipe = distance
-    case .bottom where finishEnabled:
+    case .bottom:
       motion.finish = min(distance, AppleMetrics.gestureFinishDistance)
       // Finishing completes the moment the distance is reached, not on release.
       if distance >= AppleMetrics.gestureFinishDistance { commitFinish() }
-    case .bottom:
-      motion.edge =
-        -AppleMetrics.gestureEdgeLimit * distance / (distance + AppleMetrics.gestureEdgeLimit)
     }
   }
 
@@ -301,28 +271,11 @@ import SwiftUI
 
   private func release(cancelled: Bool) {
     rest?.cancel()
-    guard let edge = edgeName, !committed else { return }
-    let width = scrollView?.bounds.width ?? 1
-    let flick =
-      distance > AppleMetrics.gestureFlickDistance && velocity > AppleMetrics.gestureFlickSpeed
-    let close: Bool =
-      switch edge {
-      case .right: !cancelled && (distance >= width * AppleMetrics.motionDeckTravel || flick)
-      case .bottom: false
-      }
-    if close {
-      committed = true
-      MomentumShield.start(window: scrollView?.window)
-      self.close()
-      return
-    }
+    guard edgeName != nil, !committed else { return }
     let speed = velocity
     reset()
     withAnimation(Motion.spring(velocity: Double(speed))) {
-      motion.dismiss = 0
-      motion.swipe = 0
       motion.finish = 0
-      motion.edge = 0
     }
     setTools(hidden: false)
   }
@@ -362,10 +315,7 @@ import SwiftUI
     release(cancelled: true)
     reset()
     withAnimation(Motion.spring()) {
-      motion.dismiss = 0
-      motion.swipe = 0
       motion.finish = 0
-      motion.edge = 0
       motion.confirmed = false
     }
   }
@@ -526,13 +476,5 @@ struct ReaderToolsTuck: ViewModifier {
       )
       .allowsHitTesting(!hidden)
       .accessibilityHidden(hidden)
-  }
-}
-
-/// Dismiss gestures carry the sheet, its background and tools together.
-struct ReaderSurfaceOffset: ViewModifier {
-  let motion: ReaderMotion
-  func body(content: Content) -> some View {
-    content.offset(x: motion.swipe, y: motion.dismiss)
   }
 }

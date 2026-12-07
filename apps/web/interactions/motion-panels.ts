@@ -96,7 +96,7 @@ export const panelMotion: Record<string, any> = {
 			el,
 			rise
 				? [
-						{ opacity: 0, transform: `translateY(${tokens.motion.expandedContentY}px)` },
+						{ opacity: 0.72, transform: `translateY(${tokens.motion.expandedContentY}px)` },
 						{ opacity: 1, transform: "none" },
 					]
 				: [{ opacity: 0 }, { opacity: 1 }],
@@ -292,7 +292,8 @@ export const panelMotion: Record<string, any> = {
 			if (phone || ((growing || settings) && !keepVisual)) this.dim(el, null);
 			delete el.dataset.readerGrowing;
 		};
-		sheet.style.opacity = resume?.opacity || "0";
+		// During preview <-> fullscreen resize, keep the surface opaque so there is no 1-frame flash.
+		if (!resizing) sheet.style.opacity = resume?.opacity || "0";
 		const task = { frame: 0, restore };
 		this.panelTasks.set(el, task);
 		task.frame = requestAnimationFrame(() => {

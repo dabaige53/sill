@@ -12,7 +12,7 @@ const tilt = (x: number, width: number) =>
 export const appStacksMethods = {
 	bindStacks(this: AppController) {
 		this.stackIndex = new Map<string, number>();
-		let g: DeckGesture = null;
+		let g: (DeckGesture & { width?: number; frame?: number }) | null = null;
 		this.grid.addEventListener("pointerdown", (e?: TargetEvent<PointerEvent>) => {
 			const deck = e.target.closest?.<Deck>(".deck");
 			if (!deck || e.button !== 0 || e.isPrimary === false) return;
@@ -22,12 +22,23 @@ export const appStacksMethods = {
 			deck._wheel = null;
 			this.stackDragUntil = 0;
 			deck._cancelGesture = () => {
+				if (g?.frame) cancelAnimationFrame(g.frame);
 				g = null;
 				deck.classList.remove("is-dragging");
 				clearTimeout(deck._wheel?.t);
 				deck._wheel = null;
 			};
-			g = { deck, id: e.pointerId, x: e.clientX, y: e.clientY, at: Date.now(), live: false, dx: 0 };
+			g = {
+				deck,
+				id: e.pointerId,
+				x: e.clientX,
+				y: e.clientY,
+				at: Date.now(),
+				live: false,
+				dx: 0,
+				width: deck.offsetWidth || 1,
+				frame: 0,
+			};
 		});
 		document.addEventListener("pointermove", (e?: TargetEvent<PointerEvent>) => {
 			if (!g || e.pointerId !== g.id) return;
@@ -48,16 +59,24 @@ export const appStacksMethods = {
 			}
 			if (e.cancelable) e.preventDefault();
 			g.dx = dx;
-			this.deckFollow(g.deck, dx);
+			if (!g.frame) {
+				const current = g;
+				current.frame = requestAnimationFrame(() => {
+					current.frame = 0;
+					if (g === current) this.deckFollow(current.deck, current.dx, current.width);
+				});
+			}
 		});
 		const release = (e?: Pick<PointerEvent, "pointerId">, cancelled?: boolean) => {
 			if (!g || e.pointerId !== g.id) return;
 			const d = g;
+			if (d.frame) cancelAnimationFrame(d.frame);
 			g = null;
 			if (!d.live) return;
+			this.deckFollow(d.deck, d.dx, d.width);
 			d.deck.classList.remove("is-dragging");
 			this.stackDragUntil = Date.now() + 350;
-			const w = d.deck.offsetWidth,
+			const w = d.width || d.deck.offsetWidth,
 				v = d.dx / Math.max(1, Date.now() - d.at);
 			const go =
 				!cancelled && (Math.abs(d.dx) > w * 0.3 || (Math.abs(v) > 0.45 && Math.abs(d.dx) > 30));
@@ -109,7 +128,7 @@ export const appStacksMethods = {
 			{ passive: false },
 		);
 	},
-	deckParts(this: AppController, deck?: Deck) {
+	deckParts(this: AppController, deck?: Deck, width?: number) {
 		const cards = [...deck.children] as HTMLElement[],
 			i = Number(deck.dataset.cur || 0);
 		return {
@@ -118,11 +137,11 @@ export const appStacksMethods = {
 			top: cards[i],
 			next: cards[i + 1],
 			prev: cards[i - 1],
-			w: deck.offsetWidth || 1,
+			w: width || deck.offsetWidth || 1,
 		};
 	},
-	deckFollow(this: AppController, deck?: Deck, dx?: number) {
-		const { top, next, prev, w } = this.deckParts(deck);
+	deckFollow(this: AppController, deck?: Deck, dx?: number, width?: number) {
+		const { top, next, prev, w } = this.deckParts(deck, width);
 		if (dx <= 0 || !prev) {
 			// At either end the card stays still; only a real neighbor can be revealed.
 			const x = dx < 0 && next ? dx : 0,

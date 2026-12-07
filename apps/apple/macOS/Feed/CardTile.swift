@@ -45,7 +45,7 @@ struct CardTile: View {
         return .handled
       }
       .modifier(CardAccessibility(card: card, state: state))
-      .modifier(CardGeometrySource(id: card.id))
+      .modifier(CardGeometrySource(id: card.id, state: state))
       // Web `.feed-card`: the whole card opens, so the pointer says so.
       .modifier(HandCursor())
   }
@@ -98,7 +98,6 @@ struct CardFace: View {
     let selection: Color =
       state.selected ? AppleColors.accent : selecting ? AppleColors.lineHover : .clear
     CardBody(card: card, state: state, context: context)
-      .modifier(ContentFade(value: context.columnWidth))
       .environment(\.cardFaded, faded)
       .environment(\.contentAppearance, context.appearance)
       .environment(\.cardPaddingScale, context.paddingScale)
@@ -194,6 +193,13 @@ struct CardPointer: ViewModifier {
             }
           }
       )
+      .onReceive(
+        NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+      ) { _ in
+        hold?.cancel()
+        phase = .idle
+        pressed = false
+      }
   }
 
   private func pickUp(at point: CGPoint) {
@@ -256,7 +262,9 @@ struct CardCarry {
       .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .mouseMoved, .scrollWheel,
     ]) { event in
       let key = event.type == .keyDown
-      MainActor.assumeIsolated { focusVisible = key }
+      MainActor.assumeIsolated {
+        if focusVisible != key { focusVisible = key }
+      }
       return event
     }
   }

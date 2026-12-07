@@ -397,38 +397,42 @@ export const appPanelsMethods = {
 	},
 	updateReading(this: AppController, id?: string, scroll?: HTMLElement) {
 		const available = scroll.scrollHeight - scroll.clientHeight;
-		const end = scroll.querySelector<HTMLElement>("#reader-end");
-		const viewport = scroll.getBoundingClientRect();
-		const endBox = end?.getBoundingClientRect();
-		// The content end precedes trailing actions/padding. Seeing it counts as reaching the end.
-		const reachedEnd =
-			available <= 2 ||
-			available - scroll.scrollTop <= 8 ||
-			(viewport.height > 0 &&
-				!!endBox &&
-				endBox.top >= viewport.top &&
-				endBox.bottom <= viewport.bottom + 2);
+		let reachedEnd = available <= 2 || available - scroll.scrollTop <= 8;
+		const end = document.getElementById("reader-end");
+		if (!reachedEnd && end && scroll.contains(end)) {
+			const viewport = scroll.getBoundingClientRect();
+			if (viewport.height > 0) {
+				const endBox = end.getBoundingClientRect();
+				// The content end precedes trailing actions/padding. Seeing it counts as reaching the end.
+				reachedEnd = endBox.top >= viewport.top && endBox.bottom <= viewport.bottom + 2;
+			}
+		}
 		const actual = reachedEnd ? 1 : Math.max(0, Math.min(1, scroll.scrollTop / available));
 		const before = Store.item(id);
+		const wasRead = before.read;
 		const stored = Math.max(before.progress || 0, pendingProgress.get(id) || 0);
 		const p = Math.max(stored, actual);
-		const read = before.read || reachedEnd;
-		if (read !== before.read) {
+		const read = wasRead || reachedEnd;
+		if (read !== wasRead) {
 			pendingProgress.delete(id);
 			Store.patch(id, { progress: p, read });
 		} else if (p > (before.progress || 0) && p !== stored) pendingProgress.set(id, p);
 		const bar = document.getElementById("reader-progress");
 		if (bar) bar.style.transform = `scaleX(${actual})`;
-		document.getElementById("reader-end")?.classList.toggle("is-done", Store.item(id).read);
-		this.dialog.querySelectorAll<HTMLElement>(".progress-ring").forEach((n?: HTMLElement) => {
-			n.setAttribute("aria-valuenow", String(Math.round(p * 100)));
-			n.querySelector<HTMLElement>("circle:last-child").setAttribute(
-				"stroke-dashoffset",
-				String(50.265 * (1 - p)),
-			);
-		});
+		end?.classList.toggle("is-done", read);
+		if (p !== stored || read !== wasRead) {
+			const pct = String(Math.round(p * 100));
+			const offset = String(50.265 * (1 - p));
+			this.dialog.querySelectorAll<HTMLElement>(".progress-ring").forEach((n?: HTMLElement) => {
+				n.setAttribute("aria-valuenow", pct);
+				n.querySelector<HTMLElement>("circle:last-child")?.setAttribute(
+					"stroke-dashoffset",
+					offset,
+				);
+			});
+		}
 		// Do not replace the feed card and disturb focus/layout for every fractional progress update.
-		if (Store.item(id).read !== before.read) {
+		if (read !== wasRead) {
 			if (this.dialog.open) deferReadingRefresh(this, id);
 			else this.refreshCard(id);
 		}

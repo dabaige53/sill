@@ -17,8 +17,8 @@ test("desktop card entry matches its source rect and phone entry keeps its sheet
 		f.motion.openPanel(dialog, source);
 		const entry = f.animations.find((a: any) => a.frames[0].transform?.startsWith("translate("));
 		assert.equal(entry.frames[0].transform, "translate(-450px,-220px) scale(0.5,0.5)");
-		assert.equal(entry.options.stiffness, 274);
-		assert.equal(entry.options.damping, 30);
+		assert.equal(entry.options.stiffness, 420);
+		assert.equal(entry.options.damping, 38);
 		const dim = f.animations.find((a: any) => a.options.pseudoElement === "::backdrop");
 		assert.ok(dim, "the dim grows with the card, not one frame ahead");
 		assert.equal(dim.options.stiffness, entry.options.stiffness);
@@ -28,8 +28,8 @@ test("desktop card entry matches its source rect and phone entry keeps its sheet
 		assert.equal(f.el.style.visibility, "hidden");
 		f.motion.returnSource(dialog);
 		assert.equal(f.el.style.visibility, "");
-		assert.equal(f.animations.at(-1).options.duration, 100);
-		assert.equal(f.animations.at(-1).options.delay, 0.22);
+		assert.equal(f.animations.at(-1).options.duration, 80);
+		assert.equal(f.animations.at(-1).options.delay, 0.14);
 		assert.equal(f.animations.at(-1).options.ease, "linear");
 		assert.equal(f.animations.at(-1).frames[0].opacity, 0);
 		assert.equal(f.animations.at(-1).frames[1].opacity, 1);
@@ -73,7 +73,7 @@ test("desktop detail tools start with the surface after layout and cancel togeth
 		const reveals = motions.filter((a: any) => !("transform" in a.frames[0]));
 		assert.deepEqual(
 			reveals.map((a: any) => a.options.delay),
-			[0.1, 0, 0],
+			[0.04, 0, 0],
 		);
 		assert.ok(
 			reveals.every((a: any) => a.frames[0].opacity === 0 && !("transform" in a.frames[0])),
@@ -113,8 +113,8 @@ test("return content changes inside the opaque surface while the real card stays
 		assert.equal(face.inert, true);
 		assert.equal(face.style.transform, "scale(2,2)");
 		assert.equal(source.style.visibility, "hidden");
-		assert.equal(f.animations.at(-1).options.delay, 0.08);
-		assert.equal(f.animations.at(-1).options.duration, 140);
+		assert.equal(f.animations.at(-1).options.delay, 0.04);
+		assert.equal(f.animations.at(-1).options.duration, 110);
 		f.animations.at(-1).finish();
 		assert.equal(face.style.opacity, "1");
 		assert.equal(source.style.visibility, "hidden");
@@ -147,7 +147,7 @@ test("nested detail exit keeps the frozen parent-size surface until completion a
 		assert.equal(captured.face.isConnected, true);
 		assert.equal(captured.face.shadowRoot.querySelector(".reader-scroll").scrollTop, 480);
 		assert.equal(f.animations.length, 1, "only the outgoing child moves");
-		assert.equal(f.animations[0].options.duration, 220);
+		assert.equal(f.animations[0].options.duration, 170);
 		f.animations[0].finish();
 		await Promise.resolve();
 		await Promise.resolve();
@@ -282,8 +282,8 @@ test("expanded resize uses card geometry and reveals content during travel witho
 		// Expanding clips the full page to the preview frame and opens it, so text never scales.
 		assert.equal(surface.frames[0].clipPath, "inset(100px 300px 100px 300px round 0px)");
 		assert.equal(surface.frames.at(-1).clipPath, "inset(0px 0px 0px 0px round 0px)");
-		assert.equal(surface.options.stiffness, 274);
-		assert.equal(surface.options.damping, 27);
+		assert.equal(surface.options.stiffness, 420);
+		assert.equal(surface.options.damping, 38);
 		assert.ok(f.animations.some((a) => a.target === dialog.querySelector(".reader-body")));
 		assert.equal(dialog.querySelectorAll("iframe").length, 1);
 		assert.equal(dialog.querySelector("[data-resize-visual]"), null);

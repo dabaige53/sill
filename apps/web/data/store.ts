@@ -60,6 +60,7 @@ interface CardStore {
 	item(id?: string): CardItem;
 	card(id?: string): Card;
 	patch(id?: string, values?: CardState): void;
+	patchMany(ids?: string[], values?: CardState): void;
 	pref<K extends string>(key?: K): State["preferences"][K];
 	setPref<K extends keyof Preferences, V extends Preferences[K] | string>(
 		key?: K,
@@ -93,6 +94,34 @@ const DefaultPreferences: Preferences = {
 	onboarded: true,
 	hiddenActions: [],
 };
+const DefaultItem: CardItem = {
+	seen: false,
+	read: false,
+	bookmarked: false,
+	later: false,
+	progress: 0,
+	note: "",
+	snoozedUntil: 0,
+	dismissed: false,
+	reminderDone: false,
+	lastReminderKey: "",
+	lastNotifiedAt: 0,
+	readAt: 0,
+	restoredAt: 0,
+};
+const initializedItems = new WeakSet<CardState>();
+let indexedCardsRef: Card[] | null = null;
+let indexedCardsLength = -1;
+const cardIndex = new Map<string, Card>();
+
+function syncCardIndex(cards: Card[]) {
+	if (indexedCardsRef === cards && indexedCardsLength === cards.length) return;
+	cardIndex.clear();
+	for (const card of cards) if (!cardIndex.has(card.id)) cardIndex.set(card.id, card);
+	indexedCardsRef = cards;
+	indexedCardsLength = cards.length;
+}
+
 const Store: CardStore = {
 	key: "sill-preview",
 	state: {} as StoreState,
@@ -110,7 +139,7 @@ const Store: CardStore = {
 	sanitizeItem(this: CardStore, x?: Record<string, unknown>): CardItem {
 		const timestamp = (n?: unknown) =>
 			Number.isFinite(n) && (n as number) > 0 && (n as number) < 8.64e15 ? (n as number) : 0;
-		return {
+		const item: CardItem = {
 			seen: !!x.seen,
 			read: !!x.read,
 			archived: !!x.archived,
@@ -130,6 +159,8 @@ const Store: CardStore = {
 			readAt: timestamp(x.readAt),
 			restoredAt: timestamp(x.restoredAt),
 		};
+		initializedItems.add(item);
+		return item;
 	},
 	load(this: CardStore): StoreState {
 		this.state = this.fresh();
@@ -196,31 +227,34 @@ const Store: CardStore = {
 		return this.state;
 	},
 	item(this: CardStore, id?: string): CardItem {
-		const defaults: CardItem = {
-			seen: false,
-			read: false,
-			bookmarked: false,
-			later: false,
-			progress: 0,
-			note: "",
-			snoozedUntil: 0,
-			dismissed: false,
-			reminderDone: false,
-			lastReminderKey: "",
-			lastNotifiedAt: 0,
-			readAt: 0,
-			restoredAt: 0,
-		};
-		this.state.items[id] = { ...defaults, ...this.state.items[id] };
-		return this.state.items[id] as CardItem;
+		const existing = this.state.items[id];
+		if (existing && initializedItems.has(existing)) return existing as CardItem;
+		const item: CardItem = existing ? { ...DefaultItem, ...existing } : { ...DefaultItem };
+		initializedItems.add(item);
+		this.state.items[id] = item;
+		return item;
 	},
 	card(this: CardStore, id?: string): Card {
-		return this.state.cards.find((c) => c.id === id);
+		const cards = this.state.cards;
+		if (!cards) return undefined;
+		syncCardIndex(cards);
+		return cardIndex.get(id);
 	},
 	patch(this: CardStore, id?: string, values?: CardState) {
 		const item = this.item(id);
 		if (values.read && !item.read && !values.readAt) values = { ...values, readAt: Date.now() };
 		Object.assign(item, values);
+		this.save();
+	},
+	patchMany(this: CardStore, ids: string[] = [], values?: CardState) {
+		if (!ids.length) return;
+		const now = Date.now();
+		for (const id of ids) {
+			const item = this.item(id);
+			const next =
+				values.read && !item.read && !values.readAt ? { ...values, readAt: now } : values;
+			Object.assign(item, next);
+		}
 		this.save();
 	},
 	pref<K extends string>(this: CardStore, key?: K): State["preferences"][K] {
@@ -245,7 +279,9 @@ const Store: CardStore = {
 		const index = this.state.cards.findIndex((c) => c.id === id);
 		if (index < 0) return;
 		const { tags: _old, ...card } = this.state.cards[index];
-		this.state.cards[index] = tags.length ? { ...card, tags } : card;
+		const updated = tags.length ? { ...card, tags } : card;
+		this.state.cards[index] = updated;
+		if (indexedCardsRef === this.state.cards) cardIndex.set(id, updated);
 		this.save();
 	},
 	tasks(this: CardStore, c?: Card): { id: string; text: string; done: boolean }[] {

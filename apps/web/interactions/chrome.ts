@@ -116,13 +116,18 @@ class ChromeAutoHide {
 			return;
 		}
 		const y = this.position(),
-			dy = y - this.last,
-			max = this.limit();
+			dy = y - this.last;
 		this.last = y;
 		if (!dy) return;
 		clearTimeout(this.timer);
+		if (y <= EDGE) {
+			this.down = this.up = 0;
+			this.show();
+			return;
+		}
+		const max = this.limit();
 		const finishing = y >= max - FINISH_ZONE && this.endOwned();
-		if (y <= EDGE || (y >= max - EDGE && !finishing)) {
+		if (y >= max - EDGE && !finishing) {
 			this.down = this.up = 0;
 			this.show();
 			return;

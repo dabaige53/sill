@@ -54,7 +54,6 @@
 	box-shadow: var(--shadow);
 	transform-origin: 50% 100%;
 	visibility: hidden;
-	will-change: transform;
 }
 .deck-card.is-top {
 	visibility: visible;
@@ -81,6 +80,10 @@
 }
 .deck.is-dragging {
 	cursor: grabbing;
+}
+.deck.is-dragging .deck-card,
+.deck[data-busy] .deck-card {
+	will-change: transform;
 }
 /* While a card is in the hand or in flight it passes over the neighbouring columns. */
 .stack-card:has(.deck.is-dragging),

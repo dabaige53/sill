@@ -27,6 +27,8 @@ import SillKit
   func requestFocus() { focusRequest += 1 }
   /// Interface only: this card's more menu is open (Web `.tools-open`).
   var menuOpen = false
+  /// Interface only: hidden in the feed while its flight surface is drawn in `ReaderOverlay`.
+  var hiddenForFlight = false
   /// Foreground writes in flight for this card. Only this card's controls lock while it is above 0.
   private(set) var writing = 0
 

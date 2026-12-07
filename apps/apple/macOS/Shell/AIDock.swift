@@ -33,7 +33,7 @@ struct AIDock: View {
   private var moveGesture: some Gesture {
     DragGesture(minimumDistance: AppleMetrics.space4, coordinateSpace: .global)
       .onChanged { value in
-        guard abs(value.translation.width) > abs(value.translation.height) else { return }
+        guard !focused, abs(value.translation.width) > abs(value.translation.height) else { return }
         let range = bounds(window.width)
         let next = offset + value.translation.width - lastDrag
         Motion.instantly {

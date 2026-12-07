@@ -146,21 +146,23 @@ private struct ReaderBackdrop: View {
   }
 }
 
-// Geometry is measured in one window coordinate space. The feed never moves into the overlay.
+// Geometry is measured in the feed's static content space (0 callbacks while scrolling) and
+// translated into window coordinates on open/close. Each tile observes only its own `CardState`.
 struct CardGeometrySource: ViewModifier {
   let id: String
+  let state: CardState
   @Environment(Reader.self) private var reader
   func body(content: Content) -> some View {
     content
       .onGeometryChange(for: CGRect.self) {
-        $0.frame(in: .named("card-workspace"))
+        $0.frame(in: .named("feed-content"))
       } action: {
         reader.cardFrames[id] = $0
       }
-      .opacity((reader.shown || reader.returning) && reader.matchedCard == id ? 0 : 1)
+      .opacity(state.hiddenForFlight ? 0 : 1)
       .animation(
-        reader.shown ? Motion.ease(AppleMetrics.motionDetailFade) : nil,
-        value: reader.shown
+        state.hiddenForFlight ? Motion.ease(AppleMetrics.motionDetailFade) : nil,
+        value: state.hiddenForFlight
       )
       .onDisappear { reader.cardFrames.removeValue(forKey: id) }
   }
@@ -218,11 +220,10 @@ struct DetailReveal: ViewModifier {
     // Returning to the card: the tools leave first instead of riding the edge back; the text
     // stays in the surface until the handoff.
     let leaving = tools && reader.returning
-    // Expanding or shrinking: the text takes its new layout at once, so it fades in while the
-    // frame travels instead of jumping inside it (Web `revealDetail` the same).
+    // Expanding or shrinking: keep content visible instead of blanking to white while resizing.
     let settling = !tools && reader.resizeSource != nil && !reader.resizeShown
     let opacity: Double =
-      leaving || settling ? 0 : reader.matching || visible ? 1 : 0
+      leaving ? 0 : settling ? 0.72 : reader.matching || visible ? 1 : 0
     content.opacity(opacity)
       // The new layout rises into place with the opening frame instead of popping in.
       .offset(y: settling ? AppleMetrics.expandedContentY : 0)
@@ -317,10 +318,14 @@ struct CardFlightSurface: AnimatableModifier {
       // The card's own fill and shadow turn into the sheet's as it lifts, so nothing swaps at
       // either end: a read card stays gray and shadowless instead of showing a white rim.
       let sourceFill = sourceFaded ? AppleColors.readCard : AppleColors.card
-      shape.fill(sourceFill).frame(width: rect.width, height: rect.height)
-        .shadow(.card, visible: !sourceFaded).opacity(1 - lift)
-      shape.fill(AppleColors.card).frame(width: rect.width, height: rect.height)
-        .shadow(.sheet).opacity(lift)
+      if lift < 0.999 {
+        shape.fill(sourceFill).frame(width: rect.width, height: rect.height)
+          .shadow(.card, visible: !sourceFaded).opacity(1 - lift)
+      }
+      if lift > 0.001 && (targetRadius > 0 || lift < 0.999) {
+        shape.fill(AppleColors.card).frame(width: rect.width, height: rect.height)
+          .shadow(.sheet).opacity(lift)
+      }
       ZStack(alignment: .topLeading) {
         sourceFill
         AppleColors.card.opacity(sourceFaded ? lift : 1)
@@ -330,7 +335,7 @@ struct CardFlightSurface: AnimatableModifier {
           .offset(
             x: stationaryContent ? target.minX - rect.minX : 0,
             y: stationaryContent ? target.minY - rect.minY : 0)
-        if let id {
+        if let id, blend < 0.999 {
           CardTransitionFace(id: id)
             .frame(width: source.width, height: source.height, alignment: .topLeading)
             .opacity(1 - blend)

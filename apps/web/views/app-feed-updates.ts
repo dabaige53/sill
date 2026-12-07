@@ -13,11 +13,19 @@ export const appFeedUpdatesMethods = {
 		const key = (n: HTMLElement) =>
 			n.dataset.card || n.dataset.stack || n.dataset.stackOpen || "shelf";
 		const positions = animate
-			? new Map<string, { node: HTMLElement; rect: DOMRect }>(
-					surfaces.map((n: HTMLElement) => [
-						key(n),
-						{ node: n.cloneNode(true) as HTMLElement, rect: n.getBoundingClientRect() },
-					]),
+			? new Map<string, { node: HTMLElement | null; rect: DOMRect; text: string }>(
+					surfaces.map((n: HTMLElement) => {
+						const rect = n.getBoundingClientRect();
+						const visible = rect.bottom > 0 && rect.top < innerHeight;
+						return [
+							key(n),
+							{
+								node: visible ? (n.cloneNode(true) as HTMLElement) : null,
+								rect,
+								text: n.textContent || "",
+							},
+						];
+					}),
 				)
 			: null;
 		const anchors = nodes
@@ -76,13 +84,13 @@ export const appFeedUpdatesMethods = {
 					if (rect.bottom > 0 && rect.top < innerHeight) {
 						if (previous) {
 							MotionEngine.flip(node, previous.rect);
-							if (previous.node.textContent !== node.textContent)
+							if (previous.text !== (node.textContent || ""))
 								MotionEngine.fade(node.querySelector(".card-body") || node);
 						} else MotionEngine.drop(node, this.sheetLeaving ? MotionEngine.time("fast") : 0);
 					}
 					positions.delete(key(node));
 				});
-			for (const [id, { node, rect }] of positions) MotionEngine.retire(node, rect, id);
+			for (const [id, { node, rect }] of positions) if (node) MotionEngine.retire(node, rect, id);
 		}
 	},
 	showNew(this: AppController, quiet = false) {
@@ -172,9 +180,7 @@ export const appFeedUpdatesMethods = {
 		}
 		const key = target === "bookmark" ? "bookmarked" : "later";
 		const value = !ids.every((id) => Store.item(id)[key]);
-		ids.forEach((id?: string) => {
-			Store.patch(id, { [key]: value });
-			this.refreshCard(id);
-		});
+		Store.patchMany(ids, { [key]: value });
+		this.refreshCard(ids[0]);
 	},
 };

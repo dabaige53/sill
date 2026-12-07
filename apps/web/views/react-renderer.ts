@@ -43,11 +43,13 @@ export function renderView(container: Element, content: ReactNode, replace = fal
 		roots.set(container, entry);
 	}
 	const current = entry;
-	// A panel opening resets its uncontrolled inputs. Feed updates retain keyed cards.
+	// A panel opening resets its uncontrolled inputs via Fragment key. Only flush a null teardown
+	// pass when active media embeds need their playback position persisted before remount.
 	if (replace) {
 		cancelMotion(container, true);
-		// Media cleanup saves its position; the next surface must read that saved value.
-		flushSync(() => current.root.render(null));
+		if (container.querySelector("video, audio, iframe")) {
+			flushSync(() => current.root.render(null));
+		}
 		current.revision++;
 	}
 	flushSync(() =>

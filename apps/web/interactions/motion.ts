@@ -160,6 +160,7 @@ const MotionEngine: Record<string, any> = {
 	bind() {
 		let pressed: HTMLElement[] = [];
 		let target: HTMLElement | null = null;
+		let targetRect: DOMRect | null = null;
 		let pointer = -1;
 		const release = () => {
 			for (const el of pressed) {
@@ -171,6 +172,7 @@ const MotionEngine: Record<string, any> = {
 			}
 			pressed = [];
 			target = null;
+			targetRect = null;
 			pointer = -1;
 		};
 		document.addEventListener("pointerdown", (event: PointerEvent) => {
@@ -188,6 +190,7 @@ const MotionEngine: Record<string, any> = {
 				target = null;
 				return;
 			}
+			targetRect = target.getBoundingClientRect();
 			pointer = event.pointerId;
 			pressed = [target.querySelector<HTMLElement>(".nav-icon,.check-dot") || target];
 			if (target.matches(".nav-tab")) {
@@ -210,13 +213,12 @@ const MotionEngine: Record<string, any> = {
 			}
 		});
 		document.addEventListener("pointermove", (event: PointerEvent) => {
-			if (!target || event.pointerId !== pointer) return;
-			const rect = target.getBoundingClientRect();
+			if (!target || !targetRect || event.pointerId !== pointer) return;
 			if (
-				event.clientX < rect.left ||
-				event.clientX > rect.right ||
-				event.clientY < rect.top ||
-				event.clientY > rect.bottom
+				event.clientX < targetRect.left ||
+				event.clientX > targetRect.right ||
+				event.clientY < targetRect.top ||
+				event.clientY > targetRect.bottom
 			)
 				release();
 		});
@@ -296,8 +298,8 @@ const MotionEngine: Record<string, any> = {
 			play(
 				ring,
 				[
-					{ inset: "0px", opacity: drop.opacity },
-					{ inset: `-${drop.spread}px`, opacity: 0 },
+					{ transform: "scale(1)", opacity: drop.opacity },
+					{ transform: "scale(1.045, 1.46)", opacity: 0 },
 				],
 				{ duration: drop.duration, easing: this.curve(), repeat: Infinity },
 			),
@@ -416,19 +418,13 @@ const MotionEngine: Record<string, any> = {
 		this.layoutAnimations.get(el)?.cancel();
 		this.layoutAnimations.delete(el);
 		if (window.innerWidth <= 650) return;
-		const now = newRect || el.getBoundingClientRect(),
-			x = oldRect.left - now.left,
+		const now = newRect || el.getBoundingClientRect();
+		// Skip offscreen cards: animating unseen elements burns frames during resize and filter.
+		const vh = window.innerHeight || 0;
+		if (vh > 0 && oldRect.bottom <= 0 && now.bottom <= 0) return;
+		if (vh > 0 && oldRect.top >= vh && now.top >= vh) return;
+		const x = oldRect.left - now.left,
 			y = oldRect.top - now.top;
-		if (Math.abs(oldRect.width - now.width) > 1) {
-			const fade = this.fade(el.querySelector(".card-body") || el);
-			if (fade) {
-				this.layoutFades.set(el, fade);
-				const clear = () => {
-					if (this.layoutFades.get(el) === fade) this.layoutFades.delete(el);
-				};
-				fade.finished.then(clear, clear);
-			}
-		}
 		if (Math.abs(x) + Math.abs(y) > 1)
 			this.layoutAnimations.set(
 				el,

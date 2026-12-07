@@ -97,16 +97,24 @@ export const appFeedMethods = {
 			this.feedOrder = new Map();
 			this.feedOrderSort = this.sort;
 		}
-		const ranked = FeedPolicy.sort(Store.state.cards, this.sort, Store.state.items, this.feedNow);
-		const arrivals = ranked.filter((card) => !this.feedOrder.has(card.id));
-		// The first pass ranks everything; later arrivals go above the cards already in place.
-		if (arrivals.length) {
-			let top = this.feedOrder.size ? Math.min(...this.feedOrder.values()) : arrivals.length;
-			for (const card of arrivals.reverse()) this.feedOrder.set(card.id, --top);
+		const cards = Store.state.cards;
+		let hasArrivals = false;
+		for (const card of cards) {
+			if (!this.feedOrder.has(card.id)) {
+				hasArrivals = true;
+				break;
+			}
 		}
-		return Store.state.cards
-			.slice()
-			.sort((a, b) => this.feedOrder.get(a.id) - this.feedOrder.get(b.id));
+		if (hasArrivals) {
+			const ranked = FeedPolicy.sort(cards, this.sort, Store.state.items, this.feedNow);
+			const arrivals = ranked.filter((card) => !this.feedOrder.has(card.id));
+			// The first pass ranks everything; later arrivals go above the cards already in place.
+			if (arrivals.length) {
+				let top = this.feedOrder.size ? Math.min(...this.feedOrder.values()) : arrivals.length;
+				for (const card of arrivals.reverse()) this.feedOrder.set(card.id, --top);
+			}
+		}
+		return cards.slice().sort((a, b) => this.feedOrder.get(a.id) - this.feedOrder.get(b.id));
 	},
 	/** `anyKind` ignores the type chip, to learn which types still have results. */
 	filtered(this: AppController, anyKind = false): Card[] {

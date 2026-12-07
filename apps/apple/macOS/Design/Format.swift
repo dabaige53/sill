@@ -1,13 +1,43 @@
 import Foundation
 import SillKit
+import os
 
 /// Web `atoms/primitives.ts` time and length strings, with the same copy keys.
 enum Format {
+  private struct DateFormatters: @unchecked Sendable {
+    let localDay: DateFormatter
+    let isoDate: ISO8601DateFormatter
+    let isoFractional: ISO8601DateFormatter
+    let isoWhole: ISO8601DateFormatter
+
+    init(calendar: Calendar) {
+      let local = DateFormatter()
+      local.calendar = calendar
+      local.timeZone = .current
+      local.dateFormat = "yyyy-MM-dd"
+      localDay = local
+
+      let dateOnly = ISO8601DateFormatter()
+      dateOnly.formatOptions = [.withFullDate]
+      isoDate = dateOnly
+
+      let fractional = ISO8601DateFormatter()
+      fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      isoFractional = fractional
+
+      let whole = ISO8601DateFormatter()
+      whole.formatOptions = [.withInternetDateTime]
+      isoWhole = whole
+    }
+  }
+
   private static let calendar: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
     calendar.locale = Locale(identifier: "zh_CN")
     return calendar
   }()
+  private static let formatters = OSAllocatedUnfairLock(
+    initialState: DateFormatters(calendar: calendar))
 
   static func date(_ milliseconds: Double) -> Date {
     Date(timeIntervalSince1970: milliseconds / 1000)
@@ -46,11 +76,10 @@ enum Format {
   static func localDay(_ value: String) -> Date? {
     guard value.count == 10 else { return parseDate(value) }
     guard parseDate(value) != nil else { return nil }
-    let formatter = DateFormatter()
-    formatter.calendar = calendar
-    formatter.timeZone = .current
-    formatter.dateFormat = "yyyy-MM-dd"
-    return formatter.date(from: value)
+    return formatters.withLock {
+      if $0.localDay.timeZone != .current { $0.localDay.timeZone = .current }
+      return $0.localDay.date(from: value)
+    }
   }
 
   /// A reminder's own time: the clock today, the date before it on any other day.
@@ -90,21 +119,20 @@ enum Format {
 
   /// Web `cardDate`: ISO dates and offset timestamps only; offset-less times are ambiguous.
   static func parseDate(_ value: String) -> Date? {
-    if value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
-      let formatter = ISO8601DateFormatter()
-      formatter.formatOptions = [.withFullDate]
-      return formatter.date(from: value)
+    if value.count == 10,
+      value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
+    {
+      return formatters.withLock { $0.isoDate.date(from: value) }
     }
     guard
+      value.count > 10,
       value.range(
         of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$"#,
         options: [.regularExpression, .caseInsensitive]) != nil
     else { return nil }
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    if let date = formatter.date(from: value) { return date }
-    formatter.formatOptions = [.withInternetDateTime]
-    return formatter.date(from: value)
+    return formatters.withLock {
+      $0.isoFractional.date(from: value) ?? $0.isoWhole.date(from: value)
+    }
   }
 
   static func fileSize(_ bytes: Int?) -> String {

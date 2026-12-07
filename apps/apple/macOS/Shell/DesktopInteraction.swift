@@ -20,7 +20,7 @@ import Observation
 
   var layer: Layer {
     if panels.kind != nil { return .panel }
-    if reader.presented { return .reader }
+    if reader.active { return .reader }
     if drag.active { return .drag }
     if shell.menu.open || menu.id != nil { return .menu }
     return .home

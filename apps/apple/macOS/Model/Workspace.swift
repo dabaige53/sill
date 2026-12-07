@@ -356,10 +356,16 @@ import SillKit
 
   /// Web `checkReminders`: reminders that are due and not yet shown.
   func dueReminders(now: Double = Format.milliseconds()) -> [String] {
-    cards.filter { card in
-      FeedPolicy.eligible(
-        card, state: state(card.id), stored: baseline.items[card.id]?.object ?? [:], now: now)
-    }.map(\.id)
+    var due: [String] = []
+    for id in order {
+      guard let card = models[id], card.kind.remindable else { continue }
+      if FeedPolicy.eligible(
+        card, state: state(id), stored: baseline.items[id]?.object ?? [:], now: now)
+      {
+        due.append(id)
+      }
+    }
+    return due
   }
 
   /// Web `showNew`: the due reminders come back to the desk and count as shown.

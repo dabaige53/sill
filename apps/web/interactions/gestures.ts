@@ -15,7 +15,6 @@ class Gestures {
 	declare bindPull: GesturesMethods["bindPull"];
 	declare bindPullDown: GesturesMethods["bindPullDown"];
 	declare bindSheetDrag: GesturesMethods["bindSheetDrag"];
-	declare bindReaderSwipe: GesturesMethods["bindReaderSwipe"];
 	declare bindToastSwipe: GesturesMethods["bindToastSwipe"];
 
 	declare app: any;
@@ -28,7 +27,6 @@ class Gestures {
 		this.phone = matchMedia("(max-width:650px)");
 		this.bindSheetDrag();
 		this.bindPull();
-		this.bindReaderSwipe();
 		this.bindToastSwipe();
 	}
 	point(e?: any) {

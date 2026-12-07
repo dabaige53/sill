@@ -443,24 +443,34 @@ enum FeedEntry: Identifiable, Equatable {
     let shelved = workspace.cards.reduce(0) { $0 + (state($1.id).archived ? 1 : 0) }
     if shelved != shelfCount { shelfCount = shelved }
     // Saves, pagination and catalog updates keep existing cards in their current order.
-    let ranked = FeedPolicy.sort(
-      workspace.cards, mode: workspace.preferences.feedSort, state: state, now: now)
-    // The first pass ranks everything; later arrivals go above the cards already in place.
-    let arrivals = ranked.filter { order[$0.id] == nil }
-    let live = Set(workspace.cards.map(\.id))
-    var held = workspace.preferences.newHint == .off ? [] : waiting.filter(live.contains)
-    if !order.isEmpty, scrollOffset >= Feed.awayFromTop, workspace.preferences.newHint != .off {
-      let fresh = arrivals.map(\.id).filter { !held.contains($0) }
-      held += fresh
+    let allCards = workspace.cards
+    let hasArrivals = allCards.contains { order[$0.id] == nil }
+    let arrivals =
+      hasArrivals
+      ? FeedPolicy.sort(
+        allCards, mode: workspace.preferences.feedSort, state: state, now: now
+      ).filter { order[$0.id] == nil } : []
+    var held: [String] = []
+    if workspace.preferences.newHint != .off {
+      if !waiting.isEmpty {
+        let live = Set(allCards.map(\.id))
+        held = waiting.filter(live.contains)
+      }
+      if !order.isEmpty, scrollOffset >= Feed.awayFromTop, !arrivals.isEmpty {
+        let fresh = arrivals.map(\.id).filter { !held.contains($0) }
+        held += fresh
+      }
     }
     if held != waiting { waiting = held }
-    var top = order.values.min() ?? arrivals.count
-    for card in arrivals.reversed() {
-      top -= 1
-      order[card.id] = top
+    if !arrivals.isEmpty {
+      var top = order.values.min() ?? arrivals.count
+      for card in arrivals.reversed() {
+        top -= 1
+        order[card.id] = top
+      }
     }
     let hidden = Set(waiting)
-    let matched = workspace.cards.filter { card in
+    let matched = allCards.filter { card in
       if hidden.contains(card.id) { return false }
       let s = state(card.id)
       // Searching reaches archived cards; browsing shows only the desk.
@@ -523,9 +533,14 @@ enum FeedEntry: Identifiable, Equatable {
 
   private func matches(_ card: CardModel, state: CardState, text: String) -> Bool {
     // Web `matches`: title, summary, source, note, body and tags as one text.
-    card.searchText.contains(text)
-      || ([card.searchText, state.note.lowercased()] + state.tags(of: card).map { $0.lowercased() })
-        .joined(separator: " ").contains(text)
+    if card.searchText.contains(text) { return true }
+    let tags = state.tags(of: card)
+    guard !state.note.isEmpty || !tags.isEmpty else { return false }
+    if !state.note.isEmpty, state.note.lowercased().contains(text) { return true }
+    if tags.contains(where: { $0.lowercased().contains(text) }) { return true }
+    guard text.contains(" ") else { return false }
+    return ([card.searchText, state.note.lowercased()] + tags.map { $0.lowercased() })
+      .joined(separator: " ").contains(text)
   }
 }
 

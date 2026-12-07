@@ -66,15 +66,16 @@ export function feedView(
 					options={{
 						now: app.feedNow,
 						priorityImages: views.length < firstRow,
-						taskPreviewOrder: app.preserveFeed
-							? [
-									...app.grid.querySelectorAll<HTMLElement>(
-										`[data-card="${CSS.escape(card.id)}"] .checklist [data-action="task"]`,
-									),
-								].map((n) => n.dataset.extra)
-							: card.id === heldId
-								? taskPreviewOrder
-								: [],
+						taskPreviewOrder:
+							app.preserveFeed && card.type === "task" && card.tasks?.length
+								? [
+										...app.grid.querySelectorAll<HTMLElement>(
+											`[data-card="${CSS.escape(card.id)}"] .checklist [data-action="task"]`,
+										),
+									].map((n) => n.dataset.extra)
+								: card.id === heldId
+									? taskPreviewOrder
+									: [],
 					}}
 				/>,
 			);

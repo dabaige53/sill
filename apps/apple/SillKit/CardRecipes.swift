@@ -75,26 +75,49 @@ public enum CardRecipes {
     return value
   }
 
+  private static let cardCache: [String: [RecipeEntry]] = {
+    var cache: [String: [RecipeEntry]] = [:]
+    for key in types.keys {
+      cache[key] = (part(key, "card")?.array ?? part("default", "card")?.array ?? []).map(
+        RecipeEntry.init)
+    }
+    return cache
+  }()
+
+  private static let defaultCard: [RecipeEntry] = cardCache["default"] ?? []
+
+  private static let detailCache: [String: DetailRecipe] = {
+    var cache: [String: DetailRecipe] = [:]
+    for key in types.keys {
+      let object = part(key, "detail")?.object ?? part("default", "detail")?.object ?? [:]
+      cache[key] = DetailRecipe(
+        head: (object["head"]?.array ?? []).map(RecipeEntry.init),
+        body: (object["body"]?.array ?? []).map(RecipeEntry.init),
+        composite: object["composite"]?.string,
+        ruled: object["ruled"]?.bool ?? false,
+        reader: object["reader"]?.bool ?? false,
+        end: object["end"]?.bool ?? false)
+    }
+    return cache
+  }()
+
+  private static let defaultDetail =
+    detailCache["default"]
+    ?? DetailRecipe(head: [], body: [], composite: nil, ruled: false, reader: false, end: false)
+
   public static func has(_ key: String) -> Bool { types[key] != nil }
 
   public static func card(_ key: String) -> [RecipeEntry] {
-    (part(key, "card")?.array ?? part("default", "card")?.array ?? []).map(RecipeEntry.init)
+    cardCache[key] ?? defaultCard
   }
 
   public static func detail(_ key: String) -> DetailRecipe {
-    let object = part(key, "detail")?.object ?? part("default", "detail")?.object ?? [:]
-    return DetailRecipe(
-      head: (object["head"]?.array ?? []).map(RecipeEntry.init),
-      body: (object["body"]?.array ?? []).map(RecipeEntry.init),
-      composite: object["composite"]?.string,
-      ruled: object["ruled"]?.bool ?? false,
-      reader: object["reader"]?.bool ?? false,
-      end: object["end"]?.bool ?? false)
+    detailCache[key] ?? defaultDetail
   }
 
   /// The full-screen reader uses the type's detail when it supports reading, else the default.
   public static func reader(_ key: String) -> DetailRecipe {
     let detail = detail(key)
-    return detail.reader ? detail : Self.detail("default")
+    return detail.reader ? detail : defaultDetail
   }
 }

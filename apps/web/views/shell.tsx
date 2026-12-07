@@ -140,7 +140,9 @@ export function AIDock() {
 	const positionRef = useRef(0);
 	const [, setPosition] = useState(0);
 	const dock = useRef<HTMLDivElement>(null);
-	const drag = useRef<{ x: number; position: number; moved: boolean } | null>(null);
+	const drag = useRef<{ x: number; position: number; moved: boolean; maxRange: number } | null>(
+		null,
+	);
 	const moved = useRef(false);
 	const before = useRef<CollapseCapture | null>(null);
 	const animation = useRef<CollapseVisual | null>(null);
@@ -165,11 +167,14 @@ export function AIDock() {
 		animation.current = null;
 		setCollapsed(value);
 	}, []);
-	const range = () =>
-		Math.max(
-			0,
-			((dock.current?.parentElement?.clientWidth ?? 0) - (dock.current?.offsetWidth ?? 0)) / 2,
-		);
+	const range = useCallback(
+		() =>
+			Math.max(
+				0,
+				((dock.current?.parentElement?.clientWidth ?? 0) - (dock.current?.offsetWidth ?? 0)) / 2,
+			),
+		[],
+	);
 	const expand = () => {
 		toggle(false);
 		requestAnimationFrame(() => document.getElementById("ai-dock-input")?.focus());
@@ -211,7 +216,7 @@ export function AIDock() {
 		observer.observe(node);
 		if (node.parentElement) observer.observe(node.parentElement);
 		return () => observer.disconnect();
-	});
+	}, [collapsed, range]);
 	useLayoutEffect(() => {
 		const open = (e: Event) => {
 			if (!dock.current?.classList.contains("is-collapsed")) return;
@@ -245,13 +250,19 @@ export function AIDock() {
 			const target = e.target as HTMLElement;
 			if (
 				target.closest(".ai-dock-tools, .ai-dock-context") ||
-				(target.closest("button") && !target.closest(".ai-dock-restore"))
+				(target.closest("button") && !target.closest(".ai-dock-restore")) ||
+				(target.closest("input, textarea") && document.activeElement === target)
 			)
 				return;
 			e.preventDefault();
 			e.stopPropagation();
 			moved.current = false;
-			drag.current = { x: e.clientX, position: positionRef.current, moved: false };
+			drag.current = {
+				x: e.clientX,
+				position: positionRef.current,
+				moved: false,
+				maxRange: range(),
+			};
 			(target.closest<HTMLElement>(".ai-dock-restore") ?? e.currentTarget).setPointerCapture(
 				e.pointerId,
 			);
@@ -268,10 +279,11 @@ export function AIDock() {
 			moved.current = drag.current.moved;
 			if (drag.current.moved) dock.current?.classList.add("is-moving");
 			if (drag.current.moved) {
-				const next = Math.max(-1, Math.min(1, drag.current.position + delta / (range() || 1)));
+				const maxRange = drag.current.maxRange || 1;
+				const next = Math.max(-1, Math.min(1, drag.current.position + delta / maxRange));
 				positionRef.current = next;
 				if (dock.current)
-					dock.current.style.translate = `${next * range()}px ${collapsed ? bubbleY.current : 0}px`;
+					dock.current.style.translate = `${next * drag.current.maxRange}px ${collapsed ? bubbleY.current : 0}px`;
 				// Rebase at the boundary so reversing direction responds immediately.
 				drag.current.x = e.clientX;
 				drag.current.position = next;

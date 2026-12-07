@@ -76,10 +76,17 @@ struct Shadow: ViewModifier {
   func body(content: Content) -> some View {
     let (near, far) = layers
     let color = kind == .floating || kind == .glass ? AppleColors.floatShadow : Color.black
-    // CSS blur radius is twice the Gaussian radius SwiftUI uses.
+    let showNear = visible && near.opacity > 0
+    let showFar = visible && far.opacity > 0
+    // CSS blur radius is twice the Gaussian radius SwiftUI uses; skip zero-opacity blurs.
     content
-      .shadow(color: color.opacity(visible ? near.opacity : 0), radius: near.blur / 2, y: near.y)
-      .shadow(color: color.opacity(visible ? far.opacity : 0), radius: far.blur / 2, y: far.y)
+      .shadow(
+        color: showNear ? color.opacity(near.opacity) : .clear,
+        radius: showNear ? near.blur / 2 : 0, y: showNear ? near.y : 0
+      )
+      .shadow(
+        color: showFar ? color.opacity(far.opacity) : .clear,
+        radius: showFar ? far.blur / 2 : 0, y: showFar ? far.y : 0)
   }
 }
 
