@@ -180,7 +180,7 @@ export const appFeedUpdatesMethods = {
 		}
 		const key = target === "bookmark" ? "bookmarked" : "later";
 		const value = !ids.every((id) => Store.item(id)[key]);
-		Store.patchMany(ids, { [key]: value });
+		for (const id of ids) Store.patch(id, { [key]: value });
 		this.refreshCard(ids[0]);
 	},
 };

@@ -60,7 +60,6 @@ interface CardStore {
 	item(id?: string): CardItem;
 	card(id?: string): Card;
 	patch(id?: string, values?: CardState): void;
-	patchMany(ids?: string[], values?: CardState): void;
 	pref<K extends string>(key?: K): State["preferences"][K];
 	setPref<K extends keyof Preferences, V extends Preferences[K] | string>(
 		key?: K,
@@ -244,17 +243,6 @@ const Store: CardStore = {
 		const item = this.item(id);
 		if (values.read && !item.read && !values.readAt) values = { ...values, readAt: Date.now() };
 		Object.assign(item, values);
-		this.save();
-	},
-	patchMany(this: CardStore, ids: string[] = [], values?: CardState) {
-		if (!ids.length) return;
-		const now = Date.now();
-		for (const id of ids) {
-			const item = this.item(id);
-			const next =
-				values.read && !item.read && !values.readAt ? { ...values, readAt: now } : values;
-			Object.assign(item, next);
-		}
 		this.save();
 	},
 	pref<K extends string>(this: CardStore, key?: K): State["preferences"][K] {
