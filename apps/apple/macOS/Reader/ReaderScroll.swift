@@ -10,10 +10,11 @@ import SwiftUI
   var finish: CGFloat = 0
   var confirmed = false
   var scrolled = false
-  var scrollOffset: CGFloat = 0
   var toolsHidden = false
   /// Drawn by the reader's 2px bar only.
   var progress: Double = 0
+  /// Active outline section index; observed only by the outline sidebar.
+  var activeHeading: Int?
 
   var contentOffset: CGFloat { -finish * AppleMetrics.gestureFinishTravel }
   var dimOpacity: Double { 1 }
@@ -36,14 +37,54 @@ import SwiftUI
   var close: () -> Void = {}
   var offsetChanged: (CGFloat) -> Void = { _ in }
 
+  /// Static document-space Y offsets for outline headings (updated on layout, 0 cost during scroll).
+  var headingOffsets: [Int: CGFloat] = [:]
+  var outlineHeadingIndices: [Int] = []
+
+  func setHeadingOffset(_ y: CGFloat, for index: Int) {
+    if headingOffsets[index] != y {
+      headingOffsets[index] = y
+      updateActiveHeading()
+    }
+  }
+
+  func scrollToHeading(_ index: Int) {
+    guard let view = scrollView, let y = headingOffsets[index] else { return }
+    let target = max(0, y - AppleMetrics.space16)
+    view.contentView.scroll(to: NSPoint(x: 0, y: target))
+    view.reflectScrolledClipView(view.contentView)
+    boundsChanged()
+    if motion.activeHeading != index { motion.activeHeading = index }
+  }
+
+  private func updateActiveHeading() {
+    guard !outlineHeadingIndices.isEmpty, let view = scrollView, let document = view.documentView
+    else { return }
+    let viewport = view.contentView.bounds
+    let documentHeight = document.bounds.height
+    let atEnd = documentHeight > viewport.height && viewport.maxY >= documentHeight - 1
+    let selected: Int?
+    if atEnd {
+      selected = outlineHeadingIndices.last
+    } else {
+      let threshold = viewport.minY + AppleMetrics.space40
+      let passed = outlineHeadingIndices.last { idx in
+        guard let y = headingOffsets[idx] else { return false }
+        return y <= threshold
+      }
+      selected = passed ?? outlineHeadingIndices.first
+    }
+    if motion.activeHeading != selected { motion.activeHeading = selected }
+  }
+
   private var edgeName: Edge?
   private var samples: [(TimeInterval, CGFloat)] = []
   private var distance: CGFloat = 0
   private var committed = false
   /// The input that reached the finish distance has let go; the layer closes once confirmed.
   private var finishReleased = false
-  private var rest: Task<Void, Never>?
-  private var toolsRest: Task<Void, Never>?
+  private var restWork: DispatchWorkItem?
+  private var toolsRestWork: DispatchWorkItem?
   private var last: CGFloat = 0
   private var down: CGFloat = 0
   private var up: CGFloat = 0
@@ -110,8 +151,10 @@ import SwiftUI
     dwell?.cancel()
     for observer in visibilityObservers { NotificationCenter.default.removeObserver(observer) }
     visibilityObservers = []
-    rest?.cancel()
-    toolsRest?.cancel()
+    restWork?.cancel()
+    restWork = nil
+    toolsRestWork?.cancel()
+    toolsRestWork = nil
   }
 
   private var available: CGFloat {
@@ -122,7 +165,6 @@ import SwiftUI
   func boundsChanged() {
     guard let view = scrollView, let document = view.documentView else { return }
     let offset = view.contentView.bounds.minY
-    motion.scrollOffset = offset
     let visible = view.contentView.bounds.height
     offsetChanged(offset)
     let end = document.bounds.height - trailing
@@ -133,6 +175,7 @@ import SwiftUI
     if reached, available > 2 { report() }
     let scrolled = offset > AppleMetrics.scrolledThreshold
     if motion.scrolled != scrolled { motion.scrolled = scrolled }
+    updateActiveHeading()
     tools(
       offset: offset, atEdge: offset <= AppleMetrics.space24 || reached,
       nearFinish: finishEnabled && !motion.confirmed
@@ -149,7 +192,8 @@ import SwiftUI
   private func tools(offset: CGFloat, atEdge: Bool, nearFinish: Bool) {
     let delta = offset - last
     last = offset
-    toolsRest?.cancel()
+    toolsRestWork?.cancel()
+    toolsRestWork = nil
     if nearFinish && delta > 0 {
       setTools(hidden: true)
       return
@@ -170,11 +214,11 @@ import SwiftUI
       if up >= AppleMetrics.chromeShowTravel { setTools(hidden: false) }
     }
     if motion.toolsHidden {
-      toolsRest = Task { [weak self] in
-        try? await Task.sleep(for: .seconds(AppleMetrics.chromeRest))
-        guard !Task.isCancelled else { return }
-        self?.setTools(hidden: false)
+      let work = DispatchWorkItem { [weak self] in
+        MainActor.assumeIsolated { self?.setTools(hidden: false) }
       }
+      toolsRestWork = work
+      DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.chromeRest, execute: work)
     }
   }
 
@@ -213,7 +257,6 @@ import SwiftUI
     }
     if phase == .began { reset() }
     let offset = view.contentView.bounds.minY
-    motion.scrollOffset = offset
     let atBottom = offset >= available - 1
     let sideways = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
     let edge: Edge? =
@@ -226,31 +269,36 @@ import SwiftUI
     samples.append((event.timestamp, distance))
     samples.removeAll { event.timestamp - $0.0 > AppleMetrics.gestureVelocityWindow }
     follow(edge)
-    rest?.cancel()
+    restWork?.cancel()
+    restWork = nil
     if phase == .discrete {
-      rest = Task { [weak self] in
-        try? await Task.sleep(for: .seconds(AppleMetrics.finishWheelRest))
-        guard !Task.isCancelled, let self else { return }
-        if self.committed { self.releaseFinish() } else { self.release(cancelled: false) }
+      let work = DispatchWorkItem { [weak self] in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          if self.committed { self.releaseFinish() } else { self.release(cancelled: false) }
+        }
       }
+      restWork = work
+      DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.finishWheelRest, execute: work)
     }
     return true
   }
 
   private func restThenReleaseFinish() {
-    rest?.cancel()
-    rest = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(AppleMetrics.gestureWheelRest))
-      guard !Task.isCancelled else { return }
-      self?.releaseFinish()
+    restWork?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      MainActor.assumeIsolated { self?.releaseFinish() }
     }
+    restWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.gestureWheelRest, execute: work)
   }
 
   /// The hand let go after the finish distance: close now, or as soon as the write confirms.
   func releaseFinish() {
     guard committed, !finishReleased else { return }
     finishReleased = true
-    rest?.cancel()
+    restWork?.cancel()
+    restWork = nil
     // Close from the current displaced content; a separate rebound breaks the return path.
     if motion.confirmed { close() }
   }
@@ -270,7 +318,8 @@ import SwiftUI
   }
 
   private func release(cancelled: Bool) {
-    rest?.cancel()
+    restWork?.cancel()
+    restWork = nil
     guard edgeName != nil, !committed else { return }
     let speed = velocity
     reset()
@@ -286,7 +335,8 @@ import SwiftUI
     finishReleased = false
     completionGeneration += 1
     let generation = completionGeneration
-    rest?.cancel()
+    restWork?.cancel()
+    restWork = nil
     MomentumShield.start(window: scrollView?.window)
     finished { [weak self] success in
       guard let self, self.connected, self.inputAllowed(), self.completionGeneration == generation
@@ -476,5 +526,16 @@ struct ReaderToolsTuck: ViewModifier {
       )
       .allowsHitTesting(!hidden)
       .accessibilityHidden(hidden)
+  }
+}
+
+private struct ReaderScrollKey: EnvironmentKey {
+  static let defaultValue: ReaderScroll? = nil
+}
+
+extension EnvironmentValues {
+  var readerScroll: ReaderScroll? {
+    get { self[ReaderScrollKey.self] }
+    set { self[ReaderScrollKey.self] = newValue }
   }
 }

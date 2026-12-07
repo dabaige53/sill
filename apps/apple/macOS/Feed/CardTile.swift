@@ -101,11 +101,15 @@ struct CardFace: View {
       .environment(\.cardFaded, faded)
       .environment(\.contentAppearance, context.appearance)
       .environment(\.cardPaddingScale, context.paddingScale)
-      .background(shape.fill(faded ? AppleColors.readCard : AppleColors.card))
       .clipShape(shape)
+      // Shadow sits on the rounded-rect background shape so Core Animation uses its analytic
+      // path instead of offscreen-rendering the entire card subtree on every scroll frame.
+      .background(
+        shape.fill(faded ? AppleColors.readCard : AppleColors.card)
+          .shadow(lifted ? .hover : .card, visible: !faded)
+      )
       .overlay(shape.strokeBorder(border, lineWidth: AppleMetrics.lineWidth))
       .overlay(shape.strokeBorder(selection, lineWidth: AppleMetrics.selectionLineWidth))
-      .shadow(lifted ? .hover : .card, visible: !faded)
   }
 }
 

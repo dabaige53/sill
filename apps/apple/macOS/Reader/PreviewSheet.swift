@@ -111,10 +111,10 @@ struct PreviewSheet: View {
             .frame(maxWidth: workspace.preferences.readerWidth.width)
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) {
-              $0.size.height
+              layer.full ? 0 : $0.size.height
             } action: { value in
-              if !layer.full {
-                if previewTop == nil, value > 0, card.kind != .photo, !card.summary.isEmpty {
+              if !layer.full, value > 0 {
+                if previewTop == nil, card.kind != .photo, !card.summary.isEmpty {
                   previewTop = (size.height - min(maxHeight, value)) / 2
                 }
                 contentHeight = value

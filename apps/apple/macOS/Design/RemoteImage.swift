@@ -32,8 +32,10 @@ struct RemoteImage<Content: View>: View {
   var body: some View {
     let request = Request(url: url, pixels: maxPixelSize)
     let visibleArea = viewport
+    let alreadyLoaded = loaded == request && phase.image != nil
     content(loaded == request ? phase : .empty)
       .onGeometryChange(for: Bool.self) { geometry in
+        if alreadyLoaded { return true }
         guard let viewport = visibleArea else { return true }
         let nearby = viewport.insetBy(dx: 0, dy: -viewport.height / 2)
         return nearby.intersects(geometry.frame(in: .named("card-workspace")))

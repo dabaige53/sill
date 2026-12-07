@@ -52,16 +52,16 @@ import SwiftUI
 /// Changes at the start of a scroll and once it rests, never per frame.
 @MainActor @Observable final class FeedMoving {
   private(set) var active = false
-  @ObservationIgnored private var rest: Task<Void, Never>?
+  @ObservationIgnored private var restWork: DispatchWorkItem?
 
   func moved() {
     if !active { active = true }
-    rest?.cancel()
-    rest = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(AppleMetrics.gestureWheelRest))
-      guard !Task.isCancelled else { return }
-      self?.active = false
+    restWork?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      MainActor.assumeIsolated { self?.active = false }
     }
+    restWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.gestureWheelRest, execute: work)
   }
 }
 
@@ -78,7 +78,7 @@ import SwiftUI
   private var last: CGFloat = 0
   private var down: CGFloat = 0
   private var up: CGFloat = 0
-  private var rest: Task<Void, Never>?
+  private var restWork: DispatchWorkItem?
 
   init(chrome: Chrome) { self.chrome = chrome }
 
@@ -96,7 +96,8 @@ import SwiftUI
     let delta = offset - last
     if delta != 0 { moving.moved() }
     last = offset
-    rest?.cancel()
+    restWork?.cancel()
+    restWork = nil
     chrome.rest(atTop: offset <= 0)
     let atEdge = offset <= AppleMetrics.space24 || raw + visible >= content - AppleMetrics.space24
     if content - (raw + visible) < visible * 2 { nearEnd() }
@@ -116,11 +117,11 @@ import SwiftUI
       if up >= AppleMetrics.chromeShowTravel { chrome.show() }
     }
     if chrome.tucked {
-      rest = Task { [chrome] in
-        try? await Task.sleep(for: .seconds(AppleMetrics.chromeRest))
-        guard !Task.isCancelled else { return }
-        chrome.show()
+      let work = DispatchWorkItem { [chrome] in
+        MainActor.assumeIsolated { chrome.show() }
       }
+      restWork = work
+      DispatchQueue.main.asyncAfter(deadline: .now() + AppleMetrics.chromeRest, execute: work)
     }
   }
 
@@ -140,7 +141,8 @@ import SwiftUI
 
   func scroll(to y: CGFloat) {
     guard let scrollView else { return }
-    rest?.cancel()
+    restWork?.cancel()
+    restWork = nil
     down = 0
     up = 0
     last = max(0, y)
@@ -178,7 +180,6 @@ struct ScrollProbe: NSViewRepresentable {
     private var request: Feed.ScrollRequest?
     private var observer: NSObjectProtocol?
     private var monitor: Any?
-    private var elasticity: NSScrollView.Elasticity?
 
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
@@ -190,8 +191,6 @@ struct ScrollProbe: NSViewRepresentable {
     private func connect() {
       guard observer == nil, let view = enclosingScrollView else { return }
       scroll?.scrollView = view
-      elasticity = view.verticalScrollElasticity
-      view.verticalScrollElasticity = .none
       monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
         nonisolated(unsafe) let event = event
         return MainActor.assumeIsolated { self?.scroll?.receive(event) == true } ? nil : event
@@ -232,8 +231,6 @@ struct ScrollProbe: NSViewRepresentable {
 
     func disconnect() {
       scroll?.refresh.cancel()
-      if let elasticity { scroll?.scrollView?.verticalScrollElasticity = elasticity }
-      elasticity = nil
       if let monitor { NSEvent.removeMonitor(monitor) }
       monitor = nil
       if let observer { NotificationCenter.default.removeObserver(observer) }

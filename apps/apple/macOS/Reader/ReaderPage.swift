@@ -13,10 +13,8 @@ struct ReaderPage<Content: View>: View {
   @Environment(Panels.self) private var panels
   let scroll: ReaderScroll
   let content: Content
-  @State private var currentHeading: Int?
   /// Web hides the outline below 900; the article column then centers alone.
   @State private var roomy = true
-  @Namespace private var outlineIndicator
   private var full: Bool { layer.full }
   private var expandedWorkspace: Bool { card.kind == .media || card.kind == .article }
   /// Web `--reader-column`: the narrow width when chosen, else the shared column.
@@ -34,42 +32,33 @@ struct ReaderPage<Content: View>: View {
     let tools = ReaderTools.actions(
       card: card, state: state, hidden: workspace.preferences.hiddenActions)
     ZStack(alignment: .top) {
-      ScrollViewReader { proxy in
-        // The article column and its outline center as one group with matching margins.
-        HStack(alignment: .top, spacing: showsOutline ? AppleMetrics.space64 : 0) {
-          content
-            .frame(maxWidth: column)
-            .onPreferenceChange(ReaderHeadingPositions.self) { positions in
-              // The lazy body drops blocks far above the viewport, so pick the section that holds
-              // the lowest block already past the top instead of the lowest heading still on hand.
-              let top = positions.filter { $0.value <= AppleMetrics.space40 }.keys.max()
-              let passed = top.flatMap { top in headings.last { $0.index <= top } }
-              let view = scroll.scrollView
-              let documentHeight = view?.documentView?.bounds.height ?? 0
-              let viewport = view?.contentView.bounds ?? .zero
-              let atEnd = documentHeight > viewport.height && viewport.maxY >= documentHeight - 1
-              let selected = atEnd ? headings.last?.index : passed?.index ?? headings.first?.index
-              if selected != currentHeading { currentHeading = selected }
-            }
-          if showsOutline {
-            outline(proxy: proxy)
-              .modifier(DetailReveal())
-              .frame(width: AppleMetrics.readerOutlineWidth)
-              .padding(.top, AppleMetrics.space16)
+      // The article column and its outline center as one group with matching margins.
+      HStack(alignment: .top, spacing: showsOutline ? AppleMetrics.space64 : 0) {
+        content
+          .frame(maxWidth: column)
+          .environment(\.readerScroll, scroll)
+        if showsOutline {
+          ReaderOutline(headings: headings, motion: scroll.motion) { index in
+            scroll.scrollToHeading(index)
           }
+          .modifier(DetailReveal())
+          .frame(width: AppleMetrics.readerOutlineWidth)
+          .padding(.top, AppleMetrics.space16)
         }
-        .frame(maxWidth: .infinity)
-        .padding(
-          .horizontal,
-          full ? (card.kind == .article ? AppleMetrics.space32 : AppleMetrics.space30) : 0
-        )
-        .onGeometryChange(for: Bool.self) {
-          $0.size.width >= AppleMetrics.readerColumnsBreakpoint
-        } action: {
-          roomy = $0
-        }
-        .padding(.top, full ? (expandedWorkspace ? AppleMetrics.space64 : AppleMetrics.space88) : 0)
       }
+      .frame(maxWidth: .infinity)
+      .padding(
+        .horizontal,
+        full ? (card.kind == .article ? AppleMetrics.space32 : AppleMetrics.space30) : 0
+      )
+      .onGeometryChange(for: Bool.self) {
+        $0.size.width >= AppleMetrics.readerColumnsBreakpoint
+      } action: {
+        roomy = $0
+      }
+      .padding(.top, full ? (expandedWorkspace ? AppleMetrics.space64 : AppleMetrics.space88) : 0)
+      .onAppear { scroll.outlineHeadingIndices = headings.map(\.index) }
+      .onChange(of: card.id) { scroll.outlineHeadingIndices = headings.map(\.index) }
       if full, card.kind != .media {
         ReaderProgress(motion: scroll.motion)
           .modifier(DetailReveal(tools: true))
@@ -114,61 +103,6 @@ struct ReaderPage<Content: View>: View {
     .task(id: full) { if full { await countReadingTime() } }
   }
 
-  private func outline(proxy: ScrollViewProxy) -> some View {
-    let headings = self.headings
-    let topLevel = headings.map { $0.block.heading }.min() ?? 1
-    return ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: AppleMetrics.space8) {
-          Icon("list", size: AppleMetrics.space16)
-          Text(Copy.text("web.reader.outline"))
-        }
-        .font(.sans(AppleMetrics.font15, .medium))
-        .foregroundStyle(AppleColors.primary)
-        .padding(.bottom, AppleMetrics.space6)
-        // A thin rail runs down the links; the current one is marked on it (Web the same).
-        VStack(alignment: .leading, spacing: AppleMetrics.space4) {
-          ForEach(headings, id: \.index) { heading in
-            let selected = (currentHeading ?? headings.first?.index) == heading.index
-            Button {
-              Motion.instantly { proxy.scrollTo("reader-section-\(heading.index)", anchor: .top) }
-            } label: {
-              OutlineTitle(text: heading.block.text, selected: selected)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(
-                  .leading,
-                  AppleMetrics.space12
-                    + CGFloat(min(2, max(0, heading.block.heading - topLevel)))
-                    * AppleMetrics.space12
-                )
-                .padding(.vertical, AppleMetrics.space4)
-                .frame(maxWidth: .infinity, minHeight: AppleMetrics.space32, alignment: .leading)
-                .overlay(alignment: .leading) {
-                  if selected {
-                    Capsule().fill(AppleColors.accent)
-                      .frame(width: AppleMetrics.space2)
-                      .matchedGeometryEffect(id: "outline", in: outlineIndicator)
-                      .animation(
-                        Motion.keyboardDriven
-                          ? nil
-                          : .spring(
-                            duration: AppleMetrics.outlineTravelDuration,
-                            bounce: AppleMetrics.outlineTravelBounce), value: currentHeading)
-                  }
-                }
-                .contentShape(Rectangle())
-            }.buttonStyle(.plain)
-              .accessibilityAddTraits(selected ? .isSelected : [])
-          }
-        }
-        .background(alignment: .leading) {
-          AppleColors.lineCard.frame(width: AppleMetrics.lineWidth)
-        }
-      }
-    }.scrollIndicators(.hidden).accessibilityLabel(Copy.text("web.reader.outline"))
-  }
-
   /// Web: one second per second while the page is open, the app is in front and there was input
   /// within the last minute. Counted in the recorder only; written when the reader closes.
   private func countReadingTime() async {
@@ -184,11 +118,96 @@ struct ReaderPage<Content: View>: View {
   }
 }
 
+/// Isolated outline view: only this sidebar observes `motion.activeHeading`, so scrolling never
+/// invalidates the article column.
+private struct ReaderOutline: View {
+  let headings: [(index: Int, block: MarkdownBody.Block)]
+  let motion: ReaderMotion
+  let select: (Int) -> Void
+  @Namespace private var outlineIndicator
+
+  var body: some View {
+    let topLevel = headings.map { $0.block.heading }.min() ?? 1
+    let active = motion.activeHeading ?? headings.first?.index
+    ScrollView {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: AppleMetrics.space8) {
+          Icon("list", size: AppleMetrics.space16)
+          Text(Copy.text("web.reader.outline"))
+        }
+        .font(.sans(AppleMetrics.font15, .medium))
+        .foregroundStyle(AppleColors.primary)
+        .padding(.bottom, AppleMetrics.space6)
+        // A thin rail runs down the links; the current one is marked on it (Web the same).
+        VStack(alignment: .leading, spacing: AppleMetrics.space4) {
+          ForEach(headings, id: \.index) { heading in
+            let selected = active == heading.index
+            OutlineRow(
+              text: heading.block.text,
+              indent: AppleMetrics.space12
+                + CGFloat(min(2, max(0, heading.block.heading - topLevel))) * AppleMetrics.space12,
+              selected: selected,
+              activeHeading: active,
+              namespace: outlineIndicator,
+              action: { select(heading.index) }
+            )
+          }
+        }
+        .background(alignment: .leading) {
+          AppleColors.lineCard.frame(width: AppleMetrics.lineWidth)
+        }
+      }
+    }
+    .scrollIndicators(.hidden)
+    .accessibilityLabel(Copy.text("web.reader.outline"))
+  }
+}
+
+private struct OutlineRow: View {
+  let text: String
+  let indent: CGFloat
+  let selected: Bool
+  let activeHeading: Int?
+  let namespace: Namespace.ID
+  let action: () -> Void
+  @State private var hovered = false
+
+  var body: some View {
+    Button(action: action) {
+      OutlineTitle(text: text, selected: selected, hovered: hovered)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, indent)
+        .padding(.vertical, AppleMetrics.space4)
+        .frame(maxWidth: .infinity, minHeight: AppleMetrics.space32, alignment: .leading)
+        .overlay(alignment: .leading) {
+          if selected {
+            Capsule().fill(AppleColors.accent)
+              .frame(width: AppleMetrics.space2)
+              .matchedGeometryEffect(id: "outline", in: namespace)
+              .animation(
+                Motion.keyboardDriven
+                  ? nil
+                  : .spring(
+                    duration: AppleMetrics.outlineTravelDuration,
+                    bounce: AppleMetrics.outlineTravelBounce), value: activeHeading)
+          }
+        }
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { hovered = $0 }
+    .modifier(HandCursor())
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
 private struct OutlineTitle: View {
   let text: String
   let selected: Bool
+  var hovered = false
   var body: some View {
-    Text(text).foregroundStyle(AppleColors.secondary)
+    Text(text).foregroundStyle(hovered && !selected ? AppleColors.primary : AppleColors.secondary)
       .overlay(alignment: .leading) {
         Text(text).foregroundStyle(AppleColors.accent)
           .mask {

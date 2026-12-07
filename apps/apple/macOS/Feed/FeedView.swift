@@ -253,12 +253,12 @@ struct StackTile: View {
       CardTitle(text: card.title)
       if !card.summary.isEmpty { CardSummary(text: card.summary) }
     }
-    .background(shape.fill(AppleColors.card))
+    .clipShape(shape)
+    .background(shape.fill(AppleColors.card).shadow(lifted ? .hover : .card, visible: shadow))
     .overlay(
       shape.strokeBorder(
         lifted ? AppleColors.lineHover : AppleColors.lineCard, lineWidth: AppleMetrics.lineWidth)
     )
-    .shadow(lifted ? .hover : .card, visible: shadow)
   }
 
   private var edges: some View {
