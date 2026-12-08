@@ -24,6 +24,18 @@ struct PreviewSheet: View {
 
   private var expandable: Bool { Reader.canExpand(card) }
   private var expandedWorkspace: Bool { card.kind == .media || card.kind == .article }
+  /// Articles with a cover or substantial body always fill the capped preview height, so the
+  /// opening spring can start on frame 0 without waiting for an offscreen height round-trip.
+  private var fillsPreviewHeight: Bool {
+    guard card.kind == .article else { return false }
+    if card.cover != nil { return true }
+    var characters = card.title.count + card.summary.count
+    for block in card.body {
+      characters += block.count
+      if characters > 1200 { return true }
+    }
+    return false
+  }
   private var bottomRoom: CGFloat {
     layer.full
       ? (expandedWorkspace ? AppleMetrics.space24 : AppleMetrics.space160)
@@ -42,9 +54,13 @@ struct PreviewSheet: View {
     // A card may open directly in full mode. Its first preview measurement must not
     // collapse the already visible surface to one point or hide it for a frame.
     let availableHeight = min(maxHeight, size.height - (previewTop ?? 0) - AppleMetrics.space24)
+    let knownFullPreview = fillsPreviewHeight
     let height =
       layer.full
-      ? size.height : (contentHeight > 0 ? min(availableHeight, contentHeight) : availableHeight)
+      ? size.height
+      : (knownFullPreview
+        ? availableHeight
+        : (contentHeight > 0 ? min(availableHeight, contentHeight) : availableHeight))
     let target = CGRect(
       x: (size.width - width) / 2,
       y: layer.full ? 0 : previewTop ?? (size.height - height) / 2,
@@ -112,10 +128,8 @@ struct PreviewSheet: View {
             .frame(maxWidth: .infinity)
             .modifier(RestingHover(moving: scroll.moving))
             .background {
-              if !layer.full {
-                Color.clear.onGeometryChange(for: CGFloat.self) {
-                  $0.size.height
-                } action: { value in
+              if !layer.full && !knownFullPreview {
+                PreviewHeightProbe(moving: scroll.moving) { value in
                   if value > 0 {
                     if previewTop == nil, card.kind != .photo, !card.summary.isEmpty {
                       previewTop = (size.height - min(maxHeight, value)) / 2
@@ -171,7 +185,8 @@ struct PreviewSheet: View {
       // Close, fullscreen and the toolbar belong to the surface that grows out of the card.
       .modifier(
         CardGeometryDestination(
-          id: card.id, target: target, ready: layer.full || contentHeight > 0,
+          id: card.id, target: target,
+          ready: layer.full || knownFullPreview || contentHeight > 0,
           scroll: scroll, scrollOrigin: scrollOrigin(for: width), outlineShift: outlineShift)
       )
 
@@ -242,6 +257,23 @@ struct PreviewSheet: View {
       reader?.reachedEnd(id, completion: done) ?? done(false)
     }
     scroll.close = { [weak reader] in reader?.close() }
+  }
+}
+
+/// Measures preview content height only while the scroll view is at rest so 120Hz scrolling
+/// never triggers SwiftUI geometry checks.
+private struct PreviewHeightProbe: View {
+  let moving: FeedMoving
+  let onChange: (CGFloat) -> Void
+
+  var body: some View {
+    if !moving.active {
+      Color.clear.onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        onChange($0)
+      }
+    }
   }
 }
 

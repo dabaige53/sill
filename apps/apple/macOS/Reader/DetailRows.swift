@@ -2,13 +2,13 @@ import SillKit
 import SwiftUI
 
 /// Source icon and source name over the title: secondary, one line.
-struct MetaRow<Label: View>: View {
-  let icon: AnyView?
+struct MetaRow<IconView: View, Label: View>: View {
+  let icon: IconView
   var size = AppleMetrics.font13
   @ViewBuilder var label: Label
   var body: some View {
     HStack(spacing: AppleMetrics.space6) {
-      if let icon { icon.foregroundStyle(AppleColors.iconSecondary) }
+      icon.foregroundStyle(AppleColors.iconSecondary)
       label.lineLimit(1).truncationMode(.tail)
     }
     .textStyle(size)
@@ -109,21 +109,27 @@ struct FirstRowHeight: PreferenceKey {
 }
 
 private struct FirstRowReporter: ViewModifier {
+  let enabled: Bool
   @State private var height: CGFloat = 0
   func body(content: Content) -> some View {
     content
-      .onGeometryChange(for: CGFloat.self) {
-        $0.size.height
-      } action: {
-        height = $0
+      .background {
+        // Measure once for preview disc alignment, then unmount so scrolling runs zero geometry checks.
+        if enabled && height <= 0 {
+          Color.clear.onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+          } action: {
+            if $0 > 0 { height = $0 }
+          }
+        }
       }
       .preference(key: FirstRowHeight.self, value: height)
   }
 }
 
 extension View {
-  func firstRow() -> some View {
-    modifier(FirstRowReporter())
+  func firstRow(_ enabled: Bool = true) -> some View {
+    modifier(FirstRowReporter(enabled: enabled))
   }
 }
 

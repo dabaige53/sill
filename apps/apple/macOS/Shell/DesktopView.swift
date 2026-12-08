@@ -22,40 +22,24 @@ struct DesktopView: View {
   @State private var cardIntents = CardIntents()
   @State private var readerIntents = ReaderIntents()
   @State private var selectionIntents = SelectionIntents()
-  /// The AI box comes back only after the selection bar has left.
-  @State private var dockShown = true
-  @State private var selectionShown = false
   @State private var escape: Any?
   @State private var keys: Any?
   @State private var pointer: Any?
 
   var body: some View {
     GeometryReader { proxy in
-      let width = ColumnGeometry.feedWidth(window: proxy.size.width)
-      let geometry = ColumnGeometry(width: width, preferences: workspace.preferences)
-      let edge = (proxy.size.width - width) / 2 + geometry.inset
       ZStack(alignment: .top) {
         Group {
           AppleColors.canvas.ignoresSafeArea()
           if let scroll {
-            FeedView(
-              geometry: geometry, scroll: scroll,
-              topInset: feedTopInset,
-              horizontalInset: (proxy.size.width - width) / 2
-            )
-            .modifier(FeedTopBar(header: TopBar(edge: edge, menu: shell.menu) { scrollToTop() }))
+            DesktopFeedHost(
+              windowWidth: proxy.size.width, scroll: scroll, scrollToTop: scrollToTop)
           }
-          if shell.menu.open {
-            // A click anywhere else closes the tab menu.
-            Color.clear.contentShape(Rectangle())
-              .onTapGesture { shell.menu.close() }
-              .padding(.top, (AppleMetrics.topBarInset / 2) + AppleMetrics.space64)
-              .accessibilityHidden(true)
-          }
+          ScopeMenuDismissBackdrop()
           if #available(macOS 26.0, *) {
             // The feed owns the native scroll-edge bar.
           } else {
-            TopBar(edge: edge, menu: shell.menu) { scrollToTop() }
+            DesktopLegacyTopBar(windowWidth: proxy.size.width, scrollToTop: scrollToTop)
           }
           if let scroll {
             FeedRefreshIndicator(refresh: scroll.refresh)
@@ -64,52 +48,16 @@ struct DesktopView: View {
                 (AppleMetrics.topBarInset / 2) + (AppleMetrics.space64 - AppleMetrics.hitTarget) / 2
               )
           }
-          ZStack(alignment: .bottom) {
-            AIDock(window: proxy.size)
-              .opacity(dockVisible ? 1 : 0)
-              .allowsHitTesting(dockVisible)
-            if selectionShown {
-              SelectionBar(intents: selectionIntents)
-                .transition(.opacity.combined(with: .offset(y: AppleMetrics.motionBarTravel)))
-            }
-          }
-          .padding(.horizontal, AppleMetrics.railEdge)
-          // An open card owns the desktop: the AI box steps aside with the top bar.
-          // The full view stays under an open card; the one line and the panel step aside.
-          .modifier(RailTuck(carrying: carrying, held: ai.height == .full))
-          .frame(maxHeight: .infinity, alignment: .bottom)
-          // The full view sits in the middle: half of `aiFullInset` above and below.
-          .padding(
-            .bottom, ai.height == .full ? AppleMetrics.aiFullInset / 2 : AppleMetrics.railEdge)
-          // The pile shrinks away when it is let go, onto the AI box or anywhere else.
-          ZStack {
-            if carrying {
-              DragPile(cardWidth: geometry.columnWidth)
-                .transition(.opacity.combined(with: .scale(scale: AppleMetrics.motionMenuScale)))
-            }
-          }
-          .animation(Motion.fast, value: carrying)
+          DesktopBottomRail(windowSize: proxy.size, selectionIntents: selectionIntents)
           NewHint { showNew() }
-          // Keep the dropdown in the window layer: its rows extend below the top bar.
-          ScopeMenu(menu: shell.menu)
-            .padding(.leading, max(0, shell.menu.anchor - AppleMetrics.space6))
-            .padding(
-              .top,
-              (AppleMetrics.topBarInset / 2) + (AppleMetrics.space64 + AppleMetrics.hitTarget) / 2
-                + AppleMetrics.space8
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          // The # list hangs under the search field in the window layer, over the cards.
-          HashList()
-            .padding(.leading, shell.searchFrame.minX)
-            .padding(.top, shell.searchFrame.maxY + AppleMetrics.space8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }.allowsHitTesting(!(reader.shown || panels.kind != nil))
-          .accessibilityHidden(reader.shown || panels.kind != nil)
-        ReaderOverlay().disabled(panels.kind != nil)
+          ScopeMenuOverlay()
+          HashListOverlay()
+        }
+        .modifier(DesktopBackdropGate())
+        ReaderOverlayHost()
         PanelOverlay()
         // Over an open detail too (Web moves `#toast` into the dialog).
-        Toast(hidden: drag.active)
+        ToastOverlay()
       }
       .environment(\.imageViewport, CGRect(origin: .zero, size: proxy.size))
       .onGeometryChange(for: CGSize.self) {
@@ -131,6 +79,7 @@ struct DesktopView: View {
     // The feed, the card's transition face and the detail all list the same related cards.
     .environment(\.relatedCards, { [workspace] id in workspace.model(id) })
     .environment(\.readerIntents, readerIntents)
+    .background(DesktopObservers(scroll: scroll))
     .onAppear { connect() }
     .onDisappear {
       if let escape { NSEvent.removeMonitor(escape) }
@@ -142,67 +91,6 @@ struct DesktopView: View {
     }
     .task { await poll() }
     .task { await tick() }
-    .onChange(of: shell.searchFocused) { _, focused in
-      if focused {
-        shell.menu.close()
-        menu.close()
-      }
-      pinChrome()
-    }
-    .onChange(of: interaction.layer) { _, layer in
-      PointerRouter.shared.enabled = layer == .home || layer == .drag
-      if layer != .home { scroll?.refresh.cancel() }
-    }
-    .onChange(of: shell.menu.open) { _, open in
-      if open { shell.blurSearch() }
-      pinChrome()
-    }
-    .onChange(of: drag.active) { pinChrome() }
-    .onChange(of: ai.height) { pinChrome() }
-    .onChange(of: ai.focused) { pinChrome() }
-    // Selecting folds the AI panel so the bar can take the rail; carrying a card does not.
-    .onChange(of: selection.active) { _, active in
-      if active, !drag.active { ai.event(.select) }
-    }
-    .onChange(of: barShown, initial: true) { _, selecting in
-      withAnimation(Motion.fast) {
-        dockShown = !selecting
-        selectionShown = selecting
-      }
-    }
-    .onChange(of: workspace.preferences) { _, value in feed.preferencesChanged(value) }
-    .onChange(of: workspace.catalogVersion) {
-      selection.prune()
-      reader.prune()
-      ai.prune { workspace.model($0) != nil }
-      #if DEBUG
-        if AIPreview.enabled, ai.sessions.isEmpty, !workspace.cards.isEmpty {
-          ai.load(AIPreview.sessions(workspace.cards))
-        }
-      #endif
-    }
-    .onChange(of: reader.presented) { _, open in
-      if open {
-        // An open card folds the AI panel to one line; the full view stays under the card.
-        ai.event(.detail)
-        menu.close()
-        shell.menu.close()
-      }
-    }
-    .onChange(of: panels.kind) { _, kind in
-      if kind != nil {
-        menu.close()
-        shell.menu.close()
-      }
-    }
-  }
-
-  private var feedTopInset: CGFloat {
-    let gap = AppleMetrics.topBarInset / 2
-    if #available(macOS 26.0, *) { return gap }
-    // The overlaid bar grows by the type chip row while there is text.
-    let kinds = TopBar.showsKinds(feed) ? AppleMetrics.space32 + AppleMetrics.space2 : 0
-    return gap + AppleMetrics.space64 + kinds + gap
   }
 
   /// Changes made elsewhere (an external assistant, the CLI) arrive every 5s while the window is
@@ -239,20 +127,6 @@ struct DesktopView: View {
         + "\(ids.count)" + Copy.text("web.app.904aa82438d8")
     ).post()
   }
-
-  private func pinChrome() {
-    chrome.pinned =
-      shell.searchFocused || shell.menu.open || drag.active || ai.focused || ai.height != .line
-  }
-
-  /// A pile is under the pointer. Holding a card to select it is not carrying yet.
-  private var carrying: Bool { drag.active && drag.moved }
-
-  /// The selection bar replaces the AI box while cards are selected, except while carrying them.
-  private var barShown: Bool { selection.active && !carrying }
-
-  /// The AI box leaves in the same frame the bar arrives; it returns once the bar has gone.
-  private var dockVisible: Bool { carrying || dockShown }
 
   private func scrollToTop() {
     feed.scrollToTop()
@@ -503,5 +377,240 @@ private struct FeedTopBar: ViewModifier {
     } else {
       content
     }
+  }
+}
+
+/// Isolates feed & top bar geometry from shell, reader, drag, selection and AI state changes.
+private struct DesktopFeedHost: View {
+  let windowWidth: CGFloat
+  let scroll: FeedScroll
+  let scrollToTop: () -> Void
+  @Environment(Workspace.self) private var workspace
+  @Environment(Shell.self) private var shell
+  @Environment(Feed.self) private var feed
+
+  var body: some View {
+    let width = ColumnGeometry.feedWidth(window: windowWidth)
+    let geometry = ColumnGeometry(width: width, preferences: workspace.preferences)
+    let edge = (windowWidth - width) / 2 + geometry.inset
+    FeedView(
+      geometry: geometry, scroll: scroll,
+      topInset: feedTopInset,
+      horizontalInset: (windowWidth - width) / 2
+    )
+    .modifier(FeedTopBar(header: TopBar(edge: edge, menu: shell.menu, scrollToTop: scrollToTop)))
+  }
+
+  private var feedTopInset: CGFloat {
+    let gap = AppleMetrics.topBarInset / 2
+    if #available(macOS 26.0, *) { return gap }
+    let kinds = TopBar.showsKinds(feed) ? AppleMetrics.space32 + AppleMetrics.space2 : 0
+    return gap + AppleMetrics.space64 + kinds + gap
+  }
+}
+
+private struct DesktopLegacyTopBar: View {
+  let windowWidth: CGFloat
+  let scrollToTop: () -> Void
+  @Environment(Workspace.self) private var workspace
+  @Environment(Shell.self) private var shell
+
+  var body: some View {
+    let width = ColumnGeometry.feedWidth(window: windowWidth)
+    let geometry = ColumnGeometry(width: width, preferences: workspace.preferences)
+    let edge = (windowWidth - width) / 2 + geometry.inset
+    TopBar(edge: edge, menu: shell.menu, scrollToTop: scrollToTop)
+  }
+}
+
+/// Gates hit-testing, accessibility, and GPU compositing of the underlying desktop while an
+/// overlay covers the window — without invalidating `DesktopView` or `FeedView`.
+private struct DesktopBackdropGate: ViewModifier {
+  @Environment(Reader.self) private var reader
+  @Environment(Panels.self) private var panels
+
+  func body(content: Content) -> some View {
+    let blocked = reader.shown || panels.kind != nil
+    content
+      .allowsHitTesting(!blocked)
+      .accessibilityHidden(blocked)
+      .opacity(reader.coversWindow ? 0 : 1)
+  }
+}
+
+private struct ScopeMenuDismissBackdrop: View {
+  @Environment(Shell.self) private var shell
+  var body: some View {
+    if shell.menu.open {
+      Color.clear.contentShape(Rectangle())
+        .onTapGesture { shell.menu.close() }
+        .padding(.top, (AppleMetrics.topBarInset / 2) + AppleMetrics.space64)
+        .accessibilityHidden(true)
+    }
+  }
+}
+
+private struct ScopeMenuOverlay: View {
+  @Environment(Shell.self) private var shell
+  var body: some View {
+    ScopeMenu(menu: shell.menu)
+      .padding(.leading, max(0, shell.menu.anchor - AppleMetrics.space6))
+      .padding(
+        .top,
+        (AppleMetrics.topBarInset / 2) + (AppleMetrics.space64 + AppleMetrics.hitTarget) / 2
+          + AppleMetrics.space8
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+private struct HashListOverlay: View {
+  @Environment(Shell.self) private var shell
+  var body: some View {
+    HashList()
+      .padding(.leading, shell.searchFrame.minX)
+      .padding(.top, shell.searchFrame.maxY + AppleMetrics.space8)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+private struct DesktopBottomRail: View {
+  let windowSize: CGSize
+  let selectionIntents: SelectionIntents
+  @Environment(Workspace.self) private var workspace
+  @Environment(AIContext.self) private var ai
+  @Environment(CardDrag.self) private var drag
+  @Environment(Selection.self) private var selection
+  @State private var dockShown = true
+  @State private var selectionShown = false
+
+  private var carrying: Bool { drag.active && drag.moved }
+  private var barShown: Bool { selection.active && !carrying }
+  private var dockVisible: Bool { carrying || dockShown }
+
+  var body: some View {
+    ZStack(alignment: .bottom) {
+      ZStack(alignment: .bottom) {
+        AIDock(window: windowSize)
+          .opacity(dockVisible ? 1 : 0)
+          .allowsHitTesting(dockVisible)
+        if selectionShown {
+          SelectionBar(intents: selectionIntents)
+            .transition(.opacity.combined(with: .offset(y: AppleMetrics.motionBarTravel)))
+        }
+      }
+      .padding(.horizontal, AppleMetrics.railEdge)
+      // An open card owns the desktop: the AI box steps aside with the top bar.
+      // The full view stays under an open card; the one line and the panel step aside.
+      .modifier(RailTuck(carrying: carrying, held: ai.height == .full))
+      .frame(maxHeight: .infinity, alignment: .bottom)
+      // The full view sits in the middle: half of `aiFullInset` above and below.
+      .padding(.bottom, ai.height == .full ? AppleMetrics.aiFullInset / 2 : AppleMetrics.railEdge)
+      // The pile shrinks away when it is let go, onto the AI box or anywhere else.
+      ZStack {
+        if carrying {
+          let width = ColumnGeometry.feedWidth(window: windowSize.width)
+          let geometry = ColumnGeometry(width: width, preferences: workspace.preferences)
+          DragPile(cardWidth: geometry.columnWidth)
+            .transition(.opacity.combined(with: .scale(scale: AppleMetrics.motionMenuScale)))
+        }
+      }
+      .animation(Motion.fast, value: carrying)
+    }
+    .onChange(of: barShown, initial: true) { _, selecting in
+      withAnimation(Motion.fast) {
+        dockShown = !selecting
+        selectionShown = selecting
+      }
+    }
+  }
+}
+
+private struct ReaderOverlayHost: View {
+  @Environment(Panels.self) private var panels
+  var body: some View {
+    ReaderOverlay().disabled(panels.kind != nil)
+  }
+}
+
+private struct ToastOverlay: View {
+  @Environment(CardDrag.self) private var drag
+  var body: some View {
+    Toast(hidden: drag.active)
+  }
+}
+
+/// Hosts window-level `.onChange` observers off `DesktopView.body` so state flips never rebuild
+/// the feed or masonry layout.
+private struct DesktopObservers: View {
+  let scroll: FeedScroll?
+  @Environment(DesktopInteraction.self) private var interaction
+  @Environment(Workspace.self) private var workspace
+  @Environment(Feed.self) private var feed
+  @Environment(Selection.self) private var selection
+  @Environment(Reader.self) private var reader
+  @Environment(Chrome.self) private var chrome
+  @Environment(Shell.self) private var shell
+  @Environment(AIContext.self) private var ai
+  @Environment(CardDrag.self) private var drag
+  @Environment(CardMenu.self) private var menu
+  @Environment(Panels.self) private var panels
+
+  var body: some View {
+    Color.clear
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+      .onChange(of: shell.searchFocused) { _, focused in
+        if focused {
+          shell.menu.close()
+          menu.close()
+        }
+        pinChrome()
+      }
+      .onChange(of: interaction.layer) { _, layer in
+        PointerRouter.shared.enabled = layer == .home || layer == .drag
+        if layer != .home { scroll?.refresh.cancel() }
+      }
+      .onChange(of: shell.menu.open) { _, open in
+        if open { shell.blurSearch() }
+        pinChrome()
+      }
+      .onChange(of: drag.active) { pinChrome() }
+      .onChange(of: ai.height) { pinChrome() }
+      .onChange(of: ai.focused) { pinChrome() }
+      // Selecting folds the AI panel so the bar can take the rail; carrying a card does not.
+      .onChange(of: selection.active) { _, active in
+        if active, !drag.active { ai.event(.select) }
+      }
+      .onChange(of: workspace.preferences) { _, value in feed.preferencesChanged(value) }
+      .onChange(of: workspace.catalogVersion) {
+        selection.prune()
+        reader.prune()
+        ai.prune { workspace.model($0) != nil }
+        #if DEBUG
+          if AIPreview.enabled, ai.sessions.isEmpty, !workspace.cards.isEmpty {
+            ai.load(AIPreview.sessions(workspace.cards))
+          }
+        #endif
+      }
+      .onChange(of: reader.presented) { _, open in
+        if open {
+          // An open card folds the AI panel to one line; the full view stays under the card.
+          ai.event(.detail)
+          menu.close()
+          shell.menu.close()
+        }
+      }
+      .onChange(of: panels.kind) { _, kind in
+        if kind != nil {
+          menu.close()
+          shell.menu.close()
+        }
+      }
+  }
+
+  private func pinChrome() {
+    chrome.pinned =
+      shell.searchFocused || shell.menu.open || drag.active || ai.focused || ai.height != .line
   }
 }

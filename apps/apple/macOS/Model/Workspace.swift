@@ -33,6 +33,7 @@ import SillKit
 
   @ObservationIgnored private(set) var models: [String: CardModel] = [:]
   @ObservationIgnored private(set) var order: [String] = []
+  @ObservationIgnored private var remindableOrder: [String] = []
   @ObservationIgnored private var states: [String: CardState] = [:]
   @ObservationIgnored private var baseline = SnapshotDiff.Baseline()
   @ObservationIgnored private(set) var revision = 0
@@ -158,6 +159,7 @@ import SillKit
       states[id] = nil
     }
     order = diff.order
+    remindableOrder = diff.order.filter { models[$0]?.kind.remindable == true }
     var items = baseline.items
     for (id, item) in diff.items {
       items[id] = .object(item)
@@ -356,9 +358,10 @@ import SillKit
 
   /// Web `checkReminders`: reminders that are due and not yet shown.
   func dueReminders(now: Double = Format.milliseconds()) -> [String] {
+    guard !remindableOrder.isEmpty else { return [] }
     var due: [String] = []
-    for id in order {
-      guard let card = models[id], card.kind.remindable else { continue }
+    for id in remindableOrder {
+      guard let card = models[id] else { continue }
       if FeedPolicy.eligible(
         card, state: state(id), stored: baseline.items[id]?.object ?? [:], now: now)
       {
@@ -536,6 +539,7 @@ import SillKit
     acceptChain = nil
     models = [:]
     order = []
+    remindableOrder = []
     states = [:]
     baseline = .init()
     revision = 0
@@ -549,6 +553,7 @@ import SillKit
 
   func signOutLocally(preservingReminders: Bool = false) {
     RemoteImageLoader.shared.clear()
+    MarkdownTextCache.shared.clear()
     preservesUnresolvedReminders = preservingReminders
     clearSnapshot()
     phase = .signedOut

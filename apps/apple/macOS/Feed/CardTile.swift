@@ -105,11 +105,12 @@ struct CardFace: View {
       .environment(\.contentAppearance, context.appearance)
       .environment(\.cardPaddingScale, context.paddingScale)
       .clipShape(shape)
-      // Shadow sits on the rounded-rect background shape so Core Animation uses its analytic
-      // path instead of offscreen-rendering the entire card subtree on every scroll frame.
+      // Sibling analytic shadows on the rounded-rect background avoid offscreen shadow-of-shadow
+      // rasterization on every card while scrolling.
       .background(
-        shape.fill(faded ? AppleColors.readCard : AppleColors.card)
-          .shadow(lifted ? .hover : .card, visible: !faded)
+        AnalyticRoundedSurface(
+          shape: shape, fill: faded ? AppleColors.readCard : AppleColors.card,
+          shadow: lifted ? .hover : .card, visible: !faded)
       )
       .overlay(shape.strokeBorder(border, lineWidth: AppleMetrics.lineWidth))
       .overlay {
@@ -176,6 +177,11 @@ struct CardPointer: ViewModifier {
             case .idle:
               phase = .pressing
               pressed = true
+              PointerRouter.shared.setActivePress(id) {
+                hold?.cancel()
+                phase = .idle
+                pressed = false
+              }
               let start = value.startLocation
               hold = Task {
                 try? await Task.sleep(for: .seconds(AppleMetrics.holdToSelect))
@@ -194,6 +200,7 @@ struct CardPointer: ViewModifier {
           }
           .onEnded { value in
             hold?.cancel()
+            PointerRouter.shared.clearActivePress(id)
             let ended = phase
             phase = .idle
             pressed = false
@@ -204,12 +211,9 @@ struct CardPointer: ViewModifier {
             }
           }
       )
-      .onReceive(
-        NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
-      ) { _ in
+      .onDisappear {
         hold?.cancel()
-        phase = .idle
-        pressed = false
+        PointerRouter.shared.clearActivePress(id)
       }
   }
 
@@ -228,11 +232,14 @@ struct CardCarry {
   var end: @MainActor (CGPoint) -> Void = { _ in }
 }
 
-/// Right-click goes to the card under the pointer. One window-level monitor for every card.
+/// Right-click goes to the card under the pointer. One window-level monitor for every card, plus
+/// one shared resign-active handler for whichever card is currently pressed (0 per-card observers).
 @MainActor final class PointerRouter {
   static let shared = PointerRouter()
   private var hovered: (id: String, secondary: (CGPoint) -> Void)?
+  private var activePress: (id: String, cancel: () -> Void)?
   private var monitor: Any?
+  private var resignObserver: NSObjectProtocol?
   var enabled = true
 
   /// `secondary` gets the pointer in window coordinates, top-left origin.
@@ -243,6 +250,28 @@ struct CardCarry {
       hovered = nil
     }
     install()
+  }
+
+  func setActivePress(_ id: String, cancel: @escaping () -> Void) {
+    activePress = (id, cancel)
+    installResignObserver()
+  }
+
+  func clearActivePress(_ id: String) {
+    if activePress?.id == id { activePress = nil }
+  }
+
+  private func installResignObserver() {
+    guard resignObserver == nil else { return }
+    resignObserver = NotificationCenter.default.addObserver(
+      forName: NSApplication.didResignActiveNotification, object: nil, queue: nil
+    ) { _ in
+      MainActor.assumeIsolated {
+        let cancel = PointerRouter.shared.activePress?.cancel
+        PointerRouter.shared.activePress = nil
+        cancel?()
+      }
+    }
   }
 
   private func install() {

@@ -193,10 +193,15 @@ struct AIDock: View {
       )
       .animation(Motion.spring(), value: carrying)
       .animation(Motion.spring(), value: drag.ready)
-      .onGeometryChange(for: CGRect.self) {
-        $0.frame(in: .global)
-      } action: {
-        drag.target = $0
+      // Only track global drop/outside-click frame when dragging, focused, or expanded to panel.
+      .background {
+        if drag.active || context.focused || context.height == .panel {
+          Color.clear.onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+          } action: {
+            drag.target = $0
+          }
+        }
       }
       .onChange(of: context.focusRequest) { focused = true }
       .onChange(of: context.blurRequest) { focused = false }

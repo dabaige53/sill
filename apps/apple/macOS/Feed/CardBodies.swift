@@ -169,17 +169,38 @@ struct PhotoGrid: View {
         CoverImage(name: photos[1], faded: faded)
       }
     default:
-      GeometryReader { proxy in
-        HStack(spacing: gap) {
-          CoverImage(name: photos[0], faded: faded)
-            .frame(width: (proxy.size.width - gap) * 2 / 3)
-          VStack(spacing: gap) {
-            CoverImage(name: photos[1], faded: faded)
-            CoverImage(name: photos[2], faded: faded)
-          }
+      TwoThirdsSplitLayout(gap: gap) {
+        CoverImage(name: photos[0], faded: faded)
+        VStack(spacing: gap) {
+          CoverImage(name: photos[1], faded: faded)
+          CoverImage(name: photos[2], faded: faded)
         }
       }
     }
+  }
+}
+
+/// Places the lead photo in the left 2/3 and the stacked pair in the right 1/3 without GeometryReader.
+private struct TwoThirdsSplitLayout: Layout {
+  let gap: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    guard subviews.count == 2 else { return }
+    let available = max(0, bounds.width - gap)
+    let leftWidth = available * 2 / 3
+    let rightWidth = max(0, available - leftWidth)
+    subviews[0].place(
+      at: bounds.origin,
+      proposal: ProposedViewSize(width: leftWidth, height: bounds.height))
+    subviews[1].place(
+      at: CGPoint(x: bounds.minX + leftWidth + gap, y: bounds.minY),
+      proposal: ProposedViewSize(width: rightWidth, height: bounds.height))
   }
 }
 

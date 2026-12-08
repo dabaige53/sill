@@ -79,13 +79,13 @@ struct ScopeToggle: View {
     .modifier(HandCursor())
     .onHover { hovered = $0 }
     .animation(Motion.hover, value: hovered)
-    .background(
-      GeometryReader { proxy in
-        Color.clear
-          .onAppear { menu.anchor = proxy.frame(in: .named(TopBarSpace.name)).minX }
-          .onChange(of: proxy.frame(in: .named(TopBarSpace.name)).minX) { _, x in menu.anchor = x }
+    .background {
+      Color.clear.onGeometryChange(for: CGFloat.self) {
+        $0.frame(in: .named(TopBarSpace.name)).minX
+      } action: { x in
+        if abs(menu.anchor - x) >= 0.5 { menu.anchor = x }
       }
-    )
+    }
     .onKeyPress(.downArrow) {
       if !menu.open { menu.present() }
       menu.move(1, from: feed.scope)

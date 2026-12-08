@@ -25,23 +25,37 @@ struct Icon: View {
     let glyph = IconGlyph.named(name)
     let scale = size / 24
     let base = (weight ?? IconGlyph.stroke(for: size)) * scale
-    ZStack {
-      ForEach(glyph.layers.indices, id: \.self) { index in
-        let layer = glyph.layers[index]
-        let bounds = layer.path.boundingRect
-        Group {
-          if filled {
-            IconLayerShape(path: layer.path).fill()
-          } else {
-            IconLayerShape(path: layer.path).stroke(
-              style: StrokeStyle(
-                lineWidth: layer.width.map { $0 * scale } ?? base, lineCap: .round,
-                lineJoin: .round))
+    Group {
+      if parts.isEmpty, glyph.layers.count == 1 {
+        let layer = glyph.layers[0]
+        if filled {
+          IconLayerShape(path: layer.path).fill()
+        } else {
+          IconLayerShape(path: layer.path).stroke(
+            style: StrokeStyle(
+              lineWidth: layer.width.map { $0 * scale } ?? base, lineCap: .round,
+              lineJoin: .round))
+        }
+      } else {
+        ZStack {
+          ForEach(glyph.layers.indices, id: \.self) { index in
+            let layer = glyph.layers[index]
+            let partScale = layer.part.flatMap { parts[$0] } ?? 1
+            Group {
+              if filled {
+                IconLayerShape(path: layer.path).fill()
+              } else {
+                IconLayerShape(path: layer.path).stroke(
+                  style: StrokeStyle(
+                    lineWidth: layer.width.map { $0 * scale } ?? base, lineCap: .round,
+                    lineJoin: .round))
+              }
+            }
+            .scaleEffect(
+              x: partScale, y: 1,
+              anchor: UnitPoint(x: layer.bounds.minX / 24, y: layer.bounds.midY / 24))
           }
         }
-        .scaleEffect(
-          x: layer.part.flatMap { parts[$0] } ?? 1, y: 1,
-          anchor: UnitPoint(x: bounds.minX / 24, y: bounds.midY / 24))
       }
     }
     .frame(width: size, height: size)
@@ -59,9 +73,17 @@ private struct IconLayerShape: Shape {
 struct IconGlyph: Sendable {
   struct Layer: Sendable {
     var path: Path
+    var bounds: CGRect
     var width: CGFloat?
     /// The SVG `class` of a part that moves on its own, such as `sill-ai-bar`.
     var part: String?
+
+    init(path: Path, width: CGFloat?, part: String? = nil) {
+      self.path = path
+      self.bounds = path.boundingRect
+      self.width = width
+      self.part = part
+    }
   }
   var layers: [Layer]
 

@@ -13,7 +13,7 @@ struct PodcastDetail: View {
   }
 
   private var sourceRow: some View {
-    MetaRow(icon: AnyView(SourceIcon(card: card))) {
+    MetaRow(icon: SourceIcon(card: card)) {
       card.metaText(
         [card.publicationName, card.displayDate].filter { !$0.isEmpty }.joined(separator: " · "))
     }
@@ -65,7 +65,8 @@ struct PodcastDetail: View {
         section("web.media.introduction", spacing: AppleMetrics.rhythmLabel) {
           MarkdownText(
             document: card.markdown, size: AppleMetrics.font15,
-            leading: AppleMetrics.previewBodyLeading)
+            leading: AppleMetrics.previewBodyLeading,
+            cardID: card.id, fingerprint: card.fingerprint)
         }
       }
       if !card.chapters.isEmpty {

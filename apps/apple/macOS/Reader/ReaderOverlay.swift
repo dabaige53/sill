@@ -193,20 +193,30 @@ struct CardGeometryDestination: ViewModifier {
       resize == nil
       ? 0
       : (targetRadius == 0 ? outlineShift : sourceRadius == 0 ? -outlineShift : 0)
+    let transitionID = resize != nil || source == nil ? nil : id
+    let transitionSnapshot: CardTransitionSnapshot? =
+      transitionID.flatMap { cardID in
+        guard let card = workspace.model(cardID) else { return nil }
+        let state = workspace.state(cardID)
+        let context = CardContext(feed: feed, workspace: workspace)
+        return CardTransitionSnapshot(
+          card: card, state: state, context: context, faded: cardFaded(card, state, context))
+      }
     content
       .modifier(
         CardFlightSurface(
-          id: resize != nil || source == nil ? nil : id,
+          snapshot: transitionSnapshot,
           source: resize?.frame ?? source ?? target, target: target,
           progress: resize != nil
             ? (reader.resizeShown ? 1 : 0) : (source != nil && !reader.shown ? 0 : 1),
           stationaryContent: resize != nil,
           resizeShiftX: resizeShiftX,
-          sourceFaded: resize == nil && source != nil && faded,
+          sourceFaded: resize == nil && source != nil && (transitionSnapshot?.faded ?? faded),
           targetRadius: targetRadius,
           sourceRadius: sourceRadius,
           frameChanged: { frame, radius in
-            reader.surfaces[id] = Reader.Surface(frame: frame, radius: radius)
+            let next = Reader.Surface(frame: frame, radius: radius)
+            if reader.surfaces[id] != next { reader.surfaces[id] = next }
           },
           clipChanged: { visibleInContent, radius, opacity in
             scroll?.updateFlightClip(
@@ -266,18 +276,29 @@ extension CardContext {
   }
 }
 
-/// Uses the complete live-card appearance, without pointer handlers or focus effects.
-private struct CardTransitionFace: View {
-  let id: String
-  @Environment(Workspace.self) private var workspace
-  @Environment(Feed.self) private var feed
+/// Immutable snapshot passed into the rasterized transition face so 120Hz flight frames never
+/// re-evaluate card recipes, text layout, or state lookups.
+struct CardTransitionSnapshot: Equatable {
+  let card: CardModel
+  let state: CardState
+  let context: CardContext
+  let faded: Bool
+
+  static func == (a: CardTransitionSnapshot, b: CardTransitionSnapshot) -> Bool {
+    a.card == b.card && a.state === b.state && a.context == b.context && a.faded == b.faded
+  }
+}
+
+/// Uses the complete live-card appearance rasterized once to a GPU texture during flight.
+private struct CardTransitionFace: View, Equatable {
+  let snapshot: CardTransitionSnapshot
   var body: some View {
-    if let card = workspace.model(id) {
-      let state = workspace.state(id)
-      let context = CardContext(feed: feed, workspace: workspace)
-      CardFace(card: card, state: state, context: context, faded: cardFaded(card, state, context))
-        .allowsHitTesting(false).accessibilityHidden(true)
-    }
+    CardFace(
+      card: snapshot.card, state: snapshot.state, context: snapshot.context, faded: snapshot.faded
+    )
+    .drawingGroup()
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 
@@ -285,7 +306,7 @@ private struct CardTransitionFace: View {
 /// final size and pinned to the frame's top-left corner. Text, tools and icons never scale; the
 /// frame reveals them as it grows, so close, fullscreen and the toolbar arrive with the card.
 struct CardFlightSurface: AnimatableModifier {
-  let id: String?
+  let snapshot: CardTransitionSnapshot?
   let source: CGRect
   let target: CGRect
   nonisolated var progress: CGFloat
@@ -296,6 +317,7 @@ struct CardFlightSurface: AnimatableModifier {
   var sourceRadius: CGFloat = AppleMetrics.cardRadius
   var frameChanged: (CGRect, CGFloat) -> Void = { _, _ in }
   var clipChanged: (CGRect, CGFloat, Double) -> Void = { _, _, _ in }
+  @Environment(\.colorScheme) private var scheme
   nonisolated var animatableData: CGFloat {
     get { progress }
     set { progress = newValue }
@@ -332,11 +354,13 @@ struct CardFlightSurface: AnimatableModifier {
 
   func body(content: Content) -> some View {
     let rect = Self.rect(source: source, target: target, progress: progress)
-    let blend = id == nil ? 1 : Self.detailOpacity(progress)
+    let blend = snapshot == nil ? 1 : Self.detailOpacity(progress)
     let lift = Double(min(1, max(0, progress)))
     let radius = sourceRadius + (targetRadius - sourceRadius) * lift
     let restingFull = lift >= 0.999 && targetRadius == 0 && !stationaryContent
-    let contentAlpha = id == nil ? 1 : Self.contentOpacity(progress, fullscreen: targetRadius == 0)
+    let restingPreview = lift >= 0.999 && targetRadius > 0 && !stationaryContent
+    let contentAlpha =
+      snapshot == nil ? 1 : Self.contentOpacity(progress, fullscreen: targetRadius == 0)
     let shiftX =
       stationaryContent
       ? (target.minX - rect.minX) + (1 - progress) * resizeShiftX
@@ -344,19 +368,33 @@ struct CardFlightSurface: AnimatableModifier {
     let shiftY = stationaryContent ? target.minY - rect.minY : 0
     let visibleInContent = CGRect(
       x: -shiftX, y: -shiftY, width: rect.width, height: rect.height)
+    let _ = frameChanged(rect, radius)
     let _ = clipChanged(visibleInContent, radius, contentAlpha)
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     ZStack(alignment: .topLeading) {
-      // The card's own fill and shadow turn into the sheet's as it lifts, so nothing swaps at
-      // either end: a read card stays gray and shadowless instead of showing a white rim.
+      // The card's own fill and shadow turn into the sheet's as it lifts. During flight, one
+      // interpolated analytic shadow avoids 4 per-frame Gaussian passes; at rest in preview,
+      // sibling analytic shadows keep scroll compositing offscreen-free.
       let sourceFill = sourceFaded ? AppleColors.readCard : AppleColors.card
-      if lift < 0.999 {
-        shape.fill(sourceFill).frame(width: rect.width, height: rect.height)
-          .shadow(.card, visible: !sourceFaded).opacity(1 - lift)
-      }
-      if lift > 0.001 && (targetRadius > 0 || lift < 0.999) {
-        shape.fill(AppleColors.card).frame(width: rect.width, height: rect.height)
-          .shadow(.sheet).opacity(lift)
+      if restingPreview {
+        AnalyticRoundedSurface(
+          shape: shape, fill: AppleColors.card, shadow: .sheet, visible: true
+        )
+        .frame(width: rect.width, height: rect.height)
+      } else if !restingFull {
+        let (cardNear, _) = Shadow.layers(for: .card, scheme: scheme)
+        let (_, sheetFar) = Shadow.layers(for: .sheet, scheme: scheme)
+        let startOpacity = sourceFaded ? 0 : cardNear.opacity
+        let startBlur = sourceFaded ? 0 : cardNear.blur / 2
+        let startY = sourceFaded ? 0 : cardNear.y
+        let shadowOpacity = startOpacity + (sheetFar.opacity - startOpacity) * lift
+        let shadowRadius = startBlur + (sheetFar.blur / 2 - startBlur) * lift
+        let shadowY = startY + (sheetFar.y - startY) * lift
+        shape.fill(lift < 0.001 ? sourceFill : AppleColors.card)
+          .frame(width: rect.width, height: rect.height)
+          .shadow(
+            color: shadowOpacity > 0.001 ? Color.black.opacity(shadowOpacity) : .clear,
+            radius: shadowRadius, y: shadowY)
       }
       ZStack(alignment: .topLeading) {
         if !restingFull {
@@ -369,8 +407,9 @@ struct CardFlightSurface: AnimatableModifier {
           .frame(width: target.width, height: target.height, alignment: .topLeading)
           .opacity(contentAlpha)
           .offset(x: shiftX, y: shiftY)
-        if let id, blend < 0.999 {
-          CardTransitionFace(id: id)
+        if let snapshot, blend < 0.999 {
+          CardTransitionFace(snapshot: snapshot)
+            .equatable()
             .frame(width: source.width, height: source.height, alignment: .topLeading)
             .opacity(1 - blend)
         }
@@ -384,8 +423,5 @@ struct CardFlightSurface: AnimatableModifier {
     }
     .frame(width: target.width, height: target.height, alignment: .topLeading)
     .offset(x: rect.minX - target.minX, y: rect.minY - target.minY)
-    .onChange(of: Reader.Surface(frame: rect, radius: radius), initial: true) { _, surface in
-      frameChanged(surface.frame, surface.radius)
-    }
   }
 }

@@ -61,7 +61,7 @@ extension CardModel {
 
 /// head: source icon · source · meta, with one timely value on the right.
 struct CardHead<Right: View>: View {
-  let icon: AnyView
+  let card: CardModel
   let text: Text
   var detail: Text?
   @ViewBuilder var right: Right
@@ -70,7 +70,7 @@ struct CardHead<Right: View>: View {
     card: CardModel, text: String, detail: Text? = nil,
     @ViewBuilder right: () -> Right = { EmptyView() }
   ) {
-    self.icon = AnyView(SourceIcon(card: card))
+    self.card = card
     self.text = card.metaText(text)
     self.detail = detail
     self.right = right()
@@ -78,7 +78,7 @@ struct CardHead<Right: View>: View {
 
   var body: some View {
     HStack(spacing: AppleMetrics.space6) {
-      icon.foregroundStyle(AppleColors.iconSecondary)
+      SourceIcon(card: card).foregroundStyle(AppleColors.iconSecondary)
       (text + (detail ?? Text(""))).lineLimit(1).truncationMode(.tail)
         .foregroundStyle(AppleColors.secondary)
       Spacer(minLength: 0)

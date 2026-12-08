@@ -94,6 +94,11 @@ import SwiftUI
   /// True while the overlay still owns input; false the moment a close begins.
   var active: Bool { presented && !closing }
   var top: Layer? { layers.last }
+  /// True once a fullscreen layer has completely settled over the window, letting the hidden
+  /// feed, top bar material, and AI glass underneath skip GPU compositing during reading.
+  var coversWindow: Bool {
+    top?.full == true && shown && !returning && !closing && !travelling && resizeSource == nil
+  }
 
   /// Matches the Web entrance rule: a short body is still eligible for full reading.
   static func canExpand(_ card: CardModel) -> Bool {

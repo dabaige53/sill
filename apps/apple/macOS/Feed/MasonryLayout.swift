@@ -52,6 +52,7 @@ struct StackSpacing: LayoutValueKey {
 }
 
 struct FeedItemID: LayoutValueKey { static let defaultValue = "" }
+struct FeedItemVersion: LayoutValueKey { static let defaultValue = 0 }
 struct FeedCardID: LayoutValueKey { static let defaultValue: String? = nil }
 
 /// Shortest-column placement in feed order. Widths are fixed once; moving cards only translate.
@@ -61,6 +62,11 @@ struct MasonryLayout: Layout {
   var onFrames: (@MainActor ([String: CGRect]) -> Void)? = nil
 
   struct Cache {
+    struct Measured {
+      var version: Int
+      var height: CGFloat
+    }
+
     var frames: [CGRect] = []
     var height: CGFloat = 0
     var geometry: ColumnGeometry?
@@ -69,9 +75,13 @@ struct MasonryLayout: Layout {
     var measuredWidth: CGFloat = 0
     var measuredAppearance: ContentAppearance?
     var measuredPadding: CGFloat?
-    var measuredHeights: [CGFloat] = []
+    var measuredByID: [String: Measured] = [:]
+    var lastKeys: [(id: String, version: Int, extra: CGFloat)] = []
 
-    mutating func height(_ measured: CGFloat, for id: String) -> CGFloat {
+    mutating func height(_ measured: CGFloat, for id: String, versionChanged: Bool = false)
+      -> CGFloat
+    {
+      if versionChanged, !id.isEmpty { minimums[id] = nil }
       let height = max(measured, minimums[id] ?? 0)
       if !id.isEmpty { minimums[id] = height }
       return height
@@ -83,7 +93,8 @@ struct MasonryLayout: Layout {
           || measuredPadding != geometry.paddingScale
       else { return }
       minimums.removeAll()
-      measuredHeights.removeAll(keepingCapacity: true)
+      measuredByID.removeAll(keepingCapacity: true)
+      lastKeys.removeAll(keepingCapacity: true)
       measuredWidth = geometry.columnWidth
       measuredAppearance = geometry.appearance
       measuredPadding = geometry.paddingScale
@@ -93,8 +104,23 @@ struct MasonryLayout: Layout {
   func makeCache(subviews: Subviews) -> Cache { Cache() }
 
   func updateCache(_ cache: inout Cache, subviews: Subviews) {
-    cache.geometry = nil
-    cache.measuredHeights.removeAll(keepingCapacity: true)
+    // Keep per-item measured heights across state-only updates (hover, moving, flight hiding,
+    // remote image completion). Only subviews whose `FeedItemVersion` changed or whose column
+    // geometry changed will re-run `sizeThatFits`.
+    guard cache.geometry == geometry, cache.lastKeys.count == subviews.count else {
+      cache.geometry = nil
+      return
+    }
+    for (index, subview) in subviews.enumerated() {
+      let prev = cache.lastKeys[index]
+      if prev.id != subview[FeedItemID.self]
+        || prev.version != subview[FeedItemVersion.self]
+        || prev.extra != subview[StackSpacing.self]
+      {
+        cache.geometry = nil
+        return
+      }
+    }
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
@@ -132,30 +158,52 @@ struct MasonryLayout: Layout {
 
   private func measure(_ subviews: Subviews, _ cache: inout Cache) {
     cache.prepare(geometry)
-    if !cache.minimums.isEmpty {
-      let ids = Set(subviews.map { $0[FeedItemID.self] })
-      cache.minimums = cache.minimums.filter { ids.contains($0.key) }
-    }
     let columns = Swift.max(1, geometry.columns)
     var heights = Array(repeating: CGFloat(0), count: columns)
     var frames: [CGRect] = []
     frames.reserveCapacity(subviews.count)
+    var nextKeys: [(id: String, version: Int, extra: CGFloat)] = []
+    nextKeys.reserveCapacity(subviews.count)
+    var liveIDs: Set<String> = []
+    liveIDs.reserveCapacity(subviews.count)
     let proposal = ProposedViewSize(width: geometry.columnWidth, height: nil)
-    if cache.measuredHeights.count != subviews.count {
-      cache.measuredHeights = subviews.map { $0.sizeThatFits(proposal).height }
-    }
-    for (index, subview) in subviews.enumerated() {
+
+    for subview in subviews {
       var column = 0
-      for index in 1..<columns where heights[index] < heights[column] - 1 { column = index }
+      for col in 1..<columns where heights[col] < heights[column] - 1 { column = col }
       let id = subview[FeedItemID.self]
-      let height = cache.height(cache.measuredHeights[index], for: id)
+      let version = subview[FeedItemVersion.self]
+      let extra = subview[StackSpacing.self]
+      nextKeys.append((id: id, version: version, extra: extra))
+      if !id.isEmpty { liveIDs.insert(id) }
+
+      let measured: CGFloat
+      let versionChanged: Bool
+      if !id.isEmpty, let cached = cache.measuredByID[id], cached.version == version {
+        measured = cached.height
+        versionChanged = false
+      } else {
+        versionChanged = !id.isEmpty && cache.measuredByID[id] != nil
+        measured = subview.sizeThatFits(proposal).height
+        if !id.isEmpty {
+          cache.measuredByID[id] = Cache.Measured(version: version, height: measured)
+        }
+      }
+      let height = cache.height(measured, for: id, versionChanged: versionChanged)
       frames.append(
         CGRect(
           x: geometry.inset + CGFloat(column) * (geometry.columnWidth + geometry.gap),
           y: heights[column], width: geometry.columnWidth, height: height))
-      heights[column] += height + geometry.gap + subview[StackSpacing.self]
+      heights[column] += height + geometry.gap + extra
+    }
+    if cache.measuredByID.count > liveIDs.count {
+      cache.measuredByID = cache.measuredByID.filter { liveIDs.contains($0.key) }
+    }
+    if cache.minimums.count > liveIDs.count {
+      cache.minimums = cache.minimums.filter { liveIDs.contains($0.key) }
     }
     cache.frames = frames
+    cache.lastKeys = nextKeys
     cache.geometry = geometry
     cache.height = Swift.max(0, (heights.max() ?? 0) - geometry.gap)
   }

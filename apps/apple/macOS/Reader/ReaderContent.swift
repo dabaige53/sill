@@ -132,7 +132,7 @@ struct ReaderContent: View {
         .textStyle(AppleMetrics.font13)
         .foregroundStyle(AppleColors.secondary)
         .padding(.trailing, discRoom)
-        .firstRow()
+        .firstRow(!page)
         .frame(minHeight: AppleMetrics.space36, alignment: .leading)
     case "timeSpan": timeSpan
     case "title":
@@ -164,13 +164,13 @@ struct ReaderContent: View {
       if card.kind == .reminder {
         card.metaText(sourceLine(entry))
       } else {
-        MetaRow(icon: AnyView(SourceIcon(card: card, size: sourceIconSize(entry)))) {
+        MetaRow(icon: SourceIcon(card: card, size: sourceIconSize(entry))) {
           card.metaText(sourceLine(entry))
         }
       }
     }
     .padding(.trailing, discRoom)
-    .firstRow()
+    .firstRow(!page)
     .frame(minHeight: AppleMetrics.space36, alignment: .leading)
   }
 
@@ -209,7 +209,7 @@ struct ReaderContent: View {
   private var sender: some View {
     MailSenderHeader(card: card, detail: true)
       .padding(.trailing, discRoom)
-      .firstRow()
+      .firstRow(!page)
       .frame(minHeight: AppleMetrics.space36, alignment: .leading)
   }
 
@@ -384,6 +384,7 @@ struct ReaderContent: View {
   private func detailText(_ entry: RecipeEntry) -> some View {
     MarkdownText(
       document: card.markdown, size: type.body, leading: type.bodyLeading,
+      cardID: card.id, fingerprint: card.fingerprint,
       outline: entry.flag("outline") == true && card.kind == .article && page)
   }
 

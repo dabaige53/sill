@@ -56,14 +56,14 @@ struct MediaDetail: View {
   }
 
   private var source: some View {
-    MetaRow(icon: AnyView(SourceIcon(card: card))) {
+    MetaRow(icon: SourceIcon(card: card)) {
       card.metaText(
         [
           card.publicationName, card.displayDate,
           card.duration.map(Format.duration) ?? "",
         ].filter { !$0.isEmpty }.joined(
           separator: " · "))
-    }.firstRow()
+    }.firstRow(!full)
   }
   private var videoPoster: some View {
     ZStack {
@@ -103,7 +103,8 @@ struct MediaDetail: View {
       if !card.markdown.blocks.isEmpty {
         MarkdownText(
           document: card.markdown, size: AppleMetrics.font15,
-          leading: AppleMetrics.previewBodyLeading)
+          leading: AppleMetrics.previewBodyLeading,
+          cardID: card.id, fingerprint: card.fingerprint)
       }
     }
     .font(.sans(AppleMetrics.font15)).foregroundStyle(AppleColors.primary)

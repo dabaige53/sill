@@ -42,16 +42,47 @@ import SwiftUI
 
   /// Static document-space Y offsets for outline headings (updated on layout, 0 cost during scroll).
   var headingOffsets: [Int: CGFloat] = [:]
-  var outlineHeadingIndices: [Int] = []
+  var outlineHeadingIndices: [Int] = [] {
+    didSet { rebuildSortedHeadings() }
+  }
+  /// Registered text segments that can finish progressive layout on demand when an outline heading
+  /// is clicked before background chunking completes.
+  private var headingLayoutHandlers: [ObjectIdentifier: () -> Void] = [:]
+  private var sortedHeadings: [(index: Int, y: CGFloat)] = []
+  private var lastReportedProgress: Double = -1
+  private var lastSavedOffset: CGFloat = -.greatestFiniteMagnitude
+
+  func registerHeadingLayout(owner: AnyObject, ensure: @escaping () -> Void) {
+    headingLayoutHandlers[ObjectIdentifier(owner)] = ensure
+  }
+
+  func unregisterHeadingLayout(owner: AnyObject) {
+    headingLayoutHandlers.removeValue(forKey: ObjectIdentifier(owner))
+  }
 
   func setHeadingOffset(_ y: CGFloat, for index: Int) {
     if headingOffsets[index] != y {
       headingOffsets[index] = y
-      updateActiveHeading()
+      rebuildSortedHeadings()
+      updateActiveHeading(force: true)
     }
   }
 
+  func setHeadingOffsets(_ offsets: [Int: CGFloat]) {
+    var changed = false
+    for (index, y) in offsets where headingOffsets[index] != y {
+      headingOffsets[index] = y
+      changed = true
+    }
+    guard changed else { return }
+    rebuildSortedHeadings()
+    updateActiveHeading(force: true)
+  }
+
   func scrollToHeading(_ index: Int) {
+    if headingOffsets[index] == nil {
+      for ensure in headingLayoutHandlers.values { ensure() }
+    }
     guard let view = scrollView, let y = headingOffsets[index] else { return }
     let target = max(0, y - AppleMetrics.space16)
     view.contentView.scroll(to: NSPoint(x: 0, y: target))
@@ -60,23 +91,52 @@ import SwiftUI
     if motion.activeHeading != index { motion.activeHeading = index }
   }
 
-  private func updateActiveHeading() {
+  private func rebuildSortedHeadings() {
+    var items: [(index: Int, y: CGFloat)] = []
+    items.reserveCapacity(outlineHeadingIndices.count)
+    for idx in outlineHeadingIndices {
+      if let y = headingOffsets[idx] { items.append((idx, y)) }
+    }
+    sortedHeadings = items
+  }
+
+  private func updateActiveHeading(force: Bool = false) {
     guard !outlineHeadingIndices.isEmpty, let view = scrollView, let document = view.documentView
     else { return }
     let viewport = view.contentView.bounds
     let documentHeight = document.bounds.height
     let atEnd = documentHeight > viewport.height && viewport.maxY >= documentHeight - 1
-    let selected: Int?
     if atEnd {
-      selected = outlineHeadingIndices.last
-    } else {
-      let threshold = viewport.minY + AppleMetrics.space40
-      let passed = outlineHeadingIndices.last { idx in
-        guard let y = headingOffsets[idx] else { return false }
-        return y <= threshold
-      }
-      selected = passed ?? outlineHeadingIndices.first
+      let last = outlineHeadingIndices.last
+      if motion.activeHeading != last { motion.activeHeading = last }
+      return
     }
+    guard !sortedHeadings.isEmpty else {
+      let first = outlineHeadingIndices.first
+      if motion.activeHeading != first { motion.activeHeading = first }
+      return
+    }
+    let threshold = viewport.minY + AppleMetrics.space40
+    // Fast O(1) check: on 99% of scroll frames the active heading has not crossed a boundary.
+    if !force, let current = motion.activeHeading,
+      let pos = sortedHeadings.firstIndex(where: { $0.index == current })
+    {
+      let lowerOK = pos == 0 || sortedHeadings[pos].y <= threshold
+      let upperOK = pos + 1 >= sortedHeadings.count || sortedHeadings[pos + 1].y > threshold
+      if lowerOK && upperOK { return }
+    }
+    // Binary search for the last heading with y <= threshold.
+    var lo = 0
+    var hi = sortedHeadings.count
+    while lo < hi {
+      let mid = (lo + hi) >> 1
+      if sortedHeadings[mid].y <= threshold {
+        lo = mid + 1
+      } else {
+        hi = mid
+      }
+    }
+    let selected = lo > 0 ? sortedHeadings[lo - 1].index : outlineHeadingIndices.first
     if motion.activeHeading != selected { motion.activeHeading = selected }
   }
 
@@ -227,6 +287,9 @@ import SwiftUI
     scrollView?.alphaValue = 1
     flightMaskLayer = nil
     latestFlightClip = nil
+    headingLayoutHandlers.removeAll()
+    lastReportedProgress = -1
+    lastSavedOffset = -.greatestFiniteMagnitude
   }
 
   private var available: CGFloat {
@@ -238,7 +301,10 @@ import SwiftUI
     guard let view = scrollView, let document = view.documentView else { return }
     let offset = view.contentView.bounds.minY
     let visible = view.contentView.bounds.height
-    offsetChanged(offset)
+    if abs(offset - lastSavedOffset) >= 1 {
+      lastSavedOffset = offset
+      offsetChanged(offset)
+    }
     let end = document.bounds.height - trailing
     let reached = available <= 2 || offset + visible >= end - AppleMetrics.readEndSlack
     let actual = reached ? 1 : max(0, min(1, offset / max(1, available)))
@@ -246,7 +312,10 @@ import SwiftUI
       motion.progress = actual
       onProgressBar?(actual)
     }
-    progressChanged(actual)
+    if actual >= 0.999 || abs(actual - lastReportedProgress) >= 0.005 {
+      lastReportedProgress = actual
+      progressChanged(actual)
+    }
     if reached, available > 2 { report() }
     let scrolled = offset > AppleMetrics.scrolledThreshold
     if motion.scrolled != scrolled { motion.scrolled = scrolled }
@@ -574,29 +643,32 @@ struct ReaderScrollProbe: NSViewRepresentable {
 }
 
 /// The finish ring: a 40px disc with a progress arc; a blue disc with a white check once done.
+/// Unmounted at rest so scrolling pays zero floating-shadow compositing cost.
 struct FinishRing: View {
   let motion: ReaderMotion
   var body: some View {
-    let reveal = min(1, motion.finish / AppleMetrics.gestureFinishReveal)
-    ZStack {
-      Circle().fill(motion.confirmed ? AppleColors.accentFill : AppleColors.card)
-        .shadow(.floating)
-      if motion.confirmed {
-        Icon("check", size: AppleMetrics.space24).foregroundStyle(AppleColors.fixedWhite)
-      } else {
-        Circle().trim(from: 0, to: min(1, motion.finish / AppleMetrics.gestureFinishDistance))
-          .stroke(
-            AppleColors.accent,
-            style: StrokeStyle(lineWidth: AppleMetrics.selectionLineWidth, lineCap: .round)
-          )
-          .rotationEffect(.degrees(-90))
-          .padding(AppleMetrics.space10)
+    if motion.finish > 0 || motion.confirmed {
+      let reveal = min(1, motion.finish / AppleMetrics.gestureFinishReveal)
+      ZStack {
+        Circle().fill(motion.confirmed ? AppleColors.accentFill : AppleColors.card)
+          .shadow(.floating)
+        if motion.confirmed {
+          Icon("check", size: AppleMetrics.space24).foregroundStyle(AppleColors.fixedWhite)
+        } else {
+          Circle().trim(from: 0, to: min(1, motion.finish / AppleMetrics.gestureFinishDistance))
+            .stroke(
+              AppleColors.accent,
+              style: StrokeStyle(lineWidth: AppleMetrics.selectionLineWidth, lineCap: .round)
+            )
+            .rotationEffect(.degrees(-90))
+            .padding(AppleMetrics.space10)
+        }
       }
+      .frame(width: AppleMetrics.space40, height: AppleMetrics.space40)
+      .opacity(motion.confirmed ? 1 : reveal)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
     }
-    .frame(width: AppleMetrics.space40, height: AppleMetrics.space40)
-    .opacity(motion.confirmed ? 1 : reveal)
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
   }
 }
 

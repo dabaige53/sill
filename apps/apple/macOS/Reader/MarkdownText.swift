@@ -9,6 +9,8 @@ struct MarkdownText: View {
   let document: MarkdownBody
   let size: CGFloat
   let leading: CGFloat
+  var cardID: String = ""
+  var fingerprint: Int = 0
   @Environment(\.contentAppearance) private var appearance
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.readerScroll) private var readerScroll
@@ -98,8 +100,11 @@ struct MarkdownText: View {
               }
             }
           }
-        case .text(_, let items):
+        case .text(let segmentID, let items):
           SelectableMarkdownView(
+            cardID: cardID,
+            fingerprint: fingerprint,
+            segmentID: segmentID,
             items: items,
             size: size,
             leading: leading,
@@ -167,10 +172,64 @@ struct MarkdownText: View {
   }
 }
 
+/// Process-wide cache of built attributed strings and measured heights for `MarkdownText`,
+/// cleared on account sign-out. Eliminates full-article attribution and layout stalls on open/resize.
+@MainActor final class MarkdownTextCache {
+  static let shared = MarkdownTextCache()
+
+  final class BuiltEntry: NSObject {
+    let attributed: NSAttributedString
+    let decorations: [MarkdownNSTextView.Decoration]
+    let headings: [(index: Int, range: NSRange)]
+
+    init(
+      attributed: NSAttributedString,
+      decorations: [MarkdownNSTextView.Decoration],
+      headings: [(index: Int, range: NSRange)]
+    ) {
+      self.attributed = attributed
+      self.decorations = decorations
+      self.headings = headings
+    }
+  }
+
+  private let attributed = NSCache<NSString, BuiltEntry>()
+  private let heights = NSCache<NSString, NSNumber>()
+
+  init() {
+    attributed.countLimit = 64
+    heights.countLimit = 256
+  }
+
+  func built(forKey key: String) -> BuiltEntry? {
+    attributed.object(forKey: key as NSString)
+  }
+
+  func storeBuilt(_ entry: BuiltEntry, forKey key: String) {
+    attributed.setObject(entry, forKey: key as NSString)
+  }
+
+  func height(forKey key: String) -> CGFloat? {
+    heights.object(forKey: key as NSString).map { CGFloat($0.doubleValue) }
+  }
+
+  func storeHeight(_ height: CGFloat, forKey key: String) {
+    heights.setObject(NSNumber(value: Double(height)), forKey: key as NSString)
+  }
+
+  func clear() {
+    attributed.removeAllObjects()
+    heights.removeAllObjects()
+  }
+}
+
 /// Native read-only selectable AppKit text block supporting continuous cross-paragraph selection,
-/// ⌘A select-all, link hand cursors, quote bars, code block backgrounds, and zero-scroll-cost
-/// heading offset reporting.
+/// ⌘A select-all, link hand cursors, quote bars, code block backgrounds, non-blocking progressive
+/// layout for long articles, and O(log N) tile decoration rendering.
 private struct SelectableMarkdownView: NSViewRepresentable {
+  let cardID: String
+  let fingerprint: Int
+  let segmentID: Int
   let items: [(index: Int, block: MarkdownBody.Block)]
   let size: CGFloat
   let leading: CGFloat
@@ -182,19 +241,38 @@ private struct SelectableMarkdownView: NSViewRepresentable {
   let openLink: (URL) -> Void
 
   struct Signature: Equatable {
-    let blocks: [MarkdownBody.Block]
-    let indices: [Int]
+    let cardID: String
+    let fingerprint: Int
+    let segmentID: Int
+    /// Populated only for anonymous callers without a `cardID`; real cards compare in O(1).
+    let fallbackBlocks: [MarkdownBody.Block]
+    let fallbackIndices: [Int]
     let size: CGFloat
     let leading: CGFloat
     let spacingScale: CGFloat
     let appearance: ContentAppearance
     let colorScheme: ColorScheme
+
+    var cacheKey: String? {
+      guard !cardID.isEmpty else { return nil }
+      let dark = colorScheme == .dark ? 1 : 0
+      return
+        "\(cardID):\(fingerprint):\(segmentID):\(size):\(leading):\(spacingScale):\(appearance.scale):\(appearance.leading):\(appearance.strong ? 1 : 0):\(dark)"
+    }
   }
 
   private var signature: Signature {
     Signature(
-      blocks: items.map(\.block), indices: items.map(\.index), size: size, leading: leading,
-      spacingScale: spacingScale, appearance: appearance, colorScheme: colorScheme
+      cardID: cardID,
+      fingerprint: fingerprint,
+      segmentID: segmentID,
+      fallbackBlocks: cardID.isEmpty ? items.map(\.block) : [],
+      fallbackIndices: cardID.isEmpty ? items.map(\.index) : [],
+      size: size,
+      leading: leading,
+      spacingScale: spacingScale,
+      appearance: appearance,
+      colorScheme: colorScheme
     )
   }
 
@@ -203,6 +281,7 @@ private struct SelectableMarkdownView: NSViewRepresentable {
   func makeNSView(context: Context) -> MarkdownNSTextView {
     let storage = NSTextStorage()
     let layoutManager = NSLayoutManager()
+    layoutManager.allowsNonContiguousLayout = true
     storage.addLayoutManager(layoutManager)
     let container = NSTextContainer(
       containerSize: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
@@ -211,6 +290,8 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     layoutManager.addTextContainer(container)
 
     let view = MarkdownNSTextView(frame: .zero, textContainer: container)
+    view.wantsLayer = true
+    view.layerContentsRedrawPolicy = .onSetNeedsDisplay
     view.isEditable = false
     view.isSelectable = true
     view.isRichText = true
@@ -238,22 +319,36 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     context.coordinator.openLink = openLink
     let targetScroll = outline ? readerScroll : nil
     let scrollChanged = view.readerScroll !== targetScroll
-    view.readerScroll = targetScroll
     if scrollChanged {
+      view.detachScrollRegistration()
+      view.readerScroll = targetScroll
+      view.attachScrollRegistration()
       view.invalidateHeadingReport()
     }
     let next = signature
     guard view.renderedSignature != next else {
-      if scrollChanged { view.reportHeadingOffsets() }
+      if scrollChanged {
+        view.reportHeadingOffsets()
+        view.ensureHeadingsScheduled()
+      }
       return
     }
     view.renderedSignature = next
+    view.cacheBaseKey = next.cacheKey
     view.syncBackgroundColor()
     view.invalidateCachedLayout()
 
-    let built = Self.buildAttributed(
-      items: items, size: size, leading: leading, spacingScale: spacingScale,
-      appearance: appearance)
+    let built: MarkdownTextCache.BuiltEntry
+    if let key = next.cacheKey, let cached = MarkdownTextCache.shared.built(forKey: key) {
+      built = cached
+    } else {
+      built = Self.buildAttributed(
+        items: items, size: size, leading: leading, spacingScale: spacingScale,
+        appearance: appearance)
+      if let key = next.cacheKey {
+        MarkdownTextCache.shared.storeBuilt(built, forKey: key)
+      }
+    }
     view.linkTextAttributes = [
       .foregroundColor: NSColor(AppleColors.accent),
       .cursor: NSCursor.pointingHand,
@@ -263,6 +358,11 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     view.textStorage?.setAttributedString(built.attributed)
     view.needsDisplay = true
     if view.bounds.width > 1 { view.reportHeadingOffsets() }
+  }
+
+  static func dismantleNSView(_ view: MarkdownNSTextView, coordinator: Coordinator) {
+    view.cancelProgressiveLayout()
+    view.detachScrollRegistration()
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, nsView: MarkdownNSTextView, context: Context)
@@ -292,12 +392,6 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     }
   }
 
-  private struct BuiltContent {
-    let attributed: NSAttributedString
-    let decorations: [MarkdownNSTextView.Decoration]
-    let headings: [(index: Int, range: NSRange)]
-  }
-
   private static func nsWeight(_ weight: Font.Weight) -> NSFont.Weight {
     switch weight {
     case .medium: .medium
@@ -317,14 +411,59 @@ private struct SelectableMarkdownView: NSViewRepresentable {
     leading: CGFloat,
     spacingScale: CGFloat,
     appearance: ContentAppearance
-  ) -> BuiltContent {
+  ) -> MarkdownTextCache.BuiltEntry {
     let result = NSMutableAttributedString()
+    result.beginEditing()
+    defer { result.endEditing() }
+
     var decorations: [MarkdownNSTextView.Decoration] = []
     var headings: [(index: Int, range: NSRange)] = []
     let primaryColor = NSColor(AppleColors.primary)
     let accentColor = NSColor(AppleColors.accent)
     let surfaceColor = NSColor(AppleColors.surface)
     let paragraphGap = AppleMetrics.rhythmItem * spacingScale
+
+    let scaledBody = size * appearance.scale
+    let regularWeight = nsWeight(appearance.weight(.regular))
+    let semiboldWeight = nsWeight(appearance.weight(.semibold))
+    let bodyRegular = NSFont.systemFont(ofSize: scaledBody, weight: regularWeight)
+    let bodySemibold = NSFont.systemFont(ofSize: scaledBody, weight: semiboldWeight)
+    let bodyItalic = NSFontManager.shared.convert(bodyRegular, toHaveTrait: .italicFontMask)
+    let bodyBoldItalic = NSFontManager.shared.convert(bodySemibold, toHaveTrait: .italicFontMask)
+    let codeRegular = NSFont.monospacedSystemFont(ofSize: scaledBody, weight: regularWeight)
+    let codeSemibold = NSFont.monospacedSystemFont(ofSize: scaledBody, weight: semiboldWeight)
+    let codeItalic = NSFontManager.shared.convert(codeRegular, toHaveTrait: .italicFontMask)
+    let codeBoldItalic = NSFontManager.shared.convert(codeSemibold, toHaveTrait: .italicFontMask)
+
+    let h12Size = AppleMetrics.space20 * appearance.scale
+    let h12Semibold = NSFont.systemFont(ofSize: h12Size, weight: semiboldWeight)
+    let h12Italic = NSFontManager.shared.convert(h12Semibold, toHaveTrait: .italicFontMask)
+    let h3Size = AppleMetrics.space18 * appearance.scale
+    let h3Semibold = NSFont.systemFont(ofSize: h3Size, weight: semiboldWeight)
+    let h3Italic = NSFontManager.shared.convert(h3Semibold, toHaveTrait: .italicFontMask)
+    let ruleFont = NSFont.systemFont(ofSize: 4)
+
+    let bodyLineSpacing = LineHeight.spacing(size: scaledBody, ratio: leading * appearance.leading)
+    let sharedBodyStyle = NSMutableParagraphStyle()
+    sharedBodyStyle.lineSpacing = bodyLineSpacing
+    sharedBodyStyle.paragraphSpacing = paragraphGap
+    let sharedLastBodyStyle = NSMutableParagraphStyle()
+    sharedLastBodyStyle.lineSpacing = bodyLineSpacing
+    sharedLastBodyStyle.paragraphSpacing = 0
+    let bodyNewlineFont = NSFont.systemFont(ofSize: scaledBody)
+
+    func pooledFont(heading: Int, code: Bool, semibold: Bool, italic: Bool) -> NSFont {
+      if code {
+        if semibold { return italic ? codeBoldItalic : codeSemibold }
+        return italic ? codeItalic : codeRegular
+      }
+      if heading == 0 {
+        if semibold { return italic ? bodyBoldItalic : bodySemibold }
+        return italic ? bodyItalic : bodyRegular
+      }
+      if heading <= 2 { return italic ? h12Italic : h12Semibold }
+      return italic ? h3Italic : h3Semibold
+    }
 
     for (position, item) in items.enumerated() {
       let isLast = position == items.count - 1
@@ -337,7 +476,7 @@ private struct SelectableMarkdownView: NSViewRepresentable {
         style.maximumLineHeight = AppleMetrics.space16
         style.paragraphSpacing = isLast ? 0 : paragraphGap
         let attrs: [NSAttributedString.Key: Any] = [
-          .font: NSFont.systemFont(ofSize: 4),
+          .font: ruleFont,
           .foregroundColor: NSColor.clear,
           .paragraphStyle: style,
         ]
@@ -348,11 +487,8 @@ private struct SelectableMarkdownView: NSViewRepresentable {
       }
 
       if block.code {
-        let scaled = size * appearance.scale
-        let weight = nsWeight(appearance.weight(.regular))
-        let font = NSFont.monospacedSystemFont(ofSize: scaled, weight: weight)
         let style = NSMutableParagraphStyle()
-        style.lineSpacing = LineHeight.spacing(size: scaled, ratio: leading * appearance.leading)
+        style.lineSpacing = bodyLineSpacing
         style.firstLineHeadIndent = AppleMetrics.space12
         style.headIndent = AppleMetrics.space12
         style.tailIndent = -AppleMetrics.space12
@@ -360,7 +496,7 @@ private struct SelectableMarkdownView: NSViewRepresentable {
         style.paragraphSpacing = isLast ? AppleMetrics.space12 : paragraphGap + AppleMetrics.space8
         let codeText = block.runs.map(\.text).joined()
         let attrs: [NSAttributedString.Key: Any] = [
-          .font: font,
+          .font: codeRegular,
           .foregroundColor: primaryColor,
           .paragraphStyle: style,
         ]
@@ -372,44 +508,47 @@ private struct SelectableMarkdownView: NSViewRepresentable {
       }
 
       let blockFontSize = headingSize(block.heading, bodySize: size) * appearance.scale
-      let style = NSMutableParagraphStyle()
-      style.lineSpacing = LineHeight.spacing(
-        size: blockFontSize, ratio: leading * appearance.leading)
-      style.paragraphSpacing = isLast ? 0 : paragraphGap
-
       let baseIndent =
         CGFloat(block.depth) * AppleMetrics.space16
         + (block.quoteDepth > 0 ? AppleMetrics.space18 : 0)
+
+      let style: NSParagraphStyle
+      if block.heading == 0 && block.marker.isEmpty && baseIndent == 0 {
+        style = isLast ? sharedLastBodyStyle : sharedBodyStyle
+      } else {
+        let mutable = NSMutableParagraphStyle()
+        mutable.lineSpacing =
+          block.heading == 0
+          ? bodyLineSpacing
+          : LineHeight.spacing(size: blockFontSize, ratio: leading * appearance.leading)
+        mutable.paragraphSpacing = isLast ? 0 : paragraphGap
+        if !block.marker.isEmpty {
+          let markerGap = AppleMetrics.space20
+          mutable.firstLineHeadIndent = baseIndent
+          mutable.headIndent = baseIndent + markerGap
+          mutable.tabStops = [NSTextTab(textAlignment: .left, location: baseIndent + markerGap)]
+        } else if baseIndent > 0 {
+          mutable.firstLineHeadIndent = baseIndent
+          mutable.headIndent = baseIndent
+        }
+        style = mutable
+      }
+
       if !block.marker.isEmpty {
-        let markerGap = AppleMetrics.space20
-        style.firstLineHeadIndent = baseIndent
-        style.headIndent = baseIndent + markerGap
-        style.tabStops = [NSTextTab(textAlignment: .left, location: baseIndent + markerGap)]
-        let markerFont = NSFont.systemFont(
-          ofSize: size * appearance.scale, weight: nsWeight(appearance.weight(.regular)))
         result.append(
           NSAttributedString(
             string: "\(block.marker)\t",
             attributes: [
-              .font: markerFont,
+              .font: bodyRegular,
               .foregroundColor: primaryColor,
               .paragraphStyle: style,
             ]))
-      } else if baseIndent > 0 {
-        style.firstLineHeadIndent = baseIndent
-        style.headIndent = baseIndent
       }
 
       for run in block.runs {
         let semibold = run.bold || block.heading > 0
-        let weight = nsWeight(appearance.weight(semibold ? .semibold : .regular))
-        var font: NSFont =
-          run.code
-          ? NSFont.monospacedSystemFont(ofSize: size * appearance.scale, weight: weight)
-          : NSFont.systemFont(ofSize: blockFontSize, weight: weight)
-        if run.italic {
-          font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-        }
+        let font = pooledFont(
+          heading: block.heading, code: run.code, semibold: semibold, italic: run.italic)
         var attrs: [NSAttributedString.Key: Any] = [
           .font: font,
           .foregroundColor: run.link != nil ? accentColor : primaryColor,
@@ -434,21 +573,29 @@ private struct SelectableMarkdownView: NSViewRepresentable {
           NSAttributedString(
             string: "\n",
             attributes: [
-              .font: NSFont.systemFont(ofSize: blockFontSize),
+              .font: block.heading == 0
+                ? bodyNewlineFont : NSFont.systemFont(ofSize: blockFontSize),
               .paragraphStyle: style,
             ]))
       }
     }
 
-    return BuiltContent(attributed: result, decorations: decorations, headings: headings)
+    return MarkdownTextCache.BuiltEntry(
+      attributed: result, decorations: decorations, headings: headings)
   }
 }
 
-private final class MarkdownNSTextView: NSTextView {
+final class MarkdownNSTextView: NSTextView {
   enum Decoration {
     case quoteBar(range: NSRange, x: CGFloat)
     case codeBox(NSRange)
     case rule(NSRange)
+
+    var range: NSRange {
+      switch self {
+      case .quoteBar(let range, _), .codeBox(let range), .rule(let range): range
+      }
+    }
   }
 
   private enum ResolvedDecoration {
@@ -457,10 +604,18 @@ private final class MarkdownNSTextView: NSTextView {
     case rule(NSRect)
   }
 
-  var renderedSignature: SelectableMarkdownView.Signature?
+  /// Documents shorter than this lay out synchronously (<2ms); longer articles lay out their
+  /// visible prefix immediately and finish the remainder in 4ms time slices off the frame budget.
+  private static let immediateLayoutLimit = 4_000
+  private static let initialPrefixLimit = 3_500
+  private static let progressiveChunkSize = 4_000
+  private static let progressiveTimeBudget: TimeInterval = 0.004
+
+  fileprivate var renderedSignature: SelectableMarkdownView.Signature?
+  var cacheBaseKey: String?
   var decorations: [Decoration] = [] {
     didSet {
-      resolvedDecorations.removeAll(keepingCapacity: true)
+      resolvedDecorations = Array(repeating: nil, count: decorations.count)
       resolvedDecorationsWidth = 0
     }
   }
@@ -473,8 +628,23 @@ private final class MarkdownNSTextView: NSTextView {
   private var reportedRevision = -1
   private var reportedWidth: CGFloat = 0
   private var reportedDocHeight: CGFloat = 0
-  private var resolvedDecorations: [ResolvedDecoration] = []
+  private var reportedComplete = false
+  private var resolvedDecorations: [ResolvedDecoration?] = []
   private var resolvedDecorationsWidth: CGFloat = 0
+  private var laidOutLength = 0
+  private var fullLayoutComplete = false
+  private var progressiveLayoutRunning = false
+  private var layoutGeneration = 0
+
+  func attachScrollRegistration() {
+    readerScroll?.registerHeadingLayout(owner: self) { [weak self] in
+      self?.ensureFullLayoutNow()
+    }
+  }
+
+  func detachScrollRegistration() {
+    readerScroll?.unregisterHeadingLayout(owner: self)
+  }
 
   func syncBackgroundColor() {
     effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -489,28 +659,149 @@ private final class MarkdownNSTextView: NSTextView {
   }
 
   func invalidateCachedLayout() {
+    cancelProgressiveLayout()
     contentRevision += 1
     cachedWidth = 0
     cachedHeight = 0
+    laidOutLength = 0
+    fullLayoutComplete = false
     reportedRevision = -1
-    resolvedDecorations.removeAll(keepingCapacity: true)
+    reportedComplete = false
+    resolvedDecorations = Array(repeating: nil, count: decorations.count)
     resolvedDecorationsWidth = 0
+  }
+
+  func cancelProgressiveLayout() {
+    layoutGeneration += 1
+    progressiveLayoutRunning = false
+  }
+
+  func ensureHeadingsScheduled() {
+    guard !headingRanges.isEmpty, readerScroll != nil, !fullLayoutComplete,
+      !progressiveLayoutRunning
+    else { return }
+    let width = max(1, cachedWidth > 0 ? cachedWidth : bounds.width)
+    let totalLength = textStorage?.length ?? 0
+    guard width > 1, totalLength > 0 else { return }
+    scheduleProgressiveLayout(
+      width: width, key: heightCacheKey(for: width), totalLength: totalLength,
+      generation: layoutGeneration)
   }
 
   func invalidateHeadingReport() {
     reportedRevision = -1
+    reportedComplete = false
+  }
+
+  private func heightCacheKey(for width: CGFloat) -> String? {
+    guard let base = cacheBaseKey else { return nil }
+    return "\(base):w\(Int((width * 2).rounded()))"
   }
 
   func measureHeight(for width: CGFloat) -> CGFloat {
     if abs(width - cachedWidth) < 0.5, cachedHeight > 0 { return cachedHeight }
     guard let container = textContainer, let manager = layoutManager else { return 1 }
+    cancelProgressiveLayout()
+    container.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+    resolvedDecorationsWidth = 0
+    let totalLength = textStorage?.length ?? 0
+    let key = heightCacheKey(for: width)
+
+    if let key, let cached = MarkdownTextCache.shared.height(forKey: key), cached > 0 {
+      cachedWidth = width
+      cachedHeight = cached
+      laidOutLength = 0
+      fullLayoutComplete = totalLength <= Self.immediateLayoutLimit
+      if !headingRanges.isEmpty, readerScroll != nil, !fullLayoutComplete {
+        scheduleProgressiveLayout(
+          width: width, key: key, totalLength: totalLength, generation: layoutGeneration)
+      }
+      return cached
+    }
+
+    if totalLength <= Self.immediateLayoutLimit || readerScroll?.initialProgress != nil {
+      manager.ensureLayout(for: container)
+      let height = max(1, ceil(manager.usedRect(for: container).height))
+      cachedWidth = width
+      cachedHeight = height
+      laidOutLength = totalLength
+      fullLayoutComplete = true
+      if let key { MarkdownTextCache.shared.storeHeight(height, forKey: key) }
+      return height
+    }
+
+    // Long document at top: lay out only the visible prefix (<2ms) so opening/resizing launches at
+    // 120fps, then finish the remainder in 4ms main-runloop slices below the fold.
+    let prefix = min(totalLength, Self.initialPrefixLimit)
+    let prefixRange = NSRange(location: 0, length: prefix)
+    manager.ensureLayout(forCharacterRange: prefixRange)
+    let glyphRange = manager.glyphRange(forCharacterRange: prefixRange, actualCharacterRange: nil)
+    let prefixBottom = max(1, manager.boundingRect(forGlyphRange: glyphRange, in: container).maxY)
+    let estimated = max(prefixBottom, ceil(prefixBottom * CGFloat(totalLength) / CGFloat(prefix)))
+    cachedWidth = width
+    cachedHeight = estimated
+    laidOutLength = prefix
+    fullLayoutComplete = false
+    scheduleProgressiveLayout(
+      width: width, key: key, totalLength: totalLength, generation: layoutGeneration)
+    return estimated
+  }
+
+  private func scheduleProgressiveLayout(
+    width: CGFloat, key: String?, totalLength: Int, generation: Int
+  ) {
+    progressiveLayoutRunning = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.layoutGeneration == generation,
+        let container = self.textContainer, let manager = self.layoutManager
+      else { return }
+      let deadline = ProcessInfo.processInfo.systemUptime + Self.progressiveTimeBudget
+      while self.laidOutLength < totalLength {
+        let nextEnd = min(totalLength, self.laidOutLength + Self.progressiveChunkSize)
+        let chunk = NSRange(location: self.laidOutLength, length: nextEnd - self.laidOutLength)
+        manager.ensureLayout(forCharacterRange: chunk)
+        self.laidOutLength = nextEnd
+        if ProcessInfo.processInfo.systemUptime >= deadline { break }
+      }
+      if self.laidOutLength < totalLength {
+        self.scheduleProgressiveLayout(
+          width: width, key: key, totalLength: totalLength, generation: generation)
+        return
+      }
+      manager.ensureLayout(for: container)
+      let exact = max(1, ceil(manager.usedRect(for: container).height))
+      self.progressiveLayoutRunning = false
+      self.fullLayoutComplete = true
+      if let key { MarkdownTextCache.shared.storeHeight(exact, forKey: key) }
+      if abs(exact - self.cachedHeight) >= 1 {
+        self.cachedHeight = exact
+        self.invalidateIntrinsicContentSize()
+        self.needsLayout = true
+      }
+      self.reportHeadingOffsets()
+    }
+  }
+
+  func ensureFullLayoutNow() {
+    guard !fullLayoutComplete, let container = textContainer, let manager = layoutManager else {
+      reportHeadingOffsets()
+      return
+    }
+    cancelProgressiveLayout()
+    let width = max(1, cachedWidth > 0 ? cachedWidth : bounds.width)
     container.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
     manager.ensureLayout(for: container)
-    let used = manager.usedRect(for: container)
-    let height = max(1, ceil(used.height))
-    cachedWidth = width
-    cachedHeight = height
-    return height
+    let exact = max(1, ceil(manager.usedRect(for: container).height))
+    laidOutLength = textStorage?.length ?? 0
+    fullLayoutComplete = true
+    if let key = heightCacheKey(for: width) {
+      MarkdownTextCache.shared.storeHeight(exact, forKey: key)
+    }
+    if abs(exact - cachedHeight) >= 1 {
+      cachedHeight = exact
+      invalidateIntrinsicContentSize()
+    }
+    reportHeadingOffsets()
   }
 
   override func layout() {
@@ -537,84 +828,120 @@ private final class MarkdownNSTextView: NSTextView {
       let container = textContainer, let manager = layoutManager, bounds.width > 1
     else { return }
     let docHeight = document.bounds.height
-    if reportedRevision == contentRevision && abs(reportedWidth - bounds.width) < 0.5
-      && abs(reportedDocHeight - docHeight) < 0.5
+    if reportedRevision == contentRevision && reportedComplete == fullLayoutComplete
+      && abs(reportedWidth - bounds.width) < 0.5 && abs(reportedDocHeight - docHeight) < 0.5
     {
       return
     }
-    manager.ensureLayout(for: container)
+    let totalLength = textStorage?.length ?? 0
+    let readyLimit = fullLayoutComplete ? totalLength : laidOutLength
+    var batch: [Int: CGFloat] = [:]
+    batch.reserveCapacity(headingRanges.count)
     for item in headingRanges {
+      guard item.range.upperBound <= readyLimit else { break }
       let glyphRange = manager.glyphRange(forCharacterRange: item.range, actualCharacterRange: nil)
       let rect = manager.boundingRect(forGlyphRange: glyphRange, in: container)
       let docPoint = convert(NSPoint(x: 0, y: rect.minY), to: document)
       let y = document.isFlipped ? docPoint.y : docHeight - docPoint.y
-      readerScroll.setHeadingOffset(y, for: item.index)
+      batch[item.index] = y
+    }
+    if !batch.isEmpty {
+      readerScroll.setHeadingOffsets(batch)
     }
     reportedRevision = contentRevision
+    reportedComplete = fullLayoutComplete
     reportedWidth = bounds.width
     reportedDocHeight = docHeight
   }
 
-  private func resolveDecorationsIfNeeded() {
-    guard !decorations.isEmpty, abs(resolvedDecorationsWidth - bounds.width) >= 0.5,
-      bounds.width > 1, let container = textContainer, let manager = layoutManager
-    else { return }
-    var resolved: [ResolvedDecoration] = []
-    resolved.reserveCapacity(decorations.count)
-    for decoration in decorations {
-      switch decoration {
-      case .quoteBar(let range, let x):
-        let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-        let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
-        resolved.append(
-          .quoteBar(
-            NSRect(
-              x: x, y: box.minY + 2, width: AppleMetrics.space2, height: max(0, box.height - 4))))
-      case .codeBox(let range):
-        let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-        let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
-        resolved.append(
-          .codeBox(
-            NSRect(
-              x: 0, y: box.minY - AppleMetrics.space8, width: bounds.width,
-              height: box.height + AppleMetrics.space16)))
-      case .rule(let range):
-        let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-        let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
-        resolved.append(
-          .rule(
-            NSRect(x: 0, y: box.midY, width: bounds.width, height: AppleMetrics.lineWidth)))
+  private func resolveDecoration(
+    at index: Int, manager: NSLayoutManager, container: NSTextContainer
+  ) -> ResolvedDecoration {
+    if let cached = resolvedDecorations[index] { return cached }
+    let resolved: ResolvedDecoration
+    switch decorations[index] {
+    case .quoteBar(let range, let x):
+      let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+      let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
+      resolved = .quoteBar(
+        NSRect(
+          x: x, y: box.minY + 2, width: AppleMetrics.space2, height: max(0, box.height - 4)))
+    case .codeBox(let range):
+      let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+      let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
+      resolved = .codeBox(
+        NSRect(
+          x: 0, y: box.minY - AppleMetrics.space8, width: bounds.width,
+          height: box.height + AppleMetrics.space16))
+    case .rule(let range):
+      let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+      let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
+      resolved = .rule(
+        NSRect(x: 0, y: box.midY, width: bounds.width, height: AppleMetrics.lineWidth))
+    }
+    resolvedDecorations[index] = resolved
+    return resolved
+  }
+
+  /// Binary-searches the monotonically ordered decorations for the first index whose range can
+  /// overlap `location`.
+  private func firstDecorationIndex(atOrAfter location: Int) -> Int {
+    var lo = 0
+    var hi = decorations.count
+    while lo < hi {
+      let mid = (lo + hi) >> 1
+      if decorations[mid].range.upperBound < location {
+        lo = mid + 1
+      } else {
+        hi = mid
       }
     }
-    resolvedDecorations = resolved
-    resolvedDecorationsWidth = bounds.width
+    return max(0, lo - 1)
   }
 
   override func drawBackground(in rect: NSRect) {
     super.drawBackground(in: rect)
-    guard !decorations.isEmpty else { return }
-    resolveDecorationsIfNeeded()
-    guard !resolvedDecorations.isEmpty else { return }
+    guard !decorations.isEmpty, bounds.width > 1,
+      let container = textContainer, let manager = layoutManager
+    else { return }
+    if abs(resolvedDecorationsWidth - bounds.width) >= 0.5 {
+      resolvedDecorations = Array(repeating: nil, count: decorations.count)
+      resolvedDecorationsWidth = bounds.width
+    }
+    let visibleGlyphs = manager.glyphRange(
+      forBoundingRectWithoutAdditionalLayout: rect, in: container)
+    guard visibleGlyphs.length > 0 else { return }
+    let visibleChars = manager.characterRange(forGlyphRange: visibleGlyphs, actualGlyphRange: nil)
+    let start = firstDecorationIndex(atOrAfter: visibleChars.location)
+    let endChar = visibleChars.upperBound + 1
     let lineColor = NSColor(AppleColors.line)
     let surfaceColor = NSColor(AppleColors.surface)
 
-    for decoration in resolvedDecorations {
-      switch decoration {
+    var index = start
+    while index < decorations.count {
+      let range = decorations[index].range
+      if range.location > endChar { break }
+      let resolved = resolveDecoration(at: index, manager: manager, container: container)
+      switch resolved {
       case .quoteBar(let bar):
-        guard bar.intersects(rect) else { continue }
-        lineColor.setFill()
-        bar.fill()
+        if bar.intersects(rect) {
+          lineColor.setFill()
+          bar.fill()
+        }
       case .codeBox(let padded):
-        guard padded.intersects(rect) else { continue }
-        surfaceColor.setFill()
-        NSBezierPath(
-          roundedRect: padded, xRadius: AppleMetrics.space8, yRadius: AppleMetrics.space8
-        ).fill()
+        if padded.intersects(rect) {
+          surfaceColor.setFill()
+          NSBezierPath(
+            roundedRect: padded, xRadius: AppleMetrics.space8, yRadius: AppleMetrics.space8
+          ).fill()
+        }
       case .rule(let line):
-        guard line.intersects(rect) else { continue }
-        lineColor.setFill()
-        line.fill()
+        if line.intersects(rect) {
+          lineColor.setFill()
+          line.fill()
+        }
       }
+      index += 1
     }
   }
 }

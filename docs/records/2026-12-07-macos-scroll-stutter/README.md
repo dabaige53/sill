@@ -2,7 +2,7 @@
 
 ## 问题与状态
 
-状态：已修复待验证（定向单测、Swift 格式检查与文件结构检查已通过；真机录屏与复测待安装新构建后确认）。最近检查：2026-12-07。
+状态：已修复待验证（定向单测、Swift 格式检查与文件结构检查已通过；真机录屏与复测待安装新构建后确认）。最近检查：2026-12-08。
 
 用户安装 `Sill 1.2.49`（arm64 internal DMG）后，上下滑动首页卡片流和详情页正文仍然感觉卡顿、不够流畅。
 
@@ -74,3 +74,23 @@
 - [ReaderContent.swift](../../../apps/apple/macOS/Reader/ReaderContent.swift) 将 `articleCover` 与其边距合并为单一视图分支以保留 `RemoteImage` 身份；[RemoteImageLoader.swift](../../../apps/apple/macOS/Design/RemoteImageLoader.swift) 与 [RemoteImage.swift](../../../apps/apple/macOS/Design/RemoteImage.swift) 为允许缓存（非 `no-store`）的图片增加同步首帧兜底（含封面分辨率回退，退出账号同步清空）。
 - 补充回归测试 `MotionFlowTests.readerScrollClipsAppKitLayerOnlyDuringFlight` 与 `RemoteImageLoaderTests.synchronousCacheReturnsCoverFallbackForReadingSizeAndRespectsNoStore`。
 - 下一步：用户确认后发布 `v1.2.51` 新 DMG 在真机复验过渡动画与滚动手感。
+
+## 2026-12-08 深度架构优化（滑动与打开流畅性）
+
+源码复查 `1.2.53` 热路径发现仍存在多处导致首页滑动掉帧、开卡/放大停顿及全屏滚动偏重的结构性瓶颈：
+
+1. **壳层观察连锁与顶栏/底栏几何回流**：[DesktopView.swift](../../../apps/apple/macOS/Shell/DesktopView.swift) 顶层直接读取 `reader.shown`、`panels.kind`、`shell.menu`、`shell.searchFrame`、`drag`、`ai`、`selection` 及多项 `.onChange`，且 [SearchField.swift](../../../apps/apple/macOS/Shell/SearchField.swift) 与 [AIDock.swift](../../../apps/apple/macOS/Shell/AIDock.swift) 在顶栏/底栏随滚动收起动画期间持续通过 `.onGeometryChange` 写回全局坐标，导致滚动收起或开/关卡片时整棵 `DesktopView` 与 `FeedView` 反复重建；[Chrome.swift](../../../apps/apple/macOS/Shell/Chrome.swift) `FeedScroll.scrolled` 残留了每帧 `restWork?.cancel(); restWork = nil`，使顶栏收起期间仍按 120Hz 重建定时器。
+2. **瀑布流全量重测与卡片离屏渲染**：[MasonryLayout.swift](../../../apps/apple/macOS/Feed/MasonryLayout.swift) `updateCache` 每次子视图或状态变化都清空 `measuredHeights`，触发全部卡片重跑 `sizeThatFits`；[CardTile.swift](../../../apps/apple/macOS/Feed/CardTile.swift) 与 [Shadow.swift](../../../apps/apple/macOS/Design/Shadow.swift) 对单张卡片链式叠加两层 `.shadow()` 触发离屏阴影光栅化，且每卡挂载独立 Combine `didResignActiveNotification` 订阅；[FeedRefresh.swift](../../../apps/apple/macOS/Model/FeedRefresh.swift) 与 [ReaderScroll.swift](../../../apps/apple/macOS/Reader/ReaderScroll.swift) `FinishRing` 在空闲态仍保持玻璃/浮层阴影挂载；[Icon.swift](../../../apps/apple/macOS/Design/Icon.swift) 每次求值重复计算贝塞尔 `boundingRect`。
+3. **开卡与放大同步阻塞及 120Hz 飞行重算**：[MarkdownText.swift](../../../apps/apple/macOS/Reader/MarkdownText.swift) 每次打开/缩放都同步重建整篇 `NSAttributedString`（未用 `beginEditing`、无字体/段落池化、无缓存）并在 `measureHeight` 与首帧 `drawBackground` 同步触发整篇 `NSLayoutManager.ensureLayout` 和全量装饰解析；[PreviewSheet.swift](../../../apps/apple/macOS/Reader/PreviewSheet.swift) 即使长文必满预览高度仍等待隐藏几何回传后才起飞；[ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift) `CardFlightSurface` 在 120Hz 飞行期每帧重算 `CardTransitionFace`、四层阴影及 `.onChange` 事务；全屏阅读稳定后底层首页与顶栏材质仍在后台参与合成。
+
+处理情况：
+
+- **壳层观察隔离与空闲浮层卸载**：拆分 [DesktopView.swift](../../../apps/apple/macOS/Shell/DesktopView.swift) 顶层观察作用域（`DesktopFeedHost`、`DesktopBackdropGate`、`DesktopBottomRail`、`DesktopObservers` 等）；仅在聚焦/拖拽/展开态挂载 [SearchField.swift](../../../apps/apple/macOS/Shell/SearchField.swift) 与 [AIDock.swift](../../../apps/apple/macOS/Shell/AIDock.swift) 全局几何监听；修复 [Chrome.swift](../../../apps/apple/macOS/Shell/Chrome.swift) `restWork` 合并逻辑；空闲时卸载 [FeedRefresh.swift](../../../apps/apple/macOS/Model/FeedRefresh.swift) 玻璃球与 [ReaderScroll.swift](../../../apps/apple/macOS/Reader/ReaderScroll.swift) `FinishRing`；新增 `Reader.coversWindow` 在全屏阅读落稳后跳过底层首页与顶栏模糊合成，并在缩小/关闭首帧同步恢复。
+- **瀑布流按版本缓存与卡片渲染提速**：[MasonryLayout.swift](../../../apps/apple/macOS/Feed/MasonryLayout.swift) 引入 `FeedItemVersion` 按卡缓存高度，状态变更与图片加载不再全量重测；[Shadow.swift](../../../apps/apple/macOS/Design/Shadow.swift) 提供兄弟层解析阴影 `AnalyticRoundedSurface` 消除链式离屏阴影；[CardTile.swift](../../../apps/apple/macOS/Feed/CardTile.swift) 合并 `didResignActiveNotification` 为 `PointerRouter` 单例监听；[Icon.swift](../../../apps/apple/macOS/Design/Icon.swift) 预计算 `bounds` 并为单层图标走单 `Shape` 快路径；移除 [FeedView.swift](../../../apps/apple/macOS/Feed/FeedView.swift) `StackTile` 的 `.onGeometryChange`、[CardBodies.swift](../../../apps/apple/macOS/Feed/CardBodies.swift) `PhotoGrid` 的 `GeometryReader` 及 `CardHead`/`MetaRow` 的 `AnyView`。
+- **开卡零停顿与长文非阻塞排版**：[MarkdownText.swift](../../../apps/apple/macOS/Reader/MarkdownText.swift) 新增 `MarkdownTextCache`（退出登录自动清空）、O(1) `Signature`、`beginEditing` + 字体/段落样式池化、长文首屏前缀即时排版 + 4ms 分片渐进排版、以及按可见区域二分查找的惰性装饰缓存；[PreviewSheet.swift](../../../apps/apple/macOS/Reader/PreviewSheet.swift) 长文预览首帧直接起飞并在滚动期暂停高度 `.onGeometryChange`；[DetailRows.swift](../../../apps/apple/macOS/Reader/DetailRows.swift) 首行测高一次后卸载并在全屏停用；[ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift) 对 `CardTransitionFace` 做 `Equatable` + `.drawingGroup()` GPU 纹理缓存、飞行期改用单层插值解析阴影并移除 120Hz `.onChange`；[ReaderScroll.swift](../../../apps/apple/macOS/Reader/ReaderScroll.swift) 批量写入目录偏移、改用 O(1)+二分查找更新当前章节并节流进度写回；[Workspace.swift](../../../apps/apple/macOS/Model/Workspace.swift) 维护 `remindableOrder` 避免每秒扫描全部卡片。
+
+验证结果：
+
+- 定向测试：`swift test --package-path apps/apple --filter "MotionFlowTests|WorkspaceTests|AppearanceTests"` 全部通过（`AppearanceTests`、`MotionFlowTests`、`WorkspaceTests` 49 项 + `CloudWorkspaceTests` 17 项，含新增的 `readerCoversWindowOnlyWhenFullscreenIsSettled`、`readerScrollEnsuresLayoutOnOutlineClickAndTracksActiveHeading`、`markdownTextViewMeasuresLongDocumentProgressivelyAndCachesExactHeight`）。
+- 静态与结构检查：本次修改的全部 24 个 Swift 文件通过 `swift format lint --strict`；仓库通过 `npm run files:check`。
+- 未验证范围：未运行完整测试套件，未在真机安装新 DMG 进行 120fps 录屏与 Time Profiler 实测。

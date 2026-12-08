@@ -36,10 +36,13 @@ struct FeedView: View {
               for (id, frame) in frames { reader.cardFrames[id] = frame }
             }
           ) {
-            ForEach(Array(feed.entries.enumerated()), id: \.element.id) { index, entry in
+            ForEach(feed.entries) { entry in
               FeedEntryView(entry: entry, context: context)
                 .transition(feed.animateChanges ? FeedMotion.arrival : .identity)
                 .layoutValue(key: FeedItemID.self, value: entry.measurementID)
+                .layoutValue(
+                  key: FeedItemVersion.self, value: entryVersion(entry, query: context.query)
+                )
                 .layoutValue(key: FeedCardID.self, value: entry.standaloneCardID)
                 .layoutValue(
                   key: StackSpacing.self, value: entry.isStack ? AppleMetrics.stackLayoutExtra : 0)
@@ -72,6 +75,33 @@ struct FeedView: View {
 
   /// Browsing only, after the last page, and only with something on the shelf.
   private var shelf: Bool { !feed.filtering && !feed.hasMore && feed.shelfCount > 0 }
+
+  /// Cheap hash of inputs that can change an entry's rendered height; hover, selection, read fade
+  /// and flight visibility never change card height and reuse cached measurements in O(1).
+  private func entryVersion(_ entry: FeedEntry, query: String) -> Int {
+    var hasher = Hasher()
+    hasher.combine(query)
+    switch entry {
+    case .card(let id):
+      hasher.combine(0)
+      if let card = workspace.model(id) { hasher.combine(card.fingerprint) }
+      let state = workspace.state(id)
+      hasher.combine(state.snoozedUntil > 0)
+      hasher.combine(state.reminderDone)
+    case .stack(let key, let ids):
+      hasher.combine(1)
+      hasher.combine(ids)
+      hasher.combine(feed.stackPosition(key).index)
+    case .openStack(_, let ids):
+      hasher.combine(2)
+      hasher.combine(ids.count)
+      for id in ids {
+        hasher.combine(id)
+        if let card = workspace.model(id) { hasher.combine(card.fingerprint) }
+      }
+    }
+    return hasher.finalize()
+  }
 }
 
 /// Feed motion (motion.md): cards that stay move to their new place in `layout` 220ms; new cards
@@ -120,7 +150,8 @@ private struct FeedEntryView: View {
       }
     case .stack(let key, let ids):
       StackTile(
-        key: key, cards: ids.compactMap(workspace.model), position: feed.stackPosition(key))
+        key: key, cards: ids.compactMap(workspace.model), position: feed.stackPosition(key),
+        width: max(1, context.columnWidth))
     case .openStack(let key, let ids):
       OpenStack(key: key, cards: ids.compactMap(workspace.model), context: context)
         .zIndex(ids.contains { workspace.state($0).menuOpen } ? 10 : 0)
@@ -161,11 +192,11 @@ struct StackTile: View {
   let key: String
   let cards: [CardModel]
   let position: StackPosition
+  let width: CGFloat
   @Environment(\.cardIntents) private var intents
   @State private var dragX: CGFloat = 0
   @State private var hovered = false
   @State private var pressed = false
-  @State private var width: CGFloat = 1
   @State private var settling = false
   @State private var settlement = 0
   @State private var axis: Bool?
@@ -196,11 +227,6 @@ struct StackTile: View {
       }
     }
     .background(alignment: .bottom) { edges }
-    .onGeometryChange(for: CGFloat.self) {
-      $0.size.width
-    } action: {
-      width = $0
-    }
     .modifier(TrackDrawnValue(value: dragX, drawn: drawn))
     .scaleEffect(pressed ? AppleMetrics.motionPressScale : 1)
     .animation(Motion.press, value: pressed)
@@ -262,7 +288,10 @@ struct StackTile: View {
       if !card.summary.isEmpty { CardSummary(text: card.summary) }
     }
     .clipShape(shape)
-    .background(shape.fill(AppleColors.card).shadow(lifted ? .hover : .card, visible: shadow))
+    .background(
+      AnalyticRoundedSurface(
+        shape: shape, fill: AppleColors.card, shadow: lifted ? .hover : .card, visible: shadow)
+    )
     .overlay(
       shape.strokeBorder(
         lifted ? AppleColors.lineHover : AppleColors.lineCard, lineWidth: AppleMetrics.lineWidth)

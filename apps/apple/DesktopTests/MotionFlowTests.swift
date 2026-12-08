@@ -363,6 +363,94 @@ import Testing
     #expect(abs(view.alphaValue - 1) < 0.01)
     scroll.disconnect()
   }
+
+  // @wu-test type=behavior | scope=Reader.coversWindow fullscreen occlusion | protects=Hide underlying feed only when fullscreen is settled and reveal synchronously before shrink or close
+  @Test func readerCoversWindowOnlyWhenFullscreenIsSettled() async throws {
+    let backend = FakeBackend(ids: ["art-1"])
+    let workspace = Workspace(autoload: false)
+    workspace.connect(backend, initial: try await backend.snapshot())
+    await until { workspace.phase == .ready }
+    let reader = Reader(workspace: workspace)
+
+    #expect(!reader.coversWindow)
+    reader.open("art-1", full: false)
+    await until { reader.shown }
+    #expect(!reader.coversWindow, "preview sheet never covers the whole window")
+
+    reader.open("art-1", full: true)
+    // Expand without a prior surface settles immediately on the next geometry pass.
+    reader.geometryReady("art-1")
+    #expect(reader.coversWindow, "settled fullscreen layer covers the window")
+
+    // Closing or shrinking must reveal the underlying feed synchronously on frame 0.
+    reader.closeAll()
+    #expect(!reader.coversWindow)
+  }
+
+  // @wu-test type=behavior | scope=ReaderScroll batched headings & on-demand layout | protects=Ensure outline click finishes progressive layout before scrolling and binary search tracks active heading
+  @Test func readerScrollEnsuresLayoutOnOutlineClickAndTracksActiveHeading() {
+    let view = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 600))
+    view.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 3000))
+    let scroll = ReaderScroll()
+    scroll.outlineHeadingIndices = [0, 5, 12]
+    scroll.connected(view)
+
+    let owner = NSObject()
+    var ensured = 0
+    scroll.registerHeadingLayout(owner: owner) {
+      ensured += 1
+      scroll.setHeadingOffsets([0: 40, 5: 800, 12: 1800])
+    }
+
+    scroll.scrollToHeading(12)
+    #expect(ensured == 1)
+    #expect(scroll.motion.activeHeading == 12)
+    #expect(abs(view.contentView.bounds.minY - (1800 - AppleMetrics.space16)) < 1)
+
+    view.contentView.scroll(to: NSPoint(x: 0, y: 900))
+    scroll.boundsChanged()
+    #expect(scroll.motion.activeHeading == 5)
+
+    view.contentView.scroll(to: NSPoint(x: 0, y: 20))
+    scroll.boundsChanged()
+    #expect(scroll.motion.activeHeading == 0)
+
+    scroll.unregisterHeadingLayout(owner: owner)
+    scroll.disconnect()
+  }
+
+  // @wu-test type=behavior | scope=MarkdownNSTextView progressive layout & height cache | protects=Measure long documents incrementally without blocking and clear cached heights on sign-out
+  @Test func markdownTextViewMeasuresLongDocumentProgressivelyAndCachesExactHeight() {
+    MarkdownTextCache.shared.clear()
+    let storage = NSTextStorage()
+    let manager = NSLayoutManager()
+    manager.allowsNonContiguousLayout = true
+    storage.addLayoutManager(manager)
+    let container = NSTextContainer(
+      containerSize: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
+    container.widthTracksTextView = false
+    container.lineFragmentPadding = 0
+    manager.addTextContainer(container)
+
+    let view = MarkdownNSTextView(frame: .zero, textContainer: container)
+    view.cacheBaseKey = "test-long-article:1"
+    let longText = String(
+      repeating: "This is a long article paragraph used to verify non-blocking layout.\n\n",
+      count: 250)
+    storage.setAttributedString(
+      NSAttributedString(string: longText, attributes: [.font: NSFont.systemFont(ofSize: 15)]))
+
+    let initialHeight = view.measureHeight(for: 600)
+    #expect(initialHeight > 1000)
+
+    view.ensureFullLayoutNow()
+    let exactHeight = view.measureHeight(for: 600)
+    #expect(exactHeight > 1000)
+    #expect(MarkdownTextCache.shared.height(forKey: "test-long-article:1:w1200") == exactHeight)
+
+    MarkdownTextCache.shared.clear()
+    #expect(MarkdownTextCache.shared.height(forKey: "test-long-article:1:w1200") == nil)
+  }
 }
 
 private final class FlippedTestView: NSView {

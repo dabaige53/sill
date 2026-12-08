@@ -7,12 +7,12 @@ struct Shadow: ViewModifier {
   let kind: Kind
   var visible = true
   @Environment(\.colorScheme) private var scheme
-  private struct Layer {
+  struct Layer {
     var y: Double = 0
     var blur: Double = 0
     var opacity: Double = 0
   }
-  private var layers: (Layer, Layer) {
+  static func layers(for kind: Kind, scheme: ColorScheme) -> (Layer, Layer) {
     let dark = scheme == .dark
     switch kind {
     case .card:
@@ -74,19 +74,55 @@ struct Shadow: ViewModifier {
     }
   }
   func body(content: Content) -> some View {
-    let (near, far) = layers
+    let (near, far) = Self.layers(for: kind, scheme: scheme)
     let color = kind == .floating || kind == .glass ? AppleColors.floatShadow : Color.black
     let showNear = visible && near.opacity > 0
     let showFar = visible && far.opacity > 0
     // CSS blur radius is twice the Gaussian radius SwiftUI uses; skip zero-opacity blurs.
-    content
-      .shadow(
-        color: showNear ? color.opacity(near.opacity) : .clear,
-        radius: showNear ? near.blur / 2 : 0, y: showNear ? near.y : 0
-      )
-      .shadow(
-        color: showFar ? color.opacity(far.opacity) : .clear,
-        radius: showFar ? far.blur / 2 : 0, y: showFar ? far.y : 0)
+    if showFar {
+      content
+        .shadow(
+          color: showNear ? color.opacity(near.opacity) : .clear,
+          radius: showNear ? near.blur / 2 : 0, y: showNear ? near.y : 0
+        )
+        .shadow(
+          color: color.opacity(far.opacity),
+          radius: far.blur / 2, y: far.y)
+    } else if showNear {
+      content
+        .shadow(
+          color: color.opacity(near.opacity),
+          radius: near.blur / 2, y: near.y)
+    } else {
+      content
+    }
+  }
+}
+
+/// Fills a rounded-rect surface and casts up to two analytic shadows as sibling shapes so Core
+/// Animation never offscreen-rasterizes a chained shadow-of-a-shadow during 120Hz scrolling.
+struct AnalyticRoundedSurface: View {
+  let shape: RoundedRectangle
+  let fill: Color
+  let shadow: Shadow.Kind
+  var visible = true
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let (near, far) = Shadow.layers(for: shadow, scheme: scheme)
+    let color = shadow == .floating || shadow == .glass ? AppleColors.floatShadow : Color.black
+    let showNear = visible && near.opacity > 0
+    let showFar = visible && far.opacity > 0
+    ZStack {
+      if showFar {
+        shape.fill(fill)
+          .shadow(color: color.opacity(far.opacity), radius: far.blur / 2, y: far.y)
+      }
+      shape.fill(fill)
+        .shadow(
+          color: showNear ? color.opacity(near.opacity) : .clear,
+          radius: showNear ? near.blur / 2 : 0, y: showNear ? near.y : 0)
+    }
   }
 }
 

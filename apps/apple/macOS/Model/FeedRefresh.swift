@@ -192,59 +192,62 @@ struct FeedPullOffset: ViewModifier {
 struct FeedRefreshIndicator: View {
   let refresh: FeedRefresh
   var body: some View {
-    Button {
-      if refresh.phase == .error { refresh.refresh() }
-    } label: {
-      ZStack {
-        if refresh.phase == .success {
-          Icon("check", size: AppleMetrics.space20)
-        } else if refresh.phase == .error {
-          Icon("refresh", size: AppleMetrics.space20)
-        } else if refresh.phase == .loading {
-          TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-            Circle().trim(from: 0, to: 0.75)
+    Group {
+      if refresh.visible {
+        Button {
+          if refresh.phase == .error { refresh.refresh() }
+        } label: {
+          ZStack {
+            if refresh.phase == .success {
+              Icon("check", size: AppleMetrics.space20)
+            } else if refresh.phase == .error {
+              Icon("refresh", size: AppleMetrics.space20)
+            } else if refresh.phase == .loading {
+              TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                Circle().trim(from: 0, to: 0.75)
+                  .stroke(
+                    AppleColors.accent,
+                    style: StrokeStyle(lineWidth: AppleMetrics.selectionLineWidth, lineCap: .round)
+                  )
+                  .rotationEffect(
+                    .degrees(
+                      context.date.timeIntervalSinceReferenceDate.truncatingRemainder(
+                        dividingBy: AppleMetrics.refreshSpinnerPeriod)
+                        * 360 / AppleMetrics.refreshSpinnerPeriod)
+                  )
+                  .padding(AppleMetrics.space8)
+              }
+            } else {
+              Circle().trim(
+                from: 0, to: min(1, refresh.distance / AppleMetrics.gestureRefreshDistance)
+              )
               .stroke(
                 AppleColors.accent,
                 style: StrokeStyle(lineWidth: AppleMetrics.selectionLineWidth, lineCap: .round)
               )
-              .rotationEffect(
-                .degrees(
-                  context.date.timeIntervalSinceReferenceDate.truncatingRemainder(
-                    dividingBy: AppleMetrics.refreshSpinnerPeriod)
-                    * 360 / AppleMetrics.refreshSpinnerPeriod)
-              )
-              .padding(AppleMetrics.space8)
+              .rotationEffect(.degrees(-90)).padding(AppleMetrics.space8)
+            }
           }
-        } else {
-          Circle().trim(
-            from: 0, to: min(1, refresh.distance / AppleMetrics.gestureRefreshDistance)
-          )
-          .stroke(
-            AppleColors.accent,
-            style: StrokeStyle(lineWidth: AppleMetrics.selectionLineWidth, lineCap: .round)
-          )
-          .rotationEffect(.degrees(-90)).padding(AppleMetrics.space8)
+          .foregroundStyle(AppleColors.accent)
+          .frame(width: AppleMetrics.searchHeight, height: AppleMetrics.searchHeight)
+          .desktopGlass(Circle())
+          .frame(width: AppleMetrics.hitTarget, height: AppleMetrics.hitTarget)
+          .contentShape(Circle())
         }
+        .buttonStyle(IconPress())
+        .allowsHitTesting(refresh.phase == .error)
+        .accessibilityLabel(
+          Copy.text(
+            refresh.phase == .error
+              ? "apple.retry"
+              : refresh.phase == .success ? "apple.refresh.success" : "apple.refresh.loading")
+        )
+        .opacity(
+          refresh.phase == .pulling ? min(1, refresh.distance / AppleMetrics.space18) : 1
+        )
+        .transition(.opacity)
       }
-      .foregroundStyle(AppleColors.accent)
-      .frame(width: AppleMetrics.searchHeight, height: AppleMetrics.searchHeight)
-      .desktopGlass(Circle())
-      .frame(width: AppleMetrics.hitTarget, height: AppleMetrics.hitTarget)
-      .contentShape(Circle())
     }
-    .buttonStyle(IconPress())
-    .allowsHitTesting(refresh.phase == .error)
-    .accessibilityLabel(
-      Copy.text(
-        refresh.phase == .error
-          ? "apple.retry"
-          : refresh.phase == .success ? "apple.refresh.success" : "apple.refresh.loading")
-    )
-    .opacity(
-      refresh.phase == .idle
-        ? 0 : refresh.phase == .pulling ? min(1, refresh.distance / AppleMetrics.space18) : 1
-    )
-    .animation(refresh.phase == .pulling ? nil : Motion.fast, value: refresh.phase)
-    .accessibilityHidden(!refresh.visible)
+    .animation(refresh.phase == .pulling ? nil : Motion.fast, value: refresh.visible)
   }
 }

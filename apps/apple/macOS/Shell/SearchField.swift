@@ -160,10 +160,21 @@ struct SearchField: View {
     .background {
       Color.clear.contentShape(Capsule()).onTapGesture { interaction.focusSearch() }
     }
-    .onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: {
-      shell.searchFrame = $0
+    // Only measure global search frame while focused; avoids 120Hz geometry updates while TopBar tucks during scrolling.
+    .background {
+      if shell.searchFocused {
+        Color.clear.onGeometryChange(for: CGRect.self) {
+          $0.frame(in: .global)
+        } action: {
+          if abs($0.minX - shell.searchFrame.minX) >= 0.5
+            || abs($0.minY - shell.searchFrame.minY) >= 0.5
+            || abs($0.width - shell.searchFrame.width) >= 0.5
+            || abs($0.height - shell.searchFrame.height) >= 0.5
+          {
+            shell.searchFrame = $0
+          }
+        }
+      }
     }
     .disabled(!interaction.canSearch)
     .onChange(of: shell.searchText) { old, value in

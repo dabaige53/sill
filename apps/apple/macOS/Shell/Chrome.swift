@@ -136,12 +136,12 @@ import SwiftUI
     let delta = offset - last
     if delta != 0 { moving.moved() }
     last = offset
-    restWork?.cancel()
-    restWork = nil
     chrome.rest(atTop: offset <= 0)
     let atEdge = offset <= AppleMetrics.space24 || raw + visible >= content - AppleMetrics.space24
-    if content - (raw + visible) < visible * 2 { nearEnd() }
+    if delta >= 0, content - (raw + visible) < visible * 2 { nearEnd() }
     if atEdge {
+      restWork?.cancel()
+      restWork = nil
       down = 0
       up = 0
       chrome.show()
