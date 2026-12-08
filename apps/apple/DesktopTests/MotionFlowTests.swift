@@ -297,13 +297,43 @@ import Testing
     #expect(!scroll.moving.active)
   }
 
-  // @wu-test type=behavior | scope=Reader.cardFrame on-demand origin | protects=Translate static masonry card frames using on-demand feed origin without per-frame geometry observers
+  // @wu-test type=behavior | scope=Reader.cardFrame on-demand origin | protects=Translate static masonry card frames directly into window top-left overlay coordinates without double-adding titlebar height
   @Test func readerCardFrameUsesOnDemandFeedOriginProvider() {
     let workspace = Workspace(autoload: false)
     let reader = Reader(workspace: workspace)
     reader.cardFrames["c1"] = CGRect(x: 40, y: 200, width: 300, height: 180)
     reader.feedOriginProvider = { CGPoint(x: 0, y: -120) }
     #expect(reader.cardFrame(for: "c1") == CGRect(x: 40, y: 80, width: 300, height: 180))
+  }
+
+  // @wu-test type=behavior | scope=FeedScroll.contentOriginInWindow | protects=Report feed content origin in window top-left coordinates across hidden-titlebar windows and scroll offsets
+  @Test func feedScrollContentOriginMatchesWindowTopLeftCoordinates() {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 1000, height: 800),
+      styleMask: [.titled, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    window.titlebarAppearsTransparent = true
+    window.titleVisibility = .hidden
+    let root = NSView(frame: NSRect(x: 0, y: 0, width: 1000, height: 800))
+    window.contentView = root
+
+    let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 1000, height: 800))
+    let document = FlippedTestView(frame: NSRect(x: 0, y: 0, width: 1000, height: 2000))
+    let probe = NSView(frame: NSRect(x: 0, y: 64, width: 1000, height: 1900))
+    document.addSubview(probe)
+    scrollView.documentView = document
+    root.addSubview(scrollView)
+    root.layoutSubtreeIfNeeded()
+
+    let feedScroll = FeedScroll(chrome: Chrome())
+    feedScroll.scrollView = scrollView
+    feedScroll.contentProbe = probe
+
+    let topInset = scrollView.contentView.contentInsets.top
+    #expect(feedScroll.contentOriginInWindow() == CGPoint(x: 0, y: 64 + topInset))
+
+    feedScroll.scroll(to: 150)
+    #expect(feedScroll.contentOriginInWindow() == CGPoint(x: 0, y: 64 + topInset - 150))
   }
 
   // @wu-test type=behavior | scope=ReaderScroll AppKit flight clip | protects=Keep AppKit scrollView and MarkdownNSTextView clipped and faded during flight and remove mask at rest
@@ -333,4 +363,8 @@ import Testing
     #expect(abs(view.alphaValue - 1) < 0.01)
     scroll.disconnect()
   }
+}
+
+private final class FlippedTestView: NSView {
+  override var isFlipped: Bool { true }
 }

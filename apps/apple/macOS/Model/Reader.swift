@@ -50,11 +50,12 @@ import SwiftUI
   @ObservationIgnored var viewport: CGRect = .zero
   /// Card frames measured in the feed's static content space (zero callbacks while scrolling).
   @ObservationIgnored var cardFrames: [String: CGRect] = [:]
-  /// Origin of the feed content space inside `"card-workspace"`, queried on demand at open/close.
+  /// Origin of the feed content space in window top-left (overlay) coordinates, queried on demand.
   @ObservationIgnored var feedContentOrigin: CGPoint = .zero
   @ObservationIgnored var feedOriginProvider: (() -> CGPoint?)?
   @ObservationIgnored private var hiddenCard: String?
 
+  /// Card frame in window top-left (overlay) coordinates.
   func cardFrame(for id: String) -> CGRect? {
     guard let local = cardFrames[id] else { return nil }
     let origin = feedOriginProvider?() ?? feedContentOrigin
@@ -68,10 +69,6 @@ import SwiftUI
     hiddenCard = next
     if let next { workspace.state(next).hiddenForFlight = true }
   }
-  /// Where the overlay's own origin lies in the space cards are measured in. The feed's space
-  /// starts below the title bar while the overlay covers the whole window, so a card's frame is
-  /// moved by this before the overlay draws it; otherwise the flight lands off the card.
-  var overlayOrigin: CGPoint = .zero
   var matching: Bool { matchedCard != nil && layers.count == 1 }
 
   @ObservationIgnored private var token = 0

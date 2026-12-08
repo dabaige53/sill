@@ -112,14 +112,14 @@ struct DesktopView: View {
         Toast(hidden: drag.active)
       }
       .environment(\.imageViewport, CGRect(origin: .zero, size: proxy.size))
+      .onGeometryChange(for: CGSize.self) {
+        $0.size
+      } action: {
+        reader.viewport = CGRect(origin: .zero, size: $0)
+      }
       .ignoresSafeArea(edges: .top)
     }
     .coordinateSpace(name: "card-workspace")
-    .onGeometryChange(for: CGSize.self) {
-      $0.size
-    } action: {
-      reader.viewport = CGRect(origin: .zero, size: $0)
-    }
     .environment(
       \.openURL,
       OpenURLAction { url in

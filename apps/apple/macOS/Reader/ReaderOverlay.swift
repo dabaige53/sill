@@ -41,11 +41,6 @@ struct ReaderOverlay: View {
         }
         .opacity(reader.matching || reader.shown ? 1 : 0)
         .offset(y: reader.matching || reader.shown ? 0 : AppleMetrics.motionDetailEnterY)
-        .onGeometryChange(for: CGPoint.self) {
-          $0.frame(in: .named("card-workspace")).origin
-        } action: {
-          if reader.overlayOrigin != $0 { reader.overlayOrigin = $0 }
-        }
         .onChange(of: reader.layers.map(\.id)) { _, mounted in scrolls.keep(mounted) }
       }
       .ignoresSafeArea()
@@ -190,11 +185,8 @@ struct CardGeometryDestination: ViewModifier {
     return cardFaded(card, workspace.state(id), CardContext(feed: feed, workspace: workspace))
   }
   func body(content: Content) -> some View {
-    let origin = reader.overlayOrigin
     let resize = reader.top?.card == id ? reader.resizeSource : nil
-    let source =
-      reader.matching && reader.matchedCard == id
-      ? reader.matchedFrame?.offsetBy(dx: -origin.x, dy: -origin.y) : nil
+    let source = reader.matching && reader.matchedCard == id ? reader.matchedFrame : nil
     let targetRadius = reader.top?.full == true ? 0 : AppleMetrics.sheetRadius
     let sourceRadius = resize?.radius ?? CGFloat(AppleMetrics.cardRadius)
     let resizeShiftX: CGFloat =
