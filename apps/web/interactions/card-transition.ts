@@ -127,8 +127,9 @@ export function returnFace(source: HTMLElement, surface: HTMLElement): HTMLEleme
 		rotate: "none",
 		visibility: "visible",
 		opacity: "0",
+		boxShadow: "none",
 		pointerEvents: "none",
-		zIndex: "3",
+		zIndex: "5",
 		transition: "none",
 		animation: "none",
 	});

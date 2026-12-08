@@ -2,19 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fixture } from "./gesture-fixture.ts";
 
-// @wu-test type=behavior | scope=touch refresh return | protects=prevents cards from remaining displaced after a touch refresh | debt=over-mock,impl-detail
-test("touch pull refresh keeps cards following and owns the edge until their return finishes", async () => {
-	const f = fixture({ kind: "desk", phone: true });
+// @wu-test type=behavior | scope=desktop refresh return | protects=prevents cards from remaining displaced after a wheel refresh | debt=over-mock,impl-detail
+test("desktop wheel refresh keeps cards following and owns the edge until their return finishes", async () => {
+	const f = fixture({ kind: "desk" });
 	try {
 		f.w.__motionValueAnimations = [];
 		const main = f.document.querySelector("main");
-		const target = f.document.querySelector("main p");
-		f.fire(target, "touchstart", 120, 200);
-		f.fire(target, "touchmove", 120, 480);
+		const wheel = (deltaY: number) => {
+			const event = new f.w.WheelEvent("wheel", { deltaY, cancelable: true });
+			f.w.dispatchEvent(event);
+			return event;
+		};
+		for (const delta of [-40, -120, -140]) assert.equal(wheel(delta).defaultPrevented, true);
 		f.flush(f.frames);
 		assert.ok(Number.parseFloat(main.style.translate.split(" ")[1]) >= 64);
 		assert.equal(f.document.body.classList.contains("is-pulling"), true);
-		f.fire(target, "touchend", 120, 480);
+		for (const delta of [-30, -20, -10]) wheel(delta);
 		assert.equal(f.app.refreshes, 1);
 		const returning = f.w.__motionValueAnimations.find(
 			(animation) => animation.destination === 0 && animation.target.get() > 0,

@@ -23,6 +23,11 @@ dialog::backdrop {
 	box-shadow: var(--shadow-sheet);
 	overflow: hidden;
 }
+@supports (corner-shape: superellipse(1.25)) {
+	.sheet[data-returning-card] {
+		corner-shape: superellipse(1.25);
+	}
+}
 .sheet-scroll {
 	max-height: min(78dvh, 760px);
 	overflow-y: auto;

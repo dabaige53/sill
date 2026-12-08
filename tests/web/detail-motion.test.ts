@@ -120,8 +120,43 @@ test("return content changes inside the opaque surface while the real card stays
 		assert.equal(source.style.visibility, "hidden");
 		handoff.cancel();
 		assert.equal(sheet.querySelector("[data-return-face]"), null);
+		assert.equal(sheet.hasAttribute("data-returning-card"), false);
 		f.motion.releaseSource(dialog);
 		assert.equal(source.style.visibility, "");
+	} finally {
+		f.dom.window.close();
+	}
+});
+
+// @wu-test type=behavior | scope=detail return surface | protects=prevents white corners, white rim and lingering shadow when closing into a read card
+test("return morphs the shrinking sheet background, shadow and inverse-scaled radius to match the card", () => {
+	const f = fixture();
+	try {
+		const dialog = f.w.document.createElement("dialog");
+		dialog.innerHTML = '<div class="sheet preview-sheet"></div>';
+		f.w.document.body.append(dialog);
+		const sheet = dialog.firstElementChild;
+		sheet.style.backgroundColor = "rgb(255, 255, 255)";
+		sheet.style.borderRadius = "24px";
+		sheet.style.boxShadow = "0px 24px 64px rgba(0, 0, 0, 0.14)";
+		const source = f.w.document.createElement("article");
+		source.className = "feed-card is-read";
+		source.style.backgroundColor = "rgb(243, 243, 242)";
+		source.style.borderRadius = "16px";
+		source.style.boxShadow = "none";
+		f.w.document.body.append(source);
+		source.getBoundingClientRect = () => ({ left: 10, top: 20, width: 300, height: 200 });
+		sheet.getBoundingClientRect = () => ({ left: 400, top: 200, width: 600, height: 800 });
+		f.motion.matchSource(dialog, source);
+		const handoff = f.motion.prepareReturn(dialog, sheet);
+		assert.equal(sheet.hasAttribute("data-returning-card"), true);
+		const surfaceAnim = f.animations.find((a) => a.target === sheet);
+		assert.ok(surfaceAnim);
+		assert.equal(surfaceAnim.frames[1].backgroundColor, "rgb(243, 243, 242)");
+		assert.equal(surfaceAnim.frames[1].borderRadius, "32px / 64px");
+		assert.equal(surfaceAnim.frames[1].boxShadow, "none");
+		handoff.cancel();
+		assert.equal(sheet.hasAttribute("data-returning-card"), false);
 	} finally {
 		f.dom.window.close();
 	}

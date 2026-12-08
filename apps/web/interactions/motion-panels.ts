@@ -68,19 +68,60 @@ export const panelMotion: Record<string, any> = {
 	prepareReturn(dialog: HTMLElement, sheet: HTMLElement) {
 		const source = this.matchedSources.get(dialog)?.source as HTMLElement | undefined;
 		if (!source?.isConnected) return null;
+		const sourceRect = source.getBoundingClientRect(),
+			targetRect = sheet.getBoundingClientRect();
 		const face = returnFace(source, sheet);
 		if (!face) return null;
+		// Morph the shrinking sheet's own background, shadow and inverse-scaled corner radius to
+		// match the target card (including gray shadowless read cards) so no white rim or corners
+		// peek around `face` during the landing frames.
+		const sx = sourceRect.width / targetRect.width,
+			sy = sourceRect.height / targetRect.height;
+		const sourceStyle = getComputedStyle(source),
+			sheetStyle = getComputedStyle(sheet);
+		const cardRadius = parseFloat(sourceStyle.borderRadius) || 0;
+		const endRadius = cardRadius > 0 ? `${cardRadius / sx}px / ${cardRadius / sy}px` : "0px";
+		const startRadius = sheetStyle.borderRadius || "0px";
+		sheet.dataset.returningCard = "";
+		const surfaceAnimation = this.animate(
+			sheet,
+			[
+				{
+					backgroundColor: sheetStyle.backgroundColor,
+					borderRadius: startRadius,
+					boxShadow: sheetStyle.boxShadow,
+				},
+				{
+					backgroundColor: sourceStyle.backgroundColor,
+					borderRadius: endRadius,
+					boxShadow: sourceStyle.boxShadow,
+				},
+			],
+			{
+				duration: tokens.motion.cardReturn.duration,
+				easing: "ease-out",
+				fill: "forwards",
+			},
+		);
 		const animation = this.animate(face, [{ opacity: 0 }, { opacity: 1 }], {
 			...tokens.motion.cardContentReturn,
 			fill: "forwards",
 		});
+		const finished = Promise.all([
+			surfaceAnimation?.finished || Promise.resolve(),
+			animation?.finished || Promise.resolve(),
+		]);
+		finished.catch(() => {});
 		return {
-			finished: animation?.finished || Promise.resolve(),
+			finished,
 			cancel() {
+				surfaceAnimation?.cancel();
 				animation?.cancel();
+				delete sheet.dataset.returningCard;
 				face.remove();
 			},
 			complete() {
+				surfaceAnimation?.complete();
 				animation?.complete();
 			},
 		};
