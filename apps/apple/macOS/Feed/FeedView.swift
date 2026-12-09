@@ -604,13 +604,13 @@ struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
 /// remain scannable, applies crisp card-desk momentum friction, and integrates discrete mouse wheel
 /// clicks into a smooth 120Hz exponential glide.
 enum FeedScrollPacing {
-  static let trackKneeSpeed: CGFloat = 1_400
-  static let trackHeadroomSpeed: CGFloat = 1_100
-  static let momentumMaxSpeed: CGFloat = 2_100
-  static let momentumExtraFriction: Double = 1.6
-  static let discreteImpulsePerPoint: CGFloat = 11
-  static let discreteMaxSpeed: CGFloat = 1_900
-  static let discreteDecelerationPerMs: Double = 0.991
+  static let trackKneeSpeed: CGFloat = 2_800
+  static let trackHeadroomSpeed: CGFloat = 1_800
+  static let momentumMaxSpeed: CGFloat = 3_600
+  static let momentumExtraFriction: Double = 0.55
+  static let discreteImpulsePerPoint: CGFloat = 14
+  static let discreteMaxSpeed: CGFloat = 2_800
+  static let discreteDecelerationPerMs: Double = 0.994
   static let rubberDimension: CGFloat = 140
   static let rubberConstant: CGFloat = 0.55
 

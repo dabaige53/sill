@@ -662,22 +662,24 @@ import Testing
   // @wu-test type=behavior | scope=FeedScrollPacing and FeedClipView | protects=Keeps slow trackpad drags 1:1, smoothly caps violent flicks with card-desk momentum decay, and clamps top edge at y>=0 so FeedRefresh stays the sole top controller
   @Test func feedScrollPacingAndTopClampWorkTogether() {
     let dt = 1.0 / 120.0
-    // Slow finger tracking (600 pt/s) stays exact 1:1.
+    // Slow and brisk finger tracking (<= 2800 pt/s) stays exact 1:1.
     let slow = FeedScrollPacing.trackStep(deltaY: -5, dt: dt)
     #expect(abs(slow - 5) < 0.001)
+    let brisk = FeedScrollPacing.trackStep(deltaY: -20, dt: dt)
+    #expect(abs(brisk - 20) < 0.001)
 
-    // Violent finger swipe (6000 pt/s) compresses smoothly below the track ceiling.
-    let violentTrack = FeedScrollPacing.trackStep(deltaY: -50, dt: dt)
-    #expect(violentTrack > slow)
+    // Violent finger swipe (9600 pt/s) compresses smoothly below the track ceiling.
+    let violentTrack = FeedScrollPacing.trackStep(deltaY: -80, dt: dt)
+    #expect(violentTrack > brisk)
     #expect(
       violentTrack < (FeedScrollPacing.trackKneeSpeed + FeedScrollPacing.trackHeadroomSpeed)
         * CGFloat(dt))
 
-    // Violent momentum (6000 pt/s) stays below momentumMaxSpeed and decays smoothly over elapsed time.
-    let earlyMomentum = FeedScrollPacing.momentumStep(deltaY: -50, dt: dt, elapsed: 0)
-    let laterMomentum = FeedScrollPacing.momentumStep(deltaY: -50, dt: dt, elapsed: 0.4)
+    // Violent momentum (9600 pt/s) stays below momentumMaxSpeed and decays smoothly over elapsed time.
+    let earlyMomentum = FeedScrollPacing.momentumStep(deltaY: -80, dt: dt, elapsed: 0)
+    let laterMomentum = FeedScrollPacing.momentumStep(deltaY: -80, dt: dt, elapsed: 0.4)
     #expect(earlyMomentum <= FeedScrollPacing.momentumMaxSpeed * CGFloat(dt) + 0.01)
-    #expect(laterMomentum < earlyMomentum * 0.6)
+    #expect(laterMomentum < earlyMomentum * 0.85)
 
     // Discrete wheel reverses immediately without fighting opposite leftover velocity.
     let down = FeedScrollPacing.discreteVelocity(current: 1500, deltaY: -3, lineHeight: 16)
