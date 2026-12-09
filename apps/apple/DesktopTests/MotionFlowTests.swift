@@ -78,7 +78,7 @@ import Testing
     #expect(motion.contentOffset == 0)
   }
 
-  // @wu-test type=behavior | scope=Feed refresh gesture | protects=Continue a new pull from the visible position and show failure | debt=flaky,impl-detail
+  // @wu-test type=behavior | scope=Feed refresh gesture | protects=Continue a new pull from the visible position and show failure | debt=impl-detail
   @Test func refreshRegrabsTheVisibleReboundAndFailureIsImmediate() async throws {
     let refresh = FeedRefresh()
     refresh.drawn.value = 30
@@ -89,10 +89,7 @@ import Testing
     refresh.release(cancelled: true)
     refresh.request = { $0(false) }
     refresh.refresh()
-    let deadline = ContinuousClock.now + .seconds(1)
-    while refresh.phase == .loading && ContinuousClock.now < deadline {
-      try await Task.sleep(for: .milliseconds(5))
-    }
+    await until { refresh.phase != .loading }
     #expect(refresh.phase == .error)
     refresh.cancel()
   }
@@ -511,10 +508,7 @@ import Testing
     moving.moved()
     #expect(states == [true])
 
-    let deadline = ContinuousClock.now + .seconds(1)
-    while moving.active && ContinuousClock.now < deadline {
-      try await Task.sleep(for: .milliseconds(25))
-    }
+    await until { !moving.active }
     #expect(states == [true, false])
   }
 
