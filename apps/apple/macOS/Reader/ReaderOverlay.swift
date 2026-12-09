@@ -441,6 +441,9 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
       wantsLayer = true
       guard let root = layer else { return }
       root.isGeometryFlipped = true
+      // Match AppKit NSView backing layers (`anchorPoint = .zero`) so `shadowLayer` and
+      // `clipView.layer` share identical `position` math during additive spring animations.
+      shadowLayer.anchorPoint = .zero
       shadowLayer.cornerCurve = .continuous
       shadowLayer.masksToBounds = false
       root.addSublayer(shadowLayer)
@@ -722,17 +725,21 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
             reader?.flightResizeCompleted(token: expectedToken)
           })
         if let contentView = host.contentView, let contentLayer = contentView.layer {
+          let anchor = contentLayer.anchorPoint
           let hasRunningPos = !(contentLayer.animationKeys()?.isEmpty ?? true)
+          let startRect = CGRect(
+            x: (target.minX - startFrame.minX) + shiftX,
+            y: target.minY - startFrame.minY,
+            width: target.width, height: target.height)
+          let endRect = CGRect(origin: .zero, size: target.size)
           let startPos: CGPoint =
             hasRunningPos
             ? (contentLayer.presentation()?.position ?? contentLayer.position)
-            : CGPoint(
-              x: (target.minX - startFrame.minX) + shiftX + target.width / 2,
-              y: (target.minY - startFrame.minY) + target.height / 2)
-          let endPos = CGPoint(x: target.width / 2, y: target.height / 2)
+            : CardFlightSurface.layerPosition(for: startRect, anchorPoint: anchor)
+          let endPos = CardFlightSurface.layerPosition(for: endRect, anchorPoint: anchor)
           CATransaction.begin()
           CATransaction.setDisableActions(true)
-          contentView.frame = CGRect(origin: .zero, size: target.size)
+          contentView.frame = endRect
           contentLayer.opacity = 1
           CATransaction.commit()
           if hasRunningPos {
@@ -841,12 +848,13 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
       let toShadowOffset = CGSize(width: 0, height: -toShadow.offsetY)
       let showShadow = fromShadowOpacity > 0.001 || toShadow.opacity > 0.001
 
+      let clipAnchor = clipLayer?.anchorPoint ?? .zero
+      let oldClipPos = CardFlightSurface.layerPosition(for: oldModelFrame, anchorPoint: clipAnchor)
+      let newClipPos = CardFlightSurface.layerPosition(for: toFrame, anchorPoint: clipAnchor)
       let deltaSize = CGSize(
         width: oldModelFrame.width - toFrame.width,
         height: oldModelFrame.height - toFrame.height)
-      let deltaPos = CGPoint(
-        x: oldModelFrame.midX - toFrame.midX,
-        y: oldModelFrame.midY - toFrame.midY)
+      let deltaPos = CGPoint(x: oldClipPos.x - newClipPos.x, y: oldClipPos.y - newClipPos.y)
       let deltaRadius = oldModelRadius - toRadius
 
       // For shadow layer: if it was hidden, align its delta to the clip layer's current drawn frame.
@@ -857,12 +865,15 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
         shadowWasHidden
         ? (clipLayer?.presentation()?.cornerRadius ?? oldModelRadius)
         : host.shadowLayer.cornerRadius
+      let shadowAnchor = host.shadowLayer.anchorPoint
+      let oldShadowPos = CardFlightSurface.layerPosition(
+        for: shadowOldFrame, anchorPoint: shadowAnchor)
+      let newShadowPos = CardFlightSurface.layerPosition(for: toFrame, anchorPoint: shadowAnchor)
       let shadowDeltaSize = CGSize(
         width: shadowOldFrame.width - toFrame.width,
         height: shadowOldFrame.height - toFrame.height)
       let shadowDeltaPos = CGPoint(
-        x: shadowOldFrame.midX - toFrame.midX,
-        y: shadowOldFrame.midY - toFrame.midY)
+        x: oldShadowPos.x - newShadowPos.x, y: oldShadowPos.y - newShadowPos.y)
       let shadowDeltaRadius = shadowOldRadius - toRadius
 
       CATransaction.begin()
@@ -998,6 +1009,14 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
 
 /// Geometry and opacity math shared with motion unit tests.
 enum CardFlightSurface {
+  /// Computes a layer's `position` for `frame` respecting its actual `anchorPoint` (`(0, 0)` on
+  /// AppKit layer-backed `NSView`s vs `(0.5, 0.5)` on standalone `CALayer`s).
+  static func layerPosition(for frame: CGRect, anchorPoint: CGPoint) -> CGPoint {
+    CGPoint(
+      x: frame.minX + frame.width * anchorPoint.x,
+      y: frame.minY + frame.height * anchorPoint.y)
+  }
+
   static func rect(source: CGRect, target: CGRect, progress: CGFloat) -> CGRect {
     CGRect(
       x: source.minX + (target.minX - source.minX) * progress,

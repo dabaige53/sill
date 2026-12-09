@@ -579,6 +579,27 @@ import Testing
     await until { !state.menuOpen }
     #expect(!state.menuOpen)
   }
+
+  // @wu-test type=behavior | scope=CardFlightSurface.layerPosition(for:anchorPoint:) | protects=Prevents NSView (0,0) and CALayer (0.5,0.5) anchorPoint mismatch from splitting clipView and shadowLayer during open/close flight
+  @Test func cardFlightLayerPositionMatchesAnchorPoint() {
+    let source = CGRect(x: 900, y: 180, width: 300, height: 220)
+    let target = CGRect(x: 340, y: 60, width: 640, height: 700)
+
+    // For AppKit NSView backing layers (anchorPoint 0,0), position delta must equal origin delta.
+    let oldOrigin = CardFlightSurface.layerPosition(for: source, anchorPoint: .zero)
+    let newOrigin = CardFlightSurface.layerPosition(for: target, anchorPoint: .zero)
+    let deltaOrigin = CGPoint(x: oldOrigin.x - newOrigin.x, y: oldOrigin.y - newOrigin.y)
+    #expect(newOrigin.x + deltaOrigin.x == source.minX)
+    #expect(newOrigin.y + deltaOrigin.y == source.minY)
+
+    // For centered layers (anchorPoint 0.5,0.5), position delta must equal center delta.
+    let oldCenter = CardFlightSurface.layerPosition(
+      for: source, anchorPoint: CGPoint(x: 0.5, y: 0.5))
+    let newCenter = CardFlightSurface.layerPosition(
+      for: target, anchorPoint: CGPoint(x: 0.5, y: 0.5))
+    #expect(oldCenter == CGPoint(x: source.midX, y: source.midY))
+    #expect(newCenter == CGPoint(x: target.midX, y: target.midY))
+  }
 }
 
 private final class FlippedTestView: NSView {

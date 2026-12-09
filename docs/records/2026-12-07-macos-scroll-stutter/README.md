@@ -122,3 +122,9 @@
 - 定向测试：`swift test --package-path apps/apple --filter "MotionFlowTests|WorkspaceTests|AppearanceTests"` 通过（`AppearanceTests`、`MotionFlowTests`、`WorkspaceTests` 共 51 项，含新增的 `readerLiveSurfaceProviderAndFlightCompletionsRespectTokens` 与 `feedMovingNotifiesScrollCallbackForPointerRouter`）。
 - 静态与结构检查：本次修改的全部 10 个 Swift 文件通过 `swift format lint --strict`；仓库通过 `npm run files:check`。
 - 未验证范围：未运行完整测试套件，尚未打包安装新构建在真机窗口复测 `Time Profiler` 与视觉体验（尤其核对 `CardFlightHost` 阴影偏移方向、全屏直接关闭流畅度、以及卡片 `.drawingGroup()` 在深浅色与任务勾选下的清晰度）。
+
+## 2026-12-09 `1.2.55` 真机录屏复查（性能确认 + 开关双框错位修复）
+
+- **真机确认**：安装 `Sill 1.2.55` 后，用户反馈首页上下滑动与打开/关闭性能已恢复流畅。
+- **发现并定位的画面问题**：60fps 真机录屏（5.86s，未入库）显示打开和关闭飞行期间阴影层与内容框裂成两个错位白色矩形（打开首帧内容框向左上偏半个宽高差，关闭首帧向右下偏半个宽高差）。根因是 AppKit 托管 `NSView` 图层（`clipView.layer`、`contentView.layer`）默认 `anchorPoint` 为 `(0, 0)`（`position` 对应左上角），而纯 `CALayer`（`shadowLayer`）默认 `anchorPoint` 为 `(0.5, 0.5)`（`position` 对应中心点），此前两边共用中心点差值做叠加弹簧。
+- **处理与验证**：在 [ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift) 将 `shadowLayer.anchorPoint` 统一为 `.zero`，并新增 `CardFlightSurface.layerPosition(for:anchorPoint:)` 统一按图层实际 `anchorPoint` 计算 `clipView`、`shadowLayer` 与缩放期 `contentView` 位移；在 [MotionFlowTests.swift](../../../apps/apple/DesktopTests/MotionFlowTests.swift) 新增 `cardFlightLayerPositionMatchesAnchorPoint`；`MotionFlowTests` 28 项与 `swift format lint --strict`、`npm run files:check` 通过。待发布新包后真机复验开关动画贴合度。
