@@ -51,7 +51,10 @@ import SwiftUI
 /// Whether the feed is moving. Only the card layer reads it, so a flip redraws that layer alone.
 /// Changes at the start of a scroll and once it rests, never per frame.
 @MainActor @Observable final class FeedMoving {
-  private(set) var active = false
+  private(set) var active = false {
+    didSet { if active != oldValue { onChange?(active) } }
+  }
+  @ObservationIgnored var onChange: ((Bool) -> Void)?
   @ObservationIgnored private var restWork: DispatchWorkItem?
   @ObservationIgnored private var restDeadline: Double = 0
 
@@ -118,6 +121,25 @@ import SwiftUI
     let point = probe.convert(topLeft, to: root)
     let y = root.isFlipped ? point.y : root.bounds.height - point.y
     return CGPoint(x: point.x, y: y)
+  }
+
+  /// Converts a window location into static `"feed-content"` top-left coordinates if the pointer
+  /// is inside the visible feed viewport (and not over the top bar or bottom rail).
+  func contentPoint(
+    fromWindow location: NSPoint, in window: NSWindow, topExclusion: CGFloat,
+    bottomExclusion: CGRect
+  ) -> CGPoint? {
+    guard let view = scrollView, view.window === window, let root = window.contentView else {
+      return nil
+    }
+    let localInScroll = view.convert(location, from: nil)
+    guard view.bounds.contains(localInScroll) else { return nil }
+    let windowTopY = root.isFlipped ? location.y : root.bounds.height - location.y
+    if !chrome.tucked, windowTopY < topExclusion { return nil }
+    let windowTopPoint = CGPoint(x: location.x, y: windowTopY)
+    if !bottomExclusion.isEmpty, bottomExclusion.contains(windowTopPoint) { return nil }
+    guard let origin = contentOriginInWindow() else { return nil }
+    return CGPoint(x: windowTopPoint.x - origin.x, y: windowTopPoint.y - origin.y)
   }
 
   init(chrome: Chrome) { self.chrome = chrome }

@@ -13,14 +13,13 @@ struct CardTile: View {
   /// during scrolling); cards inside an expanded `OpenStack` still measure via `CardGeometrySource`.
   var trackGeometry = false
   @Environment(\.cardIntents) private var intents
-  @State private var hovered = false
   @State private var pressed = false
   @FocusState private var focused: Bool
 
   var body: some View {
     let faded = cardFaded(card, state, context)
     // Web `.tools-open`: a card with its menu open neither lifts nor presses.
-    let lifted = (hovered || focused) && !state.menuOpen
+    let lifted = (state.hovered || focused) && !state.menuOpen
     surface(faded: faded, lifted: lifted)
       .contentShape(Self.shape)
       .scaleEffect(pressed && !state.menuOpen ? AppleMetrics.motionPressScale : 1)
@@ -29,11 +28,11 @@ struct CardTile: View {
       .animation(Motion.read, value: faded)
       .modifier(
         CardPointer(
-          id: card.id, pressed: $pressed, hovered: $hovered,
+          id: card.id, pressed: $pressed,
           click: { modifiers in
             activate(shift: modifiers.contains(.shift), command: modifiers.contains(.command))
           },
-          carry: intents.carry, secondary: { point in intents.menu(card.id, point) })
+          carry: intents.carry)
       )
       .overlay {
         if state.menuOpen { CardMenuLayer(card: card, state: state) }
@@ -49,8 +48,6 @@ struct CardTile: View {
       }
       .modifier(CardAccessibility(card: card, state: state))
       .modifier(CardGeometrySource(id: card.id, state: state, measure: trackGeometry))
-      // Web `.feed-card`: the whole card opens, so the pointer says so.
-      .modifier(HandCursor())
   }
 
   private func activate(shift: Bool, command: Bool) {
@@ -104,6 +101,10 @@ struct CardFace: View {
       .environment(\.cardFaded, faded)
       .environment(\.contentAppearance, context.appearance)
       .environment(\.cardPaddingScale, context.paddingScale)
+      // Render card text, icons, and covers via Metal RenderBox (`RBLayer`) rather than per-Text
+      // CPU `CGDrawingLayer` bitmaps, eliminating 100–200ms scroll-time glyph rasterization stalls.
+      // Kept inside the border and sibling analytic shadow so hover transitions never re-rasterize.
+      .drawingGroup()
       .clipShape(shape)
       // Sibling analytic shadows on the rounded-rect background avoid offscreen shadow-of-shadow
       // rasterization on every card while scrolling.
@@ -156,20 +157,14 @@ private struct CardAccessibility: ViewModifier {
 struct CardPointer: ViewModifier {
   let id: String
   @Binding var pressed: Bool
-  @Binding var hovered: Bool
   let click: (_ modifiers: NSEvent.ModifierFlags) -> Void
   let carry: CardCarry
-  let secondary: (CGPoint) -> Void
   @State private var phase = Phase.idle
   @State private var hold: Task<Void, Never>?
   private enum Phase { case idle, pressing, carrying }
 
   func body(content: Content) -> some View {
     content
-      .onHover { inside in
-        hovered = inside
-        PointerRouter.shared.hover(id, inside: inside, secondary: secondary)
-      }
       .gesture(
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
           .onChanged { value in
@@ -232,24 +227,97 @@ struct CardCarry {
   var end: @MainActor (CGPoint) -> Void = { _ in }
 }
 
-/// Right-click goes to the card under the pointer. One window-level monitor for every card, plus
-/// one shared resign-active handler for whichever card is currently pressed (0 per-card observers).
+/// Single window-level pointer router for the entire feed: handles card hover, hand cursor,
+/// right-click menus, and press cancellation with zero per-card `.onHover` or `.pointerStyle`
+/// tracking regions.
 @MainActor final class PointerRouter {
   static let shared = PointerRouter()
-  private var hovered: (id: String, secondary: (CGPoint) -> Void)?
+  private var hoveredID: String?
+  private var cursorPushed = false
+  private var scrolling = false
   private var activePress: (id: String, cancel: () -> Void)?
-  private var monitor: Any?
+  private var rightClickMonitor: Any?
+  private var moveMonitor: Any?
   private var resignObserver: NSObjectProtocol?
-  var enabled = true
+  private var resignKeyObserver: NSObjectProtocol?
 
-  /// `secondary` gets the pointer in window coordinates, top-left origin.
-  func hover(_ id: String, inside: Bool, secondary: @escaping (CGPoint) -> Void) {
-    if inside {
-      hovered = (id, secondary)
-    } else if hovered?.id == id {
-      hovered = nil
+  private var hitTestCard: ((NSWindow, NSPoint) -> String?)?
+  private var setCardHovered: ((String, Bool) -> Void)?
+  private var openSecondaryMenu: ((String, CGPoint) -> Void)?
+
+  var enabled = true {
+    didSet {
+      if !enabled {
+        clearHover()
+      } else if oldValue != enabled {
+        refreshHoverFromCurrentMouse()
+      }
     }
-    install()
+  }
+
+  /// Connects the active feed's spatial hit-tester (O(N) rect checks on cached `MasonryLayout`
+  /// frames) so hover and hand cursor require zero SwiftUI `HoverResponder`s.
+  func connectFeed(
+    hitTest: @escaping (NSWindow, NSPoint) -> String?,
+    setHovered: @escaping (String, Bool) -> Void,
+    secondary: @escaping (String, CGPoint) -> Void
+  ) {
+    clearHover()
+    hitTestCard = hitTest
+    setCardHovered = setHovered
+    openSecondaryMenu = secondary
+    installMonitors()
+  }
+
+  func setScrolling(_ active: Bool) {
+    guard scrolling != active else { return }
+    scrolling = active
+    if active {
+      clearHover()
+    } else {
+      refreshHoverFromCurrentMouse()
+    }
+  }
+
+  func clearHover() {
+    if let id = hoveredID {
+      hoveredID = nil
+      setCardHovered?(id, false)
+    }
+    setHandCursor(false)
+  }
+
+  func refreshHoverFromCurrentMouse() {
+    guard enabled, !scrolling, let window = NSApp?.keyWindow, window.attachedSheet == nil else {
+      clearHover()
+      return
+    }
+    let point = window.convertPoint(fromScreen: NSEvent.mouseLocation)
+    updateHover(in: window, at: point)
+  }
+
+  private func updateHover(in window: NSWindow, at locationInWindow: NSPoint) {
+    guard enabled, !scrolling, window.attachedSheet == nil else {
+      clearHover()
+      return
+    }
+    let next = hitTestCard?(window, locationInWindow)
+    if next != hoveredID {
+      if let old = hoveredID { setCardHovered?(old, false) }
+      hoveredID = next
+      if let next { setCardHovered?(next, true) }
+    }
+    setHandCursor(next != nil)
+  }
+
+  private func setHandCursor(_ active: Bool) {
+    guard cursorPushed != active else { return }
+    if active {
+      NSCursor.pointingHand.push()
+    } else {
+      NSCursor.pop()
+    }
+    cursorPushed = active
   }
 
   func setActivePress(_ id: String, cancel: @escaping () -> Void) {
@@ -270,24 +338,53 @@ struct CardCarry {
         let cancel = PointerRouter.shared.activePress?.cancel
         PointerRouter.shared.activePress = nil
         cancel?()
+        PointerRouter.shared.clearHover()
+      }
+    }
+    resignKeyObserver = NotificationCenter.default.addObserver(
+      forName: NSWindow.didResignKeyNotification, object: nil, queue: nil
+    ) { _ in
+      MainActor.assumeIsolated {
+        PointerRouter.shared.clearHover()
       }
     }
   }
 
-  private func install() {
-    guard monitor == nil else { return }
-    monitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { event in
-      let location = event.locationInWindow
-      let height = event.window?.contentView?.bounds.height ?? 0
-      let point = CGPoint(x: location.x, y: height - location.y)
-      let handled = MainActor.assumeIsolated {
-        guard let router = PointerRouter.shared.hovered, PointerRouter.shared.enabled else {
-          return false
+  private func installMonitors() {
+    installResignObserver()
+    if rightClickMonitor == nil {
+      rightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { event in
+        let location = event.locationInWindow
+        let window = event.window
+        let height = window?.contentView?.bounds.height ?? 0
+        let point = CGPoint(x: location.x, y: height - location.y)
+        let handled = MainActor.assumeIsolated {
+          let router = PointerRouter.shared
+          guard router.enabled else { return false }
+          let id = router.hoveredID ?? window.flatMap { router.hitTestCard?($0, location) }
+          guard let id, let open = router.openSecondaryMenu else { return false }
+          open(id, point)
+          return true
         }
-        router.secondary(point)
-        return true
+        return handled ? nil : event
       }
-      return handled ? nil : event
+    }
+    if moveMonitor == nil {
+      moveMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .mouseExited]) {
+        event in
+        let type = event.type
+        let location = event.locationInWindow
+        let window = event.window
+        MainActor.assumeIsolated {
+          let router = PointerRouter.shared
+          if type == .mouseExited {
+            router.clearHover()
+          } else if let window, window === NSApp?.keyWindow {
+            router.updateHover(in: window, at: location)
+          }
+        }
+        return event
+      }
     }
   }
 }

@@ -29,6 +29,9 @@ import SillKit
   var menuOpen = false
   /// Interface only: hidden in the feed while its flight surface is drawn in `ReaderOverlay`.
   var hiddenForFlight = false
+  /// Interface only: pointer hovers over this card (driven by `PointerRouter` at rest so cards
+  /// register zero per-card `HoverResponder` or `.pointerStyle` tracking regions).
+  var hovered = false
   /// Foreground writes in flight for this card. Only this card's controls lock while it is above 0.
   private(set) var writing = 0
 

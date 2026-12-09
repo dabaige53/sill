@@ -1,3 +1,5 @@
+import AppKit
+import QuartzCore
 import SillKit
 import SwiftUI
 
@@ -94,8 +96,9 @@ private struct LayerView: View {
       .focused($focused)
       .environment(playback)
       .onAppear {
-        // Only the top layer reads the wheel; the cards below it stay still.
-        focused = true
+        // Only focus on keyboard navigation; Esc and wheel monitors already work without forcing a
+        // window-wide SwiftUI FocusStore/Accessibility responder walk on every mouse open.
+        if Keyboard.focusVisible { focused = true }
         let id = layer.id
         let reader = reader
         scroll.inputAllowed = { [interaction, weak reader] in
@@ -169,6 +172,9 @@ struct CardGeometrySource: ViewModifier {
 }
 
 /// Only the already-laid-out surface moves. Target geometry does not change while it travels.
+/// Driven directly on Core Animation layers (`CASpringAnimation`) so open, close, expand and shrink
+/// run off the main thread in WindowServer with zero 120Hz `NSHostingView.layout()` or
+/// `AG::Graph` churn and native GPU `masksToBounds` clipping of `NSScrollView` / `MarkdownNSTextView`.
 struct CardGeometryDestination: ViewModifier {
   let id: String
   let target: CGRect
@@ -179,15 +185,28 @@ struct CardGeometryDestination: ViewModifier {
   @Environment(Reader.self) private var reader
   @Environment(Workspace.self) private var workspace
   @Environment(Feed.self) private var feed
+  @Environment(Panels.self) private var panels
+  @Environment(MediaPlayback.self) private var playback
+  @Environment(DesktopInteraction.self) private var interaction
+  @Environment(\.cardIntents) private var cardIntents
+  @Environment(\.readerIntents) private var readerIntents
+  @Environment(\.relatedCards) private var relatedCards
+  @Environment(\.imageViewport) private var imageViewport
+  @Environment(\.openURL) private var openURL
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.isEnabled) private var isEnabled
+
   /// A read card is gray without a shadow; the flight surface starts and ends the same way.
   private var faded: Bool {
     guard let card = workspace.model(id) else { return false }
     return cardFaded(card, workspace.state(id), CardContext(feed: feed, workspace: workspace))
   }
+
   func body(content: Content) -> some View {
     let resize = reader.top?.card == id ? reader.resizeSource : nil
     let source = reader.matching && reader.matchedCard == id ? reader.matchedFrame : nil
-    let targetRadius = reader.top?.full == true ? 0 : AppleMetrics.sheetRadius
+    let isFull = reader.top?.full == true
+    let targetRadius: CGFloat = isFull ? 0 : AppleMetrics.sheetRadius
     let sourceRadius = resize?.radius ?? CGFloat(AppleMetrics.cardRadius)
     let resizeShiftX: CGFloat =
       resize == nil
@@ -202,38 +221,79 @@ struct CardGeometryDestination: ViewModifier {
         return CardTransitionSnapshot(
           card: card, state: state, context: context, faded: cardFaded(card, state, context))
       }
-    content
-      .modifier(
-        CardFlightSurface(
-          snapshot: transitionSnapshot,
-          source: resize?.frame ?? source ?? target, target: target,
-          progress: resize != nil
-            ? (reader.resizeShown ? 1 : 0) : (source != nil && !reader.shown ? 0 : 1),
-          stationaryContent: resize != nil,
-          resizeShiftX: resizeShiftX,
-          sourceFaded: resize == nil && source != nil && (transitionSnapshot?.faded ?? faded),
-          targetRadius: targetRadius,
-          sourceRadius: sourceRadius,
-          frameChanged: { frame, radius in
-            let next = Reader.Surface(frame: frame, radius: radius)
-            if reader.surfaces[id] != next { reader.surfaces[id] = next }
-          },
-          clipChanged: { visibleInContent, radius, opacity in
-            scroll?.updateFlightClip(
-              ReaderScroll.FlightClip(
-                visibleInContent: visibleInContent,
-                scrollOriginInContent: scrollOrigin,
-                targetSize: target.size,
-                radius: radius,
-                opacity: opacity))
-          })
-      )
-      .opacity(ready || reader.shown ? 1 : 0)
-      // Reported in the same update as the measurement: a task would wait at least one more
-      // frame, and the resizing surface would sit empty (text hidden) for that frame.
-      .onChange(of: ready ? target : .zero, initial: true) {
-        if ready { reader.geometryReady(id) }
+    let sourceFaded = resize == nil && source != nil && (transitionSnapshot?.faded ?? faded)
+    let mode: CardFlightMode = {
+      if !ready && !reader.shown { return .hidden }
+      if let resize {
+        return reader.resizeShown
+          ? .resizeTo(
+            source: resize.frame, target: target, sourceRadius: sourceRadius,
+            targetRadius: targetRadius, shiftX: resizeShiftX, full: isFull)
+          : .resizePrepare(
+            frame: resize.frame, target: target, radius: sourceRadius, shiftX: resizeShiftX)
       }
+      if let source {
+        if reader.shown {
+          if reader.travelling {
+            return .openMatched(
+              source: source, target: target, sourceRadius: sourceRadius,
+              targetRadius: targetRadius, sourceFaded: sourceFaded, full: isFull)
+          }
+          return .resting(target: target, radius: targetRadius, full: isFull)
+        }
+        if reader.returning {
+          return .closeMatched(
+            source: source, target: target, sourceRadius: sourceRadius,
+            targetRadius: targetRadius, sourceFaded: sourceFaded, fromFullscreen: isFull)
+        }
+        return .openPrepare(frame: source, radius: sourceRadius, sourceFaded: sourceFaded)
+      }
+      return .resting(target: target, radius: targetRadius, full: isFull)
+    }()
+
+    let hostedContent =
+      content
+      .environment(reader)
+      .environment(workspace)
+      .environment(feed)
+      .environment(panels)
+      .environment(playback)
+      .environment(interaction)
+      .environment(\.cardIntents, cardIntents)
+      .environment(\.readerIntents, readerIntents)
+      .environment(\.relatedCards, relatedCards)
+      .environment(\.imageViewport, imageViewport)
+      .environment(\.openURL, openURL)
+      .environment(\.colorScheme, colorScheme)
+      .disabled(!isEnabled)
+
+    let hostedFace: AnyView? = transitionSnapshot.map { snap in
+      AnyView(
+        CardTransitionFace(snapshot: snap)
+          .environment(workspace)
+          .environment(feed)
+          .environment(\.cardIntents, cardIntents)
+          .environment(\.relatedCards, relatedCards)
+          .environment(\.imageViewport, imageViewport)
+          .environment(\.colorScheme, colorScheme)
+      )
+    }
+
+    CardFlightHost(
+      id: id,
+      mode: mode,
+      target: target,
+      sourceSize: source?.size ?? target.size,
+      colorScheme: colorScheme,
+      reader: reader,
+      content: hostedContent,
+      face: hostedFace
+    )
+    // Reported in the same update as the measurement: a task would wait at least one more
+    // frame, and the resizing surface would sit empty (text hidden) for that frame.
+    .onChange(of: ready ? target : .zero, initial: true) {
+      if ready { reader.geometryReady(id) }
+    }
   }
 }
 
@@ -289,40 +349,558 @@ struct CardTransitionSnapshot: Equatable {
   }
 }
 
-/// Uses the complete live-card appearance rasterized once to a GPU texture during flight.
-private struct CardTransitionFace: View, Equatable {
+/// Uses the complete live-card appearance during flight (`CardBody` inside `CardFace` is already
+/// Metal-rasterized via `.drawingGroup()`).
+private struct CardTransitionFace: View {
   let snapshot: CardTransitionSnapshot
   var body: some View {
     CardFace(
       card: snapshot.card, state: snapshot.state, context: snapshot.context, faded: snapshot.faded
     )
-    .drawingGroup()
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
 }
 
-/// The card grows into the detail: one moving, rounded frame clips content laid out once at its
-/// final size and pinned to the frame's top-left corner. Text, tools and icons never scale; the
-/// frame reveals them as it grows, so close, fullscreen and the toolbar arrive with the card.
-struct CardFlightSurface: AnimatableModifier {
-  let snapshot: CardTransitionSnapshot?
-  let source: CGRect
+private enum CardFlightMode: Equatable {
+  case hidden
+  case openPrepare(frame: CGRect, radius: CGFloat, sourceFaded: Bool)
+  case openMatched(
+    source: CGRect, target: CGRect, sourceRadius: CGFloat, targetRadius: CGFloat,
+    sourceFaded: Bool, full: Bool)
+  case closeMatched(
+    source: CGRect, target: CGRect, sourceRadius: CGFloat, targetRadius: CGFloat,
+    sourceFaded: Bool, fromFullscreen: Bool)
+  case resizePrepare(frame: CGRect, target: CGRect, radius: CGFloat, shiftX: CGFloat)
+  case resizeTo(
+    source: CGRect, target: CGRect, sourceRadius: CGFloat, targetRadius: CGFloat,
+    shiftX: CGFloat, full: Bool)
+  case resting(target: CGRect, radius: CGFloat, full: Bool)
+}
+
+/// Hardware-composited Core Animation flight container. Runs `CASpringAnimation` directly on
+/// `CALayer` bounds, position, cornerRadius, shadow and opacity in WindowServer so open, close,
+/// expand and shrink trigger zero 120Hz SwiftUI layout passes and clip `NSScrollView` natively.
+private struct CardFlightHost<Content: View>: NSViewRepresentable {
+  let id: String
+  let mode: CardFlightMode
   let target: CGRect
-  nonisolated var progress: CGFloat
-  var stationaryContent = false
-  var resizeShiftX: CGFloat = 0
-  var sourceFaded = false
-  var targetRadius: CGFloat
-  var sourceRadius: CGFloat = AppleMetrics.cardRadius
-  var frameChanged: (CGRect, CGFloat) -> Void = { _, _ in }
-  var clipChanged: (CGRect, CGFloat, Double) -> Void = { _, _, _ in }
-  @Environment(\.colorScheme) private var scheme
-  nonisolated var animatableData: CGFloat {
-    get { progress }
-    set { progress = newValue }
+  let sourceSize: CGSize
+  let colorScheme: ColorScheme
+  let reader: Reader
+  let content: Content
+  let face: AnyView?
+
+  func makeCoordinator() -> Coordinator { Coordinator(id: id, reader: reader) }
+
+  func makeNSView(context: Context) -> HostView {
+    let host = HostView()
+    let contentHosting = NSHostingView(rootView: content)
+    contentHosting.sizingOptions = []
+    contentHosting.wantsLayer = true
+    host.installContent(contentHosting)
+    context.coordinator.hostView = host
+    context.coordinator.contentHosting = contentHosting
+    context.coordinator.register()
+    context.coordinator.apply(
+      mode: mode, target: target, sourceSize: sourceSize, colorScheme: colorScheme, face: face)
+    return host
   }
 
+  func updateNSView(_ host: HostView, context: Context) {
+    let coordinator = context.coordinator
+    coordinator.contentHosting?.rootView = content
+    coordinator.apply(
+      mode: mode, target: target, sourceSize: sourceSize, colorScheme: colorScheme, face: face)
+  }
+
+  static func dismantleNSView(_ host: HostView, coordinator: Coordinator) {
+    coordinator.unregister()
+  }
+
+  final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
+  }
+
+  final class HostView: NSView {
+    override var isFlipped: Bool { true }
+    let shadowLayer = CALayer()
+    let clipView = FlippedView()
+    var contentView: NSView?
+    var faceView: NSHostingView<AnyView>?
+
+    override init(frame frameRect: NSRect) {
+      super.init(frame: frameRect)
+      wantsLayer = true
+      guard let root = layer else { return }
+      root.isGeometryFlipped = true
+      shadowLayer.cornerCurve = .continuous
+      shadowLayer.masksToBounds = false
+      root.addSublayer(shadowLayer)
+
+      clipView.wantsLayer = true
+      if let clipLayer = clipView.layer {
+        clipLayer.isGeometryFlipped = true
+        clipLayer.masksToBounds = true
+        clipLayer.cornerCurve = .continuous
+      }
+      addSubview(clipView)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func installContent(_ view: NSView) {
+      contentView = view
+      clipView.addSubview(view)
+    }
+
+    func setFace(_ view: AnyView?, size: CGSize) {
+      guard let view else {
+        faceView?.isHidden = true
+        return
+      }
+      if let existing = faceView {
+        existing.rootView = view
+        existing.frame = CGRect(origin: .zero, size: size)
+      } else {
+        let hosting = NSHostingView(rootView: view)
+        hosting.sizingOptions = []
+        hosting.wantsLayer = true
+        hosting.frame = CGRect(origin: .zero, size: size)
+        clipView.addSubview(hosting, positioned: .above, relativeTo: contentView)
+        faceView = hosting
+      }
+    }
+
+    /// Pass clicks outside the sheet surface through to `ReaderBackdrop` so clicking the dim closes.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+      let local = convert(point, from: superview)
+      guard clipView.frame.contains(local) else { return nil }
+      return super.hitTest(point)
+    }
+
+    func currentPresentationSurface() -> Reader.Surface {
+      let pres = clipView.layer?.presentation()
+      let frame = pres?.frame ?? clipView.frame
+      let radius = pres?.cornerRadius ?? clipView.layer?.cornerRadius ?? 0
+      return Reader.Surface(frame: frame, radius: radius)
+    }
+  }
+
+  @MainActor final class Coordinator {
+    let id: String
+    weak var reader: Reader?
+    weak var hostView: HostView?
+    var contentHosting: NSHostingView<Content>?
+    private var lastMode: CardFlightMode?
+    private var lastScheme: ColorScheme?
+
+    init(id: String, reader: Reader) {
+      self.id = id
+      self.reader = reader
+    }
+
+    func register() {
+      reader?.liveSurfaceProviders[id] = { [weak self] in
+        self?.hostView?.currentPresentationSurface()
+      }
+    }
+
+    func unregister() {
+      reader?.liveSurfaceProviders.removeValue(forKey: id)
+    }
+
+    func apply(
+      mode: CardFlightMode, target: CGRect, sourceSize: CGSize, colorScheme: ColorScheme,
+      face: AnyView?
+    ) {
+      guard let host = hostView else { return }
+      let modeChanged = lastMode != mode
+      let schemeChanged = lastScheme != colorScheme
+      lastMode = mode
+      lastScheme = colorScheme
+
+      if case .openMatched = mode {
+        host.setFace(face, size: sourceSize)
+      } else if case .closeMatched = mode {
+        host.setFace(face, size: sourceSize)
+      } else if case .openPrepare = mode {
+        host.setFace(face, size: sourceSize)
+      } else {
+        host.faceView?.isHidden = true
+      }
+
+      if let contentView = host.contentView {
+        let contentBounds = CGRect(origin: .zero, size: target.size)
+        if contentView.frame != contentBounds {
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          contentView.frame = contentBounds
+          CATransaction.commit()
+        }
+      }
+
+      guard modeChanged || schemeChanged else { return }
+
+      let cardBG = resolvedCGColor(AppleColors.card, scheme: colorScheme)
+      let readBG = resolvedCGColor(AppleColors.readCard, scheme: colorScheme)
+
+      switch mode {
+      case .hidden:
+        host.alphaValue = 0
+
+      case .openPrepare(let frame, let radius, let sourceFaded):
+        host.alphaValue = 1
+        let fill = sourceFaded ? readBG : cardBG
+        setStaticGeometry(
+          host: host, frame: frame, radius: radius, fill: fill,
+          shadow: shadowSpec(kind: .card, visible: !sourceFaded, scheme: colorScheme))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        host.contentView?.layer?.opacity = 0
+        host.faceView?.isHidden = false
+        host.faceView?.layer?.opacity = 1
+        CATransaction.commit()
+
+      case .openMatched(
+        let source, let target, let sourceRadius, let targetRadius, let sourceFaded, let full):
+        host.alphaValue = 1
+        let expectedToken = reader?.currentToken ?? 0
+        let pres = host.currentPresentationSurface()
+        let startFrame = host.clipView.frame.width > 1 ? pres.frame : source
+        let startRadius = host.clipView.frame.width > 1 ? pres.radius : sourceRadius
+        let fromShadow = shadowSpec(kind: .card, visible: !sourceFaded, scheme: colorScheme)
+        let toShadow = shadowSpec(kind: .sheet, visible: !full, scheme: colorScheme)
+        let fromFill = sourceFaded ? readBG : cardBG
+        animateGeometry(
+          host: host,
+          fromFrame: startFrame, toFrame: target,
+          fromRadius: startRadius, toRadius: targetRadius,
+          fromFill: fromFill, toFill: cardBG,
+          fromShadow: fromShadow, toShadow: toShadow,
+          mass: AppleMetrics.cardSpringMass, stiffness: AppleMetrics.cardSpringStiffness,
+          damping: AppleMetrics.cardSpringDamping,
+          onComplete: { [weak reader] in
+            reader?.flightOpenCompleted(token: expectedToken)
+          })
+
+        let now = CACurrentMediaTime()
+        if let contentLayer = host.contentView?.layer {
+          let fromOpacity = contentLayer.presentation()?.opacity ?? 0
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          contentLayer.opacity = 1
+          CATransaction.commit()
+          let fade = CABasicAnimation(keyPath: "opacity")
+          fade.fromValue = fromOpacity
+          fade.toValue = Float(1)
+          fade.duration = 0.09
+          fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+          contentLayer.add(fade, forKey: "flightContentOpacity")
+        }
+        if let faceView = host.faceView, let faceLayer = faceView.layer {
+          faceView.isHidden = false
+          let fromOpacity = faceLayer.presentation()?.opacity ?? 1
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          faceLayer.opacity = 0
+          CATransaction.commit()
+          let fade = CABasicAnimation(keyPath: "opacity")
+          fade.fromValue = fromOpacity
+          fade.toValue = Float(0)
+          fade.beginTime = now + 0.03
+          fade.duration = 0.16
+          fade.fillMode = .backwards
+          fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+          faceLayer.add(fade, forKey: "flightFaceOpacity")
+        }
+        reader?.surfaces[id] = Reader.Surface(frame: target, radius: targetRadius)
+
+      case .closeMatched(
+        let source, _, let sourceRadius, _, let sourceFaded, let fromFullscreen):
+        host.alphaValue = 1
+        let expectedToken = reader?.currentToken ?? 0
+        let pres = host.currentPresentationSurface()
+        let startFrame = pres.frame
+        let startRadius = pres.radius
+        let fromShadow = shadowSpec(kind: .sheet, visible: !fromFullscreen, scheme: colorScheme)
+        let toShadow = shadowSpec(kind: .card, visible: !sourceFaded, scheme: colorScheme)
+        let toFill = sourceFaded ? readBG : cardBG
+        animateGeometry(
+          host: host,
+          fromFrame: startFrame, toFrame: source,
+          fromRadius: startRadius, toRadius: sourceRadius,
+          fromFill: cardBG, toFill: toFill,
+          fromShadow: fromShadow, toShadow: toShadow,
+          mass: AppleMetrics.cardSpringMass, stiffness: AppleMetrics.cardSpringStiffness,
+          damping: AppleMetrics.cardSpringDamping,
+          onComplete: { [weak reader] in
+            reader?.flightCloseCompleted(token: expectedToken)
+          })
+
+        let now = CACurrentMediaTime()
+        if let contentLayer = host.contentView?.layer {
+          let fromOpacity = contentLayer.presentation()?.opacity ?? 1
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          contentLayer.opacity = 0
+          CATransaction.commit()
+          let fade = CABasicAnimation(keyPath: "opacity")
+          fade.fromValue = fromOpacity
+          fade.toValue = Float(0)
+          fade.beginTime = fromFullscreen ? now : now + 0.07
+          fade.duration = fromFullscreen ? 0.11 : 0.14
+          fade.fillMode = .backwards
+          fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+          contentLayer.add(fade, forKey: "flightContentOpacity")
+        }
+        if let faceView = host.faceView, let faceLayer = faceView.layer {
+          faceView.isHidden = false
+          let fromOpacity = faceLayer.presentation()?.opacity ?? 0
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          faceLayer.opacity = 1
+          CATransaction.commit()
+          let fade = CABasicAnimation(keyPath: "opacity")
+          fade.fromValue = fromOpacity
+          fade.toValue = Float(1)
+          fade.beginTime = now + 0.04
+          fade.duration = 0.15
+          fade.fillMode = .backwards
+          fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+          faceLayer.add(fade, forKey: "flightFaceOpacity")
+        }
+        reader?.surfaces[id] = Reader.Surface(frame: source, radius: sourceRadius)
+
+      case .resizePrepare(let frame, let target, let radius, let shiftX):
+        host.alphaValue = 1
+        setStaticGeometry(
+          host: host, frame: frame, radius: radius, fill: cardBG,
+          shadow: shadowSpec(kind: .sheet, visible: radius > 0, scheme: colorScheme))
+        if let contentView = host.contentView {
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          contentView.frame = CGRect(
+            x: (target.minX - frame.minX) + shiftX, y: target.minY - frame.minY,
+            width: target.width, height: target.height)
+          contentView.layer?.opacity = 1
+          CATransaction.commit()
+        }
+
+      case .resizeTo(
+        let source, let target, let sourceRadius, let targetRadius, let shiftX, let full):
+        host.alphaValue = 1
+        let expectedToken = reader?.currentToken ?? 0
+        let pres = host.currentPresentationSurface()
+        let startFrame = host.clipView.frame.width > 1 ? pres.frame : source
+        let startRadius = host.clipView.frame.width > 1 ? pres.radius : sourceRadius
+        let fromShadow = shadowSpec(kind: .sheet, visible: startRadius > 0, scheme: colorScheme)
+        let toShadow = shadowSpec(kind: .sheet, visible: !full, scheme: colorScheme)
+        animateGeometry(
+          host: host,
+          fromFrame: startFrame, toFrame: target,
+          fromRadius: startRadius, toRadius: targetRadius,
+          fromFill: cardBG, toFill: cardBG,
+          fromShadow: fromShadow, toShadow: toShadow,
+          mass: AppleMetrics.expandedSpringMass, stiffness: AppleMetrics.expandedSpringStiffness,
+          damping: AppleMetrics.expandedSpringDamping,
+          onComplete: { [weak reader] in
+            reader?.flightResizeCompleted(token: expectedToken)
+          })
+        if let contentView = host.contentView, let contentLayer = contentView.layer {
+          let startPos = CGPoint(
+            x: (target.minX - startFrame.minX) + shiftX + target.width / 2,
+            y: (target.minY - startFrame.minY) + target.height / 2)
+          let endPos = CGPoint(x: target.width / 2, y: target.height / 2)
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          contentView.frame = CGRect(origin: .zero, size: target.size)
+          contentLayer.opacity = 1
+          CATransaction.commit()
+          let move = makeSpring(
+            keyPath: "position", from: NSValue(point: startPos), to: NSValue(point: endPos),
+            mass: AppleMetrics.expandedSpringMass, stiffness: AppleMetrics.expandedSpringStiffness,
+            damping: AppleMetrics.expandedSpringDamping)
+          contentLayer.add(move, forKey: "flightContentPosition")
+        }
+        reader?.surfaces[id] = Reader.Surface(frame: target, radius: targetRadius)
+
+      case .resting(let target, let radius, let full):
+        host.alphaValue = 1
+        setStaticGeometry(
+          host: host, frame: target, radius: radius, fill: cardBG,
+          shadow: shadowSpec(kind: .sheet, visible: !full, scheme: colorScheme))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        host.contentView?.layer?.removeAllAnimations()
+        host.contentView?.layer?.opacity = 1
+        host.faceView?.isHidden = true
+        CATransaction.commit()
+        reader?.surfaces[id] = Reader.Surface(frame: target, radius: radius)
+      }
+    }
+
+    private struct ShadowSpec {
+      let opacity: Float
+      let radius: CGFloat
+      let offsetY: CGFloat
+    }
+
+    private func shadowSpec(kind: Shadow.Kind, visible: Bool, scheme: ColorScheme) -> ShadowSpec {
+      guard visible else { return ShadowSpec(opacity: 0, radius: 0, offsetY: 0) }
+      let (near, far) = Shadow.layers(for: kind, scheme: scheme)
+      let primary = kind == .sheet ? far : near
+      return ShadowSpec(
+        opacity: Float(primary.opacity),
+        radius: primary.blur / 2,
+        offsetY: primary.y)
+    }
+
+    private func setStaticGeometry(
+      host: HostView, frame: CGRect, radius: CGFloat, fill: CGColor, shadow: ShadowSpec
+    ) {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      host.clipView.layer?.removeAllAnimations()
+      host.shadowLayer.removeAllAnimations()
+      host.clipView.frame = frame
+      host.clipView.layer?.cornerRadius = radius
+      host.clipView.layer?.backgroundColor = fill
+      host.shadowLayer.frame = frame
+      host.shadowLayer.cornerRadius = radius
+      host.shadowLayer.backgroundColor = fill
+      host.shadowLayer.isHidden = shadow.opacity <= 0.001
+      host.shadowLayer.shadowColor = NSColor.black.cgColor
+      host.shadowLayer.shadowOpacity = shadow.opacity
+      host.shadowLayer.shadowRadius = shadow.radius
+      host.shadowLayer.shadowOffset = CGSize(width: 0, height: -shadow.offsetY)
+      CATransaction.commit()
+    }
+
+    private func animateGeometry(
+      host: HostView,
+      fromFrame: CGRect, toFrame: CGRect,
+      fromRadius: CGFloat, toRadius: CGFloat,
+      fromFill: CGColor, toFill: CGColor,
+      fromShadow: ShadowSpec, toShadow: ShadowSpec,
+      mass: Double, stiffness: Double, damping: Double,
+      onComplete: (@MainActor () -> Void)? = nil
+    ) {
+      let fromBounds = CGRect(origin: .zero, size: fromFrame.size)
+      let toBounds = CGRect(origin: .zero, size: toFrame.size)
+      let fromPos = CGPoint(x: fromFrame.midX, y: fromFrame.midY)
+      let toPos = CGPoint(x: toFrame.midX, y: toFrame.midY)
+      let showShadow = fromShadow.opacity > 0.001 || toShadow.opacity > 0.001
+
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      host.clipView.frame = toFrame
+      host.clipView.layer?.cornerRadius = toRadius
+      host.clipView.layer?.backgroundColor = toFill
+      host.shadowLayer.frame = toFrame
+      host.shadowLayer.cornerRadius = toRadius
+      host.shadowLayer.backgroundColor = toFill
+      host.shadowLayer.isHidden = !showShadow
+      host.shadowLayer.shadowColor = NSColor.black.cgColor
+      host.shadowLayer.shadowOpacity = toShadow.opacity
+      host.shadowLayer.shadowRadius = toShadow.radius
+      host.shadowLayer.shadowOffset = CGSize(width: 0, height: -toShadow.offsetY)
+      CATransaction.commit()
+
+      CATransaction.begin()
+      if let onComplete {
+        CATransaction.setCompletionBlock {
+          MainActor.assumeIsolated { onComplete() }
+        }
+      }
+      let addFrameSprings: (CALayer) -> Void = { layer in
+        layer.add(
+          self.makeSpring(
+            keyPath: "bounds", from: NSValue(rect: fromBounds), to: NSValue(rect: toBounds),
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: "flightBounds")
+        layer.add(
+          self.makeSpring(
+            keyPath: "position", from: NSValue(point: fromPos), to: NSValue(point: toPos),
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: "flightPosition")
+        layer.add(
+          self.makeSpring(
+            keyPath: "cornerRadius", from: fromRadius, to: toRadius,
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: "flightRadius")
+      }
+      if let clipLayer = host.clipView.layer {
+        addFrameSprings(clipLayer)
+        if fromFill != toFill {
+          clipLayer.add(
+            makeSpring(
+              keyPath: "backgroundColor", from: fromFill, to: toFill,
+              mass: mass, stiffness: stiffness, damping: damping),
+            forKey: "flightFill")
+        }
+      }
+      if showShadow {
+        addFrameSprings(host.shadowLayer)
+        host.shadowLayer.add(
+          makeSpring(
+            keyPath: "shadowOpacity", from: fromShadow.opacity, to: toShadow.opacity,
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: "flightShadowOpacity")
+        host.shadowLayer.add(
+          makeSpring(
+            keyPath: "shadowRadius", from: fromShadow.radius, to: toShadow.radius,
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: "flightShadowRadius")
+        host.shadowLayer.add(
+          makeSpring(
+            keyPath: "shadowOffset",
+            from: NSValue(size: CGSize(width: 0, height: -fromShadow.offsetY)),
+            to: NSValue(size: CGSize(width: 0, height: -toShadow.offsetY)),
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: "flightShadowOffset")
+        if fromFill != toFill {
+          host.shadowLayer.add(
+            makeSpring(
+              keyPath: "backgroundColor", from: fromFill, to: toFill,
+              mass: mass, stiffness: stiffness, damping: damping),
+            forKey: "flightFill")
+        }
+      }
+      CATransaction.commit()
+    }
+
+    private func makeSpring(
+      keyPath: String, from: Any?, to: Any?, mass: Double, stiffness: Double, damping: Double
+    ) -> CASpringAnimation {
+      let anim = CASpringAnimation(keyPath: keyPath)
+      anim.mass = mass
+      anim.stiffness = stiffness
+      anim.damping = damping
+      anim.fromValue = from
+      anim.toValue = to
+      // Match SwiftUI's `.logicallyComplete` spring horizon (<0.5px residual) so close handoff
+      // never waits for a sub-pixel tail.
+      anim.duration = min(anim.settlingDuration, 0.42)
+      anim.isRemovedOnCompletion = true
+      return anim
+    }
+
+    private func resolvedCGColor(_ color: Color, scheme: ColorScheme) -> CGColor {
+      let ns = NSColor(color)
+      let name: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
+      let appearance = NSAppearance(named: name) ?? NSApp.effectiveAppearance
+      var cg = ns.cgColor
+      appearance.performAsCurrentDrawingAppearance {
+        cg = ns.cgColor
+      }
+      return cg
+    }
+  }
+}
+
+/// Geometry and opacity math shared with motion unit tests.
+enum CardFlightSurface {
   static func rect(source: CGRect, target: CGRect, progress: CGFloat) -> CGRect {
     CGRect(
       x: source.minX + (target.minX - source.minX) * progress,
@@ -331,9 +909,6 @@ struct CardFlightSurface: AnimatableModifier {
       height: max(1, source.height + (target.height - source.height) * progress))
   }
 
-  /// The detail text stays drawn until the frame is nearly the card's size, so the part of the
-  /// frame below the card face never shows an empty sheet while it closes. When closing directly
-  /// from fullscreen, fade content earlier before the shrinking frame clips fullscreen side margins.
   static func contentOpacity(_ progress: CGFloat, fullscreen: Bool = false) -> Double {
     let value: CGFloat =
       fullscreen
@@ -350,78 +925,5 @@ struct CardFlightSurface: AnimatableModifier {
         (progress - AppleMetrics.cardBlendStart)
           / (AppleMetrics.cardBlendEnd - AppleMetrics.cardBlendStart)))
     return Double(value * value * (3 - 2 * value))
-  }
-
-  func body(content: Content) -> some View {
-    let rect = Self.rect(source: source, target: target, progress: progress)
-    let blend = snapshot == nil ? 1 : Self.detailOpacity(progress)
-    let lift = Double(min(1, max(0, progress)))
-    let radius = sourceRadius + (targetRadius - sourceRadius) * lift
-    let restingFull = lift >= 0.999 && targetRadius == 0 && !stationaryContent
-    let restingPreview = lift >= 0.999 && targetRadius > 0 && !stationaryContent
-    let contentAlpha =
-      snapshot == nil ? 1 : Self.contentOpacity(progress, fullscreen: targetRadius == 0)
-    let shiftX =
-      stationaryContent
-      ? (target.minX - rect.minX) + (1 - progress) * resizeShiftX
-      : 0
-    let shiftY = stationaryContent ? target.minY - rect.minY : 0
-    let visibleInContent = CGRect(
-      x: -shiftX, y: -shiftY, width: rect.width, height: rect.height)
-    let _ = frameChanged(rect, radius)
-    let _ = clipChanged(visibleInContent, radius, contentAlpha)
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    ZStack(alignment: .topLeading) {
-      // The card's own fill and shadow turn into the sheet's as it lifts. During flight, one
-      // interpolated analytic shadow avoids 4 per-frame Gaussian passes; at rest in preview,
-      // sibling analytic shadows keep scroll compositing offscreen-free.
-      let sourceFill = sourceFaded ? AppleColors.readCard : AppleColors.card
-      if restingPreview {
-        AnalyticRoundedSurface(
-          shape: shape, fill: AppleColors.card, shadow: .sheet, visible: true
-        )
-        .frame(width: rect.width, height: rect.height)
-      } else if !restingFull {
-        let (cardNear, _) = Shadow.layers(for: .card, scheme: scheme)
-        let (_, sheetFar) = Shadow.layers(for: .sheet, scheme: scheme)
-        let startOpacity = sourceFaded ? 0 : cardNear.opacity
-        let startBlur = sourceFaded ? 0 : cardNear.blur / 2
-        let startY = sourceFaded ? 0 : cardNear.y
-        let shadowOpacity = startOpacity + (sheetFar.opacity - startOpacity) * lift
-        let shadowRadius = startBlur + (sheetFar.blur / 2 - startBlur) * lift
-        let shadowY = startY + (sheetFar.y - startY) * lift
-        shape.fill(lift < 0.001 ? sourceFill : AppleColors.card)
-          .frame(width: rect.width, height: rect.height)
-          .shadow(
-            color: shadowOpacity > 0.001 ? Color.black.opacity(shadowOpacity) : .clear,
-            radius: shadowRadius, y: shadowY)
-      }
-      ZStack(alignment: .topLeading) {
-        if !restingFull {
-          if lift < 0.999 || sourceFaded {
-            sourceFill
-          }
-          AppleColors.card.opacity(sourceFaded ? lift : 1)
-        }
-        content
-          .frame(width: target.width, height: target.height, alignment: .topLeading)
-          .opacity(contentAlpha)
-          .offset(x: shiftX, y: shiftY)
-        if let snapshot, blend < 0.999 {
-          CardTransitionFace(snapshot: snapshot)
-            .equatable()
-            .frame(width: source.width, height: source.height, alignment: .topLeading)
-            .opacity(1 - blend)
-        }
-      }
-      .frame(width: target.width, height: target.height, alignment: .topLeading)
-      // The moving frame clips as a sized, rounded container: Core Animation rounds and masks
-      // it on the GPU. A custom path mask that changes every frame is rasterized on the main
-      // thread and makes rich text (links, inline code) redraw on each frame of the resize.
-      .frame(width: rect.width, height: rect.height, alignment: .topLeading)
-      .clipShape(shape)
-    }
-    .frame(width: target.width, height: target.height, alignment: .topLeading)
-    .offset(x: rect.minX - target.minX, y: rect.minY - target.minY)
   }
 }

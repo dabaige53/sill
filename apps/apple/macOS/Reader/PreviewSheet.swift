@@ -71,7 +71,7 @@ struct PreviewSheet: View {
       tools.isEmpty
       ? AppleMetrics.previewPaddingX
       : AppleMetrics.railRow + (briefDetail ? AppleMetrics.space24 : AppleMetrics.space40)
-    VStack(spacing: 0) {
+    ZStack(alignment: .top) {
       if let below, !layer.full {
         Button {
           reader.close()
@@ -90,7 +90,7 @@ struct PreviewSheet: View {
           .frame(width: width * AppleMetrics.sheetPeekWidth, height: AppleMetrics.space44)
         }
         .buttonStyle(.plain)
-        .padding(.bottom, -AppleMetrics.space46)
+        .padding(.top, max(0, target.minY - (AppleMetrics.space44 - AppleMetrics.space46)))
         .accessibilityLabel(Copy.text("web.peekBack") + below.title)
       }
       ReaderPage(
@@ -183,16 +183,15 @@ struct PreviewSheet: View {
         }
       }
       // Close, fullscreen and the toolbar belong to the surface that grows out of the card.
+      // `CardFlightHost` fills the full window so `source` and `target` share one coordinate space.
       .modifier(
         CardGeometryDestination(
           id: card.id, target: target,
           ready: layer.full || knownFullPreview || contentHeight > 0,
           scroll: scroll, scrollOrigin: scrollOrigin(for: width), outlineShift: outlineShift)
       )
-
     }
-    .padding(.top, target.minY)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .frame(width: size.width, height: size.height, alignment: .top)
     .onAppear { configure() }
     .onChange(of: layer.full) {
       scroll.cancelGesture()

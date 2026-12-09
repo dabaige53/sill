@@ -94,3 +94,31 @@
 - 定向测试：`swift test --package-path apps/apple --filter "MotionFlowTests|WorkspaceTests|AppearanceTests"` 全部通过（`AppearanceTests`、`MotionFlowTests`、`WorkspaceTests` 49 项 + `CloudWorkspaceTests` 17 项，含新增的 `readerCoversWindowOnlyWhenFullscreenIsSettled`、`readerScrollEnsuresLayoutOnOutlineClickAndTracksActiveHeading`、`markdownTextViewMeasuresLongDocumentProgressivelyAndCachesExactHeight`）。
 - 静态与结构检查：本次修改的全部 24 个 Swift 文件通过 `swift format lint --strict`；仓库通过 `npm run files:check`。
 - 未验证范围：未运行完整测试套件，未在真机安装新 DMG 进行 120fps 录屏与 Time Profiler 实测。
+
+## 2026-12-09 真机 Time Profiler 采样与硬件合成重构（1.2.54 复查）
+
+### 定位依据（真机采样已证实）
+
+使用 `xctrace record --template 'Time Profiler' --attach <pid> --time-limit 25s` 直接挂载运行中的 `Sill 1.2.54`（`build 1796716372`，macOS 27.2.1，真实账号），采集到 24.2s、5,234ms 主线程 1ms 调用栈样本（临时 `.trace` 文件位于会话临时目录，未入库）：
+
+1. **首页上下滑动（`t=0..5s`，主线程 1,424ms，出现单次 209ms 连续冻结及 7 次 43–65ms 掉帧）**：
+   - **CPU 文字位图重绘（占 209ms 冻结中的 139ms = 67%，滚动期合计 43.3%）**：`CA::Layer::display_if_needed` → `CGDrawingLayer.draw` → `ResolvedStyledText.StringDrawing.draw` → `NSCoreTypesetter` + `CoreNLP::MeCabSubTokenizer` + `CoreGraphics::A8_mark_constmask`。多张卡片滑入视口时，数十个 SwiftUI `Text` 图层在主线程同步做软件字形光栅化。
+   - **SwiftUI `ScrollView` 每帧属性图写脏（`ScrollViewCommitMutation` 185ms + 下游 `AG::Graph` / `DisplayList.ViewUpdater` 203ms = 27.2%）**：`HostingScrollView.scrollViewDidScroll` → `ScrollViewCommitMutation.apply()` → `AG::Graph::propagate_dirty`，配合 `.safeAreaBar` 导致滚动期间持续遍历非懒加载瀑布流视图图。
+   - **每卡 `.pointerStyle(.link)` 与 `.onHover` 跟踪区重算（滚动期 155ms，全过程 789ms = 15.1%）**：`displayCycleUpdateStructuralRegions` → `_NSTrackingAreaAKManager` → `cursorUpdate:` + `MultiViewResponder.containsGlobalPoints`，不受 `RestingHover` 的 `allowsHitTesting(false)` 静音。
+2. **打开 / 关闭卡片与详情切换（`t=5..19s`，主线程 3,642ms，出现 8 次 52–108ms 连续主线程冻结）**：
+   - **`CardFlightSurface: AnimatableModifier` 120Hz 主线程布局与重算（`NSHostingView.layout()` / `ViewGraph.render` 占 49.2%，`AttributeGraph` 占 24.6%）**：每帧改动 `.frame`、`.clipShape`、动态 `.shadow` 与 `NSScrollView.layer.mask`，同时触发 `HeadDiscs` / `ReaderToolbar` 的 Liquid Glass（`GlassEffectResolvedMaterial`、`FlexCoreInteractionModifier`）逐帧重算。
+   - **开/关瞬间全桌面焦点与无障碍树递归遍历（234ms + `Reader.closeAll()` 同步 `GraphHost.flushTransactions` 40ms）**：`DesktopBackdropGate` 翻转整棵桌面的 `.accessibilityHidden` 与 `.allowsHitTesting`，叠加 `LayerView.onAppear` 无条件写 `@FocusState`，触发 `NSHostingView.updateFocusStore()` → `AccessibilityNode.updateFocusResponder()` → `MultiViewResponder.visit` 递归遍历全部卡片。
+
+### 处理情况
+
+- **卡片内容 GPU 纹理化**：[CardTile.swift](../../../apps/apple/macOS/Feed/CardTile.swift) `CardFace` 内层 `CardBody` 增加 `.drawingGroup()`（置于边框与兄弟解析阴影内部，悬停不重绘纹理），将文字与图标渲染从 CPU `CGDrawingLayer` 迁移至 Metal RenderBox (`RBLayer`)。
+- **单点指针与手型光标路由**：[CardState.swift](../../../apps/apple/macOS/Model/CardState.swift) 增加 `hovered`；移除全部卡片上的 `.onHover`、`.modifier(HandCursor())` 和 `MasonryLayout` 上的 `RestingHover`，改为由 [CardTile.swift](../../../apps/apple/macOS/Feed/CardTile.swift) `PointerRouter` 单一监听 `.mouseMoved`/`.rightMouseDown` 结合 [Chrome.swift](../../../apps/apple/macOS/Shell/Chrome.swift) `FeedScroll.contentPoint` 和 `MasonryLayout` 已缓存的 `cardFrames` 做静止态 O(1) 命中与手型光标管理。
+- **首页原生 `NSScrollView` 宿主**：[FeedView.swift](../../../apps/apple/macOS/Feed/FeedView.swift) 以 `NativeFeedScrollView` 替换 SwiftUI `ScrollView`，并由 [MasonryLayout.swift](../../../apps/apple/macOS/Feed/MasonryLayout.swift) `onHeight` 驱动 `documentView` 尺寸；[DesktopView.swift](../../../apps/apple/macOS/Shell/DesktopView.swift) 统一使用 `DesktopTopBar` 叠层，切断 `HostingScrollView.scrollViewDidScroll` → `ScrollViewCommitMutation` 每帧属性图同步。
+- **消除开/关全树焦点与无障碍遍历**：[DesktopView.swift](../../../apps/apple/macOS/Shell/DesktopView.swift) `DesktopBackdropGate` 仅在 VoiceOver 开启时切换 `.accessibilityHidden`，移除与 `ReaderBackdrop` / `PanelOverlay` 重复的 `.allowsHitTesting`；[ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift) `LayerView` 仅在 `Keyboard.focusVisible` 时主动聚焦。
+- **Core Animation 硬件弹簧飞行宿主**：[ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift)、[PreviewSheet.swift](../../../apps/apple/macOS/Reader/PreviewSheet.swift) 与 [Reader.swift](../../../apps/apple/macOS/Model/Reader.swift) 将 `CardFlightSurface` 从 120Hz `AnimatableModifier` 重构为 `CardFlightHost`（`CASpringAnimation` 直接驱动 `bounds`/`position`/`cornerRadius`/`shadow`/`opacity`，以原生 `masksToBounds` 硬件裁切 `NSScrollView`，并按需读取 `CALayer.presentation()` 与校验 token 完成回调）。
+
+### 验证与后续
+
+- 定向测试：`swift test --package-path apps/apple --filter "MotionFlowTests|WorkspaceTests|AppearanceTests"` 通过（`AppearanceTests`、`MotionFlowTests`、`WorkspaceTests` 共 51 项，含新增的 `readerLiveSurfaceProviderAndFlightCompletionsRespectTokens` 与 `feedMovingNotifiesScrollCallbackForPointerRouter`）。
+- 静态与结构检查：本次修改的全部 10 个 Swift 文件通过 `swift format lint --strict`；仓库通过 `npm run files:check`。
+- 未验证范围：未运行完整测试套件，尚未打包安装新构建在真机窗口复测 `Time Profiler` 与视觉体验（尤其核对 `CardFlightHost` 阴影偏移方向、全屏直接关闭流畅度、以及卡片 `.drawingGroup()` 在深浅色与任务勾选下的清晰度）。

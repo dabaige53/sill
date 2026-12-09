@@ -36,11 +36,7 @@ struct DesktopView: View {
               windowWidth: proxy.size.width, scroll: scroll, scrollToTop: scrollToTop)
           }
           ScopeMenuDismissBackdrop()
-          if #available(macOS 26.0, *) {
-            // The feed owns the native scroll-edge bar.
-          } else {
-            DesktopLegacyTopBar(windowWidth: proxy.size.width, scrollToTop: scrollToTop)
-          }
+          DesktopTopBar(windowWidth: proxy.size.width, scrollToTop: scrollToTop)
           if let scroll {
             FeedRefreshIndicator(refresh: scroll.refresh)
               .padding(
@@ -254,8 +250,35 @@ struct DesktopView: View {
         }
       }
       scroll = next
+      next.moving.onChange = { active in PointerRouter.shared.setScrolling(active) }
       reader.feedOriginProvider = { [weak next] in next?.contentOriginInWindow() }
       feed.requestRefresh = { [weak next] in next?.refresh.refresh() }
+      let workspaceRef = workspace
+      let readerRef = reader
+      let feedRef = feed
+      let menuRef = menu
+      let dragRef = drag
+      PointerRouter.shared.connectFeed(
+        hitTest: { [weak next] window, location in
+          guard let next else { return nil }
+          let kinds = TopBar.showsKinds(feedRef) ? AppleMetrics.space32 + AppleMetrics.space2 : 0
+          let topExclusion = (AppleMetrics.topBarInset / 2) + AppleMetrics.space64 + kinds
+          guard
+            let contentPoint = next.contentPoint(
+              fromWindow: location, in: window, topExclusion: topExclusion,
+              bottomExclusion: dragRef.target)
+          else { return nil }
+          for id in feedRef.cardOrder {
+            if let frame = readerRef.cardFrames[id], frame.contains(contentPoint) { return id }
+          }
+          return nil
+        },
+        setHovered: { id, inside in
+          let state = workspaceRef.state(id)
+          if state.hovered != inside { state.hovered = inside }
+        },
+        secondary: { id, point in menuRef.toggle(id, at: point) }
+      )
     }
     let workspace = workspace
     let reader = reader
@@ -365,51 +388,32 @@ struct DesktopView: View {
   }
 }
 
-/// Reserve the header safe area; TopBar owns the material and reveal animation.
-private struct FeedTopBar: ViewModifier {
-  let header: TopBar
-  @ViewBuilder func body(content: Content) -> some View {
-    if #available(macOS 26.0, *) {
-      content
-        .safeAreaBar(edge: .top, spacing: 0) { header }
-        // TopBar owns the native material and its fade; avoid a separate system edge.
-        .scrollEdgeEffectHidden(true, for: .top)
-    } else {
-      content
-    }
-  }
-}
-
 /// Isolates feed & top bar geometry from shell, reader, drag, selection and AI state changes.
 private struct DesktopFeedHost: View {
   let windowWidth: CGFloat
   let scroll: FeedScroll
   let scrollToTop: () -> Void
   @Environment(Workspace.self) private var workspace
-  @Environment(Shell.self) private var shell
   @Environment(Feed.self) private var feed
 
   var body: some View {
     let width = ColumnGeometry.feedWidth(window: windowWidth)
     let geometry = ColumnGeometry(width: width, preferences: workspace.preferences)
-    let edge = (windowWidth - width) / 2 + geometry.inset
     FeedView(
       geometry: geometry, scroll: scroll,
       topInset: feedTopInset,
       horizontalInset: (windowWidth - width) / 2
     )
-    .modifier(FeedTopBar(header: TopBar(edge: edge, menu: shell.menu, scrollToTop: scrollToTop)))
   }
 
   private var feedTopInset: CGFloat {
     let gap = AppleMetrics.topBarInset / 2
-    if #available(macOS 26.0, *) { return gap }
     let kinds = TopBar.showsKinds(feed) ? AppleMetrics.space32 + AppleMetrics.space2 : 0
     return gap + AppleMetrics.space64 + kinds + gap
   }
 }
 
-private struct DesktopLegacyTopBar: View {
+private struct DesktopTopBar: View {
   let windowWidth: CGFloat
   let scrollToTop: () -> Void
   @Environment(Workspace.self) private var workspace
@@ -423,17 +427,19 @@ private struct DesktopLegacyTopBar: View {
   }
 }
 
-/// Gates hit-testing, accessibility, and GPU compositing of the underlying desktop while an
-/// overlay covers the window — without invalidating `DesktopView` or `FeedView`.
+/// Gates GPU compositing (and VoiceOver visibility) of the underlying desktop while an overlay
+/// covers the window. Modal backdrops (`ReaderBackdrop` / `PanelOverlay`) already block clicks, so
+/// avoiding `.allowsHitTesting` / non-VoiceOver `.accessibilityHidden` flips eliminates 15–40ms
+/// synchronous focus/accessibility tree walks across every feed card on open and close.
 private struct DesktopBackdropGate: ViewModifier {
   @Environment(Reader.self) private var reader
   @Environment(Panels.self) private var panels
 
   func body(content: Content) -> some View {
     let blocked = reader.shown || panels.kind != nil
+    let hideForVoiceOver = blocked && NSWorkspace.shared.isVoiceOverEnabled
     content
-      .allowsHitTesting(!blocked)
-      .accessibilityHidden(blocked)
+      .accessibilityHidden(hideForVoiceOver)
       .opacity(reader.coversWindow ? 0 : 1)
   }
 }

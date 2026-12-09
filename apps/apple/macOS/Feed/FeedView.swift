@@ -3,7 +3,8 @@ import SillKit
 import SwiftUI
 
 /// The card area. It observes the feed's entries and the preferences that change every card;
-/// each tile observes only its own state.
+/// each tile observes only its own state. Hosted in a native AppKit `NSScrollView` so vertical
+/// scrolling moves `NSClipView` directly with zero SwiftUI `ScrollViewCommitMutation` graph churn.
 struct FeedView: View {
   let geometry: ColumnGeometry
   let scroll: FeedScroll
@@ -13,6 +14,14 @@ struct FeedView: View {
   @Environment(Feed.self) private var feed
   @Environment(Selection.self) private var selection
   @Environment(Reader.self) private var reader
+  @Environment(CardMenu.self) private var menu
+  @Environment(CardDrag.self) private var drag
+  @Environment(\.cardIntents) private var cardIntents
+  @Environment(\.relatedCards) private var relatedCards
+  @Environment(\.imageViewport) private var imageViewport
+  @Environment(\.openURL) private var openURL
+  @Environment(\.colorScheme) private var colorScheme
+  @State private var heightBox = FeedHeightBox()
 
   var body: some View {
     let preferences = workspace.preferences
@@ -20,61 +29,115 @@ struct FeedView: View {
       now: feed.now, query: feed.query.trimmingCharacters(in: .whitespaces),
       fadeRead: preferences.fadeRead, appearance: preferences.cardAppearance,
       paddingScale: preferences.cardPadding.scale, columnWidth: geometry.columnWidth)
-    ScrollView(.vertical) {
-      VStack(spacing: 0) {
-        Color.clear.frame(height: topInset)
-        if feed.empty != .none {
-          EmptyFeed(empty: feed.empty)
-          if shelf {
-            ShelfEntry(count: feed.shelfCount).frame(width: geometry.columnWidth)
-          }
-        } else {
-          MasonryLayout(
-            geometry: geometry,
-            origin: CGPoint(x: horizontalInset, y: topInset),
-            onFrames: { [reader] frames in
-              for (id, frame) in frames { reader.cardFrames[id] = frame }
-            }
-          ) {
-            ForEach(feed.entries) { entry in
-              FeedEntryView(entry: entry, context: context)
-                .transition(feed.animateChanges ? FeedMotion.arrival : .identity)
-                .layoutValue(key: FeedItemID.self, value: entry.measurementID)
-                .layoutValue(
-                  key: FeedItemVersion.self, value: entryVersion(entry, query: context.query)
-                )
-                .layoutValue(key: FeedCardID.self, value: entry.standaloneCardID)
-                .layoutValue(
-                  key: StackSpacing.self, value: entry.isStack ? AppleMetrics.stackLayoutExtra : 0)
-            }
-            // Web `ShelfView`: one more item after the last page of the desk.
-            if shelf { ShelfEntry(count: feed.shelfCount).transition(.opacity) }
-          }
-          .frame(width: geometry.width)
-          .modifier(RestingHover(moving: scroll.moving))
-          .animation(
-            feed.animateChanges && !Motion.keyboardDriven ? Motion.layout : nil, value: feed.entries
-          )
-          // Window geometry follows AppKit immediately; only explicit preference changes animate.
-          .animation(Motion.keyboardDriven ? nil : Motion.layout, value: preferences)
-          .onAppear { feed.entered = true }
-        }
-        Color.clear.frame(height: AppleMetrics.feedBottom)
+    let isEmpty = feed.empty != .none
+    let content = FeedHostedContent(
+      geometry: geometry,
+      scroll: scroll,
+      topInset: topInset,
+      horizontalInset: horizontalInset,
+      context: context,
+      preferences: preferences,
+      shelf: shelf,
+      onHeight: { [heightBox] masonryHeight in
+        heightBox.update(topInset + masonryHeight + AppleMetrics.feedBottom)
       }
-      .frame(maxWidth: .infinity)
-      .coordinateSpace(name: "feed-content")
-      .background(
-        ScrollProbe(
-          scroll: scroll, request: feed.scrollRequest,
-          restored: { feed.restoredScroll($0, at: $1) })
-      )
-      .modifier(FeedPullOffset(refresh: scroll.refresh))
-    }
-    .scrollIndicators(.hidden)
+    )
+    .environment(workspace)
+    .environment(feed)
+    .environment(selection)
+    .environment(reader)
+    .environment(menu)
+    .environment(drag)
+    .environment(\.cardIntents, cardIntents)
+    .environment(\.relatedCards, relatedCards)
+    .environment(\.imageViewport, imageViewport)
+    .environment(\.openURL, openURL)
+    .environment(\.colorScheme, colorScheme)
+
+    NativeFeedScrollView(
+      content: content,
+      scroll: scroll,
+      request: feed.scrollRequest,
+      restored: { feed.restoredScroll($0, at: $1) },
+      heightBox: heightBox,
+      isEmpty: isEmpty
+    )
+    .onChange(of: feed.entries) { PointerRouter.shared.clearHover() }
   }
 
   /// Browsing only, after the last page, and only with something on the shelf.
   private var shelf: Bool { !feed.filtering && !feed.hasMore && feed.shelfCount > 0 }
+}
+
+@MainActor private final class FeedHeightBox {
+  var value: CGFloat = 0
+  var onChange: ((CGFloat) -> Void)?
+
+  func update(_ next: CGFloat) {
+    guard abs(next - value) > 0.5 else { return }
+    value = next
+    onChange?(next)
+  }
+}
+
+private struct FeedHostedContent: View {
+  let geometry: ColumnGeometry
+  let scroll: FeedScroll
+  let topInset: CGFloat
+  let horizontalInset: CGFloat
+  let context: CardContext
+  let preferences: Preferences
+  let shelf: Bool
+  let onHeight: @MainActor (CGFloat) -> Void
+  @Environment(Workspace.self) private var workspace
+  @Environment(Feed.self) private var feed
+  @Environment(Reader.self) private var reader
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Color.clear.frame(height: topInset)
+      if feed.empty != .none {
+        EmptyFeed(empty: feed.empty)
+        if shelf {
+          ShelfEntry(count: feed.shelfCount).frame(width: geometry.columnWidth)
+        }
+      } else {
+        MasonryLayout(
+          geometry: geometry,
+          origin: CGPoint(x: horizontalInset, y: topInset),
+          onFrames: { [reader] frames in
+            for (id, frame) in frames { reader.cardFrames[id] = frame }
+          },
+          onHeight: onHeight
+        ) {
+          ForEach(feed.entries) { entry in
+            FeedEntryView(entry: entry, context: context)
+              .transition(feed.animateChanges ? FeedMotion.arrival : .identity)
+              .layoutValue(key: FeedItemID.self, value: entry.measurementID)
+              .layoutValue(
+                key: FeedItemVersion.self, value: entryVersion(entry, query: context.query)
+              )
+              .layoutValue(key: FeedCardID.self, value: entry.standaloneCardID)
+              .layoutValue(
+                key: StackSpacing.self, value: entry.isStack ? AppleMetrics.stackLayoutExtra : 0)
+          }
+          // Web `ShelfView`: one more item after the last page of the desk.
+          if shelf { ShelfEntry(count: feed.shelfCount).transition(.opacity) }
+        }
+        .frame(width: geometry.width)
+        .animation(
+          feed.animateChanges && !Motion.keyboardDriven ? Motion.layout : nil, value: feed.entries
+        )
+        // Window geometry follows AppKit immediately; only explicit preference changes animate.
+        .animation(Motion.keyboardDriven ? nil : Motion.layout, value: preferences)
+        .onAppear { feed.entered = true }
+      }
+      Color.clear.frame(height: AppleMetrics.feedBottom)
+    }
+    .frame(maxWidth: .infinity, alignment: .top)
+    .coordinateSpace(name: "feed-content")
+    .modifier(FeedPullOffset(refresh: scroll.refresh))
+  }
 
   /// Cheap hash of inputs that can change an entry's rendered height; hover, selection, read fade
   /// and flight visibility never change card height and reuse cached measurements in O(1).
@@ -101,6 +164,174 @@ struct FeedView: View {
       }
     }
     return hasher.finalize()
+  }
+}
+
+/// Native AppKit `NSScrollView` hosting the feed's `NSHostingView`. Scrolling mutates only
+/// `NSClipView.bounds` in AppKit/Core Animation — never firing SwiftUI `ScrollViewCommitMutation`
+/// or `AG::Graph::propagate_dirty` per frame.
+private struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
+  let content: Content
+  let scroll: FeedScroll
+  let request: Feed.ScrollRequest?
+  let restored: (Feed.ScrollRequest, CGFloat) -> Void
+  let heightBox: FeedHeightBox
+  let isEmpty: Bool
+
+  func makeCoordinator() -> Coordinator { Coordinator(scroll: scroll) }
+
+  func makeNSView(context: Context) -> ContainerScrollView {
+    let scrollView = ContainerScrollView()
+    scrollView.drawsBackground = false
+    scrollView.borderType = .noBorder
+    scrollView.hasVerticalScroller = false
+    scrollView.hasHorizontalScroller = false
+    scrollView.autohidesScrollers = true
+    scrollView.automaticallyAdjustsContentInsets = false
+    scrollView.contentInsets = NSEdgeInsetsZero
+
+    let document = FlippedDocumentView()
+    let hosting = NSHostingView(rootView: content)
+    hosting.sizingOptions = []
+    hosting.wantsLayer = true
+    document.addSubview(hosting)
+    scrollView.documentView = document
+
+    let coordinator = context.coordinator
+    coordinator.scrollView = scrollView
+    coordinator.documentView = document
+    coordinator.hostingView = hosting
+    coordinator.restored = restored
+    scrollView.onLayout = { [weak coordinator] in coordinator?.syncDocumentSize() }
+    heightBox.onChange = { [weak coordinator] _ in coordinator?.syncDocumentSize() }
+    coordinator.heightBox = heightBox
+    coordinator.isEmpty = isEmpty
+    coordinator.connect()
+    coordinator.restore(request)
+    return scrollView
+  }
+
+  func updateNSView(_ scrollView: ContainerScrollView, context: Context) {
+    let coordinator = context.coordinator
+    coordinator.scroll = scroll
+    coordinator.restored = restored
+    coordinator.heightBox = heightBox
+    coordinator.isEmpty = isEmpty
+    heightBox.onChange = { [weak coordinator] _ in coordinator?.syncDocumentSize() }
+    coordinator.hostingView?.rootView = content
+    coordinator.syncDocumentSize()
+    coordinator.restore(request)
+  }
+
+  static func dismantleNSView(_ scrollView: ContainerScrollView, coordinator: Coordinator) {
+    coordinator.disconnect()
+  }
+
+  final class ContainerScrollView: NSScrollView {
+    var onLayout: (() -> Void)?
+    override func layout() {
+      super.layout()
+      onLayout?()
+    }
+  }
+
+  final class FlippedDocumentView: NSView {
+    override var isFlipped: Bool { true }
+  }
+
+  @MainActor final class Coordinator {
+    var scroll: FeedScroll
+    weak var scrollView: ContainerScrollView?
+    weak var documentView: FlippedDocumentView?
+    var hostingView: NSHostingView<Content>?
+    var heightBox: FeedHeightBox?
+    var isEmpty = false
+    var restored: (Feed.ScrollRequest, CGFloat) -> Void = { _, _ in }
+    private var request: Feed.ScrollRequest?
+    private var boundsObserver: NSObjectProtocol?
+    private var wheelMonitor: Any?
+    private var syncingSize = false
+
+    init(scroll: FeedScroll) { self.scroll = scroll }
+
+    func connect() {
+      guard boundsObserver == nil, let view = scrollView, let document = documentView else {
+        return
+      }
+      scroll.scrollView = view
+      scroll.contentProbe = document
+      view.contentView.postsBoundsChangedNotifications = true
+      boundsObserver = NotificationCenter.default.addObserver(
+        forName: NSView.boundsDidChangeNotification, object: view.contentView, queue: nil
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, let view = self.scrollView, let doc = view.documentView else { return }
+          self.scroll.scrolled(
+            offset: view.contentView.bounds.minY, top: view.contentView.contentInsets.top,
+            visible: view.contentView.bounds.height, content: doc.bounds.height)
+        }
+      }
+      wheelMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+        nonisolated(unsafe) let event = event
+        return MainActor.assumeIsolated { self?.scroll.receive(event) == true } ? nil : event
+      }
+      syncDocumentSize()
+    }
+
+    func syncDocumentSize() {
+      if syncingSize {
+        DispatchQueue.main.async { [weak self] in self?.syncDocumentSize() }
+        return
+      }
+      syncingSize = true
+      defer { syncingSize = false }
+      guard let view = scrollView, let doc = documentView, let hosting = hostingView else { return }
+      let viewport = view.contentView.bounds.size
+      guard viewport.width > 0 else { return }
+      let desiredHeight: CGFloat
+      if isEmpty || (heightBox?.value ?? 0) <= 0 {
+        let fit = hosting.fittingSize.height
+        desiredHeight = max(viewport.height, fit.isFinite ? fit : 0)
+      } else {
+        desiredHeight = max(viewport.height, heightBox?.value ?? 0)
+      }
+      let targetSize = CGSize(width: viewport.width, height: desiredHeight)
+      if abs(doc.frame.width - targetSize.width) > 0.5
+        || abs(doc.frame.height - targetSize.height) > 0.5
+      {
+        doc.frame = CGRect(origin: .zero, size: targetSize)
+      }
+      if hosting.frame != doc.bounds {
+        hosting.frame = doc.bounds
+      }
+    }
+
+    func restore(_ next: Feed.ScrollRequest?) {
+      guard request != next else { return }
+      request = next
+      DispatchQueue.main.async { [weak self] in self?.applyScroll() }
+    }
+
+    private func applyScroll() {
+      guard let request, let view = scrollView, let doc = view.documentView else { return }
+      syncDocumentSize()
+      doc.layoutSubtreeIfNeeded()
+      scroll.scroll(to: request.offset)
+      self.request = nil
+      restored(request, scroll.offset)
+    }
+
+    func disconnect() {
+      heightBox?.onChange = nil
+      scroll.refresh.cancel()
+      scroll.moving.reset()
+      if let wheelMonitor { NSEvent.removeMonitor(wheelMonitor) }
+      wheelMonitor = nil
+      if let boundsObserver { NotificationCenter.default.removeObserver(boundsObserver) }
+      boundsObserver = nil
+      if scroll.scrollView === scrollView { scroll.scrollView = nil }
+      if scroll.contentProbe === documentView { scroll.contentProbe = nil }
+    }
   }
 }
 

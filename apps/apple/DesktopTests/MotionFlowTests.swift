@@ -451,6 +451,71 @@ import Testing
     MarkdownTextCache.shared.clear()
     #expect(MarkdownTextCache.shared.height(forKey: "test-long-article:1:w1200") == nil)
   }
+
+  // @wu-test type=behavior | scope=Reader hardware flight completions & liveSurface(for:) | protects=Prevents premature fullscreen unmount and stale CA completion callbacks from closing a newly opened card
+  @Test func readerLiveSurfaceProviderAndFlightCompletionsRespectTokens() async throws {
+    let backend = FakeBackend(ids: ["art-1"])
+    let workspace = Workspace(autoload: false)
+    workspace.connect(backend, initial: try await backend.snapshot())
+    await until { workspace.phase == .ready }
+    let reader = Reader(workspace: workspace)
+    reader.viewport = CGRect(x: 0, y: 0, width: 1200, height: 800)
+    reader.cardFrames["art-1"] = CGRect(x: 40, y: 80, width: 320, height: 220)
+    let live = Reader.Surface(frame: CGRect(x: 200, y: 120, width: 540, height: 520), radius: 14)
+    reader.surfaces["art-1"] = Reader.Surface(
+      frame: CGRect(x: 100, y: 100, width: 400, height: 400), radius: 12)
+    reader.liveSurfaceProviders["art-1"] = { live }
+    #expect(reader.liveSurface(for: "art-1") == live)
+
+    reader.open("art-1")
+    reader.geometryReady("art-1")
+    let openToken = reader.currentToken
+    #expect(reader.travelling)
+
+    // Stale token must not end travelling.
+    reader.flightOpenCompleted(token: openToken - 1)
+    #expect(reader.travelling)
+    reader.flightOpenCompleted(token: openToken)
+    #expect(!reader.travelling)
+
+    // Expanding reads live Core Animation surface and clears resizeSource only on matching token.
+    reader.open("art-1", full: true)
+    #expect(reader.resizeSource == live)
+    reader.geometryReady("art-1")
+    let resizeToken = reader.currentToken
+    reader.flightResizeCompleted(token: resizeToken - 1)
+    #expect(reader.resizeSource == live)
+    reader.flightResizeCompleted(token: resizeToken)
+    #expect(reader.resizeSource == nil)
+
+    // Closing waits for hardware flight completion matching the current token.
+    reader.closeAll()
+    let closeToken = reader.currentToken
+    #expect(reader.presented)
+    #expect(reader.returning)
+    reader.flightCloseCompleted(token: closeToken - 1)
+    #expect(reader.presented)
+    reader.flightCloseCompleted(token: closeToken)
+    #expect(!reader.presented)
+    #expect(!reader.returning)
+  }
+
+  // @wu-test type=behavior | scope=FeedMoving.onChange | protects=Ensures PointerRouter pauses card hover synchronously at scroll start and restores hover once scroll rests
+  @Test func feedMovingNotifiesScrollCallbackForPointerRouter() async throws {
+    let moving = FeedMoving()
+    var states: [Bool] = []
+    moving.onChange = { states.append($0) }
+
+    moving.moved()
+    moving.moved()
+    #expect(states == [true])
+
+    let deadline = ContinuousClock.now + .seconds(1)
+    while moving.active && ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    #expect(states == [true, false])
+  }
 }
 
 private final class FlippedTestView: NSView {

@@ -43,7 +43,31 @@ import SwiftUI
   private(set) var resizeSource: Surface?
   private(set) var resizeShown = false
   @ObservationIgnored var surfaces: [String: Surface] = [:]
+  @ObservationIgnored var liveSurfaceProviders: [String: () -> Surface?] = [:]
   @ObservationIgnored private var waitingForGeometry = false
+
+  /// Reads the live Core Animation presentation surface on demand (zero 120Hz writes during flight).
+  func liveSurface(for id: String) -> Surface? {
+    liveSurfaceProviders[id]?() ?? surfaces[id]
+  }
+
+  /// Current transition token so hardware Core Animation completions cannot affect a newer gesture.
+  var currentToken: Int { token }
+
+  func flightOpenCompleted(token expected: Int) {
+    guard token == expected else { return }
+    travelling = false
+  }
+
+  func flightCloseCompleted(token expected: Int) {
+    guard token == expected else { return }
+    finish()
+  }
+
+  func flightResizeCompleted(token expected: Int) {
+    guard token == expected else { return }
+    resizeSource = nil
+  }
   /// A layer is mounted and will be shown on the next turn; it already counts as open.
   @ObservationIgnored private var showPending = false
 
@@ -161,7 +185,7 @@ import SwiftUI
       guard layers.last?.full != full else { return }
       // Mount the next layout at the currently drawn frame, then reveal its final bounds.
       // The text is laid out once; only the surrounding frame moves.
-      resizeSource = Motion.keyboardDriven ? nil : surfaces[id]
+      resizeSource = Motion.keyboardDriven ? nil : liveSurface(for: id)
       resizeShown = false
       Motion.instantly { layers[layers.count - 1].full = full }
       return
@@ -188,6 +212,7 @@ import SwiftUI
     positions = [:]
     focusOrigins = [:]
     surfaces = [:]
+    liveSurfaceProviders = [:]
   }
 
   // MARK: Closing
@@ -231,13 +256,17 @@ import SwiftUI
       finish()
       return
     }
-    withAnimation(
-      matching ? Motion.card : Motion.close, completionCriteria: .logicallyComplete
-    ) {
-      shown = false
-    } completion: { [weak self] in
-      guard let self, self.token == current else { return }
-      self.finish()
+    if matching, let card = top?.card, liveSurfaceProviders[card] != nil {
+      withAnimation(Motion.card) { shown = false }
+    } else {
+      withAnimation(
+        matching ? Motion.card : Motion.close, completionCriteria: .logicallyComplete
+      ) {
+        shown = false
+      } completion: { [weak self] in
+        guard let self, self.token == current else { return }
+        self.finish()
+      }
     }
   }
 
@@ -304,11 +333,15 @@ import SwiftUI
   func geometryReady(_ id: String) {
     if top?.card == id, resizeSource != nil, !resizeShown {
       let current = token
-      withAnimation(Motion.expanded, completionCriteria: .logicallyComplete) {
+      if liveSurfaceProviders[id] != nil {
         resizeShown = true
-      } completion: { [weak self] in
-        guard let self, self.token == current else { return }
-        self.resizeSource = nil
+      } else {
+        withAnimation(Motion.expanded, completionCriteria: .logicallyComplete) {
+          resizeShown = true
+        } completion: { [weak self] in
+          guard let self, self.token == current else { return }
+          self.resizeSource = nil
+        }
       }
       return
     }
@@ -330,12 +363,19 @@ import SwiftUI
     }
     let current = token
     travelling = true
-    withAnimation(Motion.card, completionCriteria: .logicallyComplete) {
-      shown = value
-      toolsShown = value
-    } completion: { [weak self] in
-      guard let self, self.token == current else { return }
-      self.travelling = false
+    if let card = top?.card, liveSurfaceProviders[card] != nil {
+      withAnimation(Motion.card) {
+        shown = value
+        toolsShown = value
+      }
+    } else {
+      withAnimation(Motion.card, completionCriteria: .logicallyComplete) {
+        shown = value
+        toolsShown = value
+      } completion: { [weak self] in
+        guard let self, self.token == current else { return }
+        self.travelling = false
+      }
     }
     // The surface blends content from the same progress as its geometry.
     contentShown = value
@@ -374,6 +414,7 @@ import SwiftUI
     positions = [:]
     focusOrigins = [:]
     surfaces = [:]
+    liveSurfaceProviders = [:]
     resizeSource = nil
     origin = nil
     releaseHeld()

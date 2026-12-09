@@ -60,6 +60,7 @@ struct MasonryLayout: Layout {
   let geometry: ColumnGeometry
   var origin: CGPoint = .zero
   var onFrames: (@MainActor ([String: CGRect]) -> Void)? = nil
+  var onHeight: (@MainActor (CGFloat) -> Void)? = nil
 
   struct Cache {
     struct Measured {
@@ -69,6 +70,7 @@ struct MasonryLayout: Layout {
 
     var frames: [CGRect] = []
     var height: CGFloat = 0
+    var reportedHeight: CGFloat = -1
     var geometry: ColumnGeometry?
     var reportedOrigin: CGPoint?
     var minimums: [String: CGFloat] = [:]
@@ -111,6 +113,11 @@ struct MasonryLayout: Layout {
       cache.geometry = nil
       return
     }
+    if cache.reportedHeight != cache.height, let onHeight {
+      let height = cache.height
+      cache.reportedHeight = height
+      MainActor.assumeIsolated { onHeight(height) }
+    }
     for (index, subview) in subviews.enumerated() {
       let prev = cache.lastKeys[index]
       if prev.id != subview[FeedItemID.self]
@@ -140,6 +147,11 @@ struct MasonryLayout: Layout {
     if needsMeasure || cache.reportedOrigin != origin, let onFrames {
       var mapped: [String: CGRect] = [:]
       mapped.reserveCapacity(subviews.count)
+      if cache.reportedHeight != cache.height, let onHeight {
+        let height = cache.height
+        cache.reportedHeight = height
+        MainActor.assumeIsolated { onHeight(height) }
+      }
       for (index, subview) in subviews.enumerated() {
         if let cardID = subview[FeedCardID.self] {
           mapped[cardID] = cache.frames[index].offsetBy(dx: origin.x, dy: origin.y)
@@ -147,6 +159,11 @@ struct MasonryLayout: Layout {
       }
       cache.reportedOrigin = origin
       MainActor.assumeIsolated { onFrames(mapped) }
+    }
+    if cache.reportedHeight != cache.height, let onHeight {
+      let height = cache.height
+      cache.reportedHeight = height
+      MainActor.assumeIsolated { onHeight(height) }
     }
     for (index, subview) in subviews.enumerated() {
       let frame = cache.frames[index]
