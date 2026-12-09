@@ -282,6 +282,7 @@ struct CardGeometryDestination: ViewModifier {
     CardFlightHost(
       id: id,
       mode: mode,
+      interactive: reader.shown,
       target: target,
       sourceSize: source?.size ?? target.size,
       colorScheme: colorScheme,
@@ -384,6 +385,7 @@ private enum CardFlightMode: Equatable {
 private struct CardFlightHost<Content: View>: NSViewRepresentable {
   let id: String
   let mode: CardFlightMode
+  let interactive: Bool
   let target: CGRect
   let sourceSize: CGSize
   let colorScheme: ColorScheme
@@ -395,6 +397,7 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
 
   func makeNSView(context: Context) -> HostView {
     let host = HostView()
+    host.interactive = interactive
     let contentHosting = NSHostingView(rootView: content)
     contentHosting.sizingOptions = []
     contentHosting.wantsLayer = true
@@ -408,6 +411,7 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
   }
 
   func updateNSView(_ host: HostView, context: Context) {
+    host.interactive = interactive
     let coordinator = context.coordinator
     coordinator.contentHosting?.rootView = content
     coordinator.apply(
@@ -424,6 +428,9 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
 
   final class HostView: NSView {
     override var isFlipped: Bool { true }
+    /// Mirrors `reader.shown` directly at AppKit hit-test level so clicks reach the feed
+    /// immediately the moment a close begins, never blocked by the returning NSView.
+    var interactive = true
     let shadowLayer = CALayer()
     let clipView = FlippedView()
     var contentView: NSView?
@@ -472,8 +479,9 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
       }
     }
 
-    /// Pass clicks outside the sheet surface through to `ReaderBackdrop` so clicking the dim closes.
+    /// Pass clicks outside the sheet surface — or anywhere once closing starts — straight through.
     override func hitTest(_ point: NSPoint) -> NSView? {
+      guard interactive else { return nil }
       let local = convert(point, from: superview)
       guard clipView.frame.contains(local) else { return nil }
       return super.hitTest(point)
@@ -566,18 +574,16 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
         let source, let target, let sourceRadius, let targetRadius, let sourceFaded, let full):
         host.alphaValue = 1
         let expectedToken = reader?.currentToken ?? 0
-        let pres = host.currentPresentationSurface()
-        let startFrame = host.clipView.frame.width > 1 ? pres.frame : source
-        let startRadius = host.clipView.frame.width > 1 ? pres.radius : sourceRadius
+        let wasInFlight = !(host.clipView.layer?.animationKeys()?.isEmpty ?? true)
         let fromShadow = shadowSpec(kind: .card, visible: !sourceFaded, scheme: colorScheme)
         let toShadow = shadowSpec(kind: .sheet, visible: !full, scheme: colorScheme)
         let fromFill = sourceFaded ? readBG : cardBG
         animateGeometry(
           host: host,
-          fromFrame: startFrame, toFrame: target,
-          fromRadius: startRadius, toRadius: targetRadius,
-          fromFill: fromFill, toFill: cardBG,
-          fromShadow: fromShadow, toShadow: toShadow,
+          initialFrame: source, toFrame: target,
+          initialRadius: sourceRadius, toRadius: targetRadius,
+          initialFill: fromFill, toFill: cardBG,
+          initialShadow: fromShadow, toShadow: toShadow,
           mass: AppleMetrics.cardSpringMass, stiffness: AppleMetrics.cardSpringStiffness,
           damping: AppleMetrics.cardSpringDamping,
           onComplete: { [weak reader] in
@@ -586,7 +592,7 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
 
         let now = CACurrentMediaTime()
         if let contentLayer = host.contentView?.layer {
-          let fromOpacity = contentLayer.presentation()?.opacity ?? 0
+          let fromOpacity = contentLayer.presentation()?.opacity ?? contentLayer.opacity
           CATransaction.begin()
           CATransaction.setDisableActions(true)
           contentLayer.opacity = 1
@@ -600,7 +606,7 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
         }
         if let faceView = host.faceView, let faceLayer = faceView.layer {
           faceView.isHidden = false
-          let fromOpacity = faceLayer.presentation()?.opacity ?? 1
+          let fromOpacity = faceLayer.presentation()?.opacity ?? faceLayer.opacity
           CATransaction.begin()
           CATransaction.setDisableActions(true)
           faceLayer.opacity = 0
@@ -608,30 +614,31 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
           let fade = CABasicAnimation(keyPath: "opacity")
           fade.fromValue = fromOpacity
           fade.toValue = Float(0)
-          fade.beginTime = now + 0.03
+          if !wasInFlight {
+            fade.beginTime = now + 0.03
+            fade.fillMode = .backwards
+          }
           fade.duration = 0.16
-          fade.fillMode = .backwards
           fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
           faceLayer.add(fade, forKey: "flightFaceOpacity")
         }
         reader?.surfaces[id] = Reader.Surface(frame: target, radius: targetRadius)
 
       case .closeMatched(
-        let source, _, let sourceRadius, _, let sourceFaded, let fromFullscreen):
+        let source, let target, let sourceRadius, let targetRadius, let sourceFaded,
+        let fromFullscreen):
         host.alphaValue = 1
         let expectedToken = reader?.currentToken ?? 0
-        let pres = host.currentPresentationSurface()
-        let startFrame = pres.frame
-        let startRadius = pres.radius
+        let wasInFlight = !(host.clipView.layer?.animationKeys()?.isEmpty ?? true)
         let fromShadow = shadowSpec(kind: .sheet, visible: !fromFullscreen, scheme: colorScheme)
         let toShadow = shadowSpec(kind: .card, visible: !sourceFaded, scheme: colorScheme)
         let toFill = sourceFaded ? readBG : cardBG
         animateGeometry(
           host: host,
-          fromFrame: startFrame, toFrame: source,
-          fromRadius: startRadius, toRadius: sourceRadius,
-          fromFill: cardBG, toFill: toFill,
-          fromShadow: fromShadow, toShadow: toShadow,
+          initialFrame: target, toFrame: source,
+          initialRadius: targetRadius, toRadius: sourceRadius,
+          initialFill: cardBG, toFill: toFill,
+          initialShadow: fromShadow, toShadow: toShadow,
           mass: AppleMetrics.cardSpringMass, stiffness: AppleMetrics.cardSpringStiffness,
           damping: AppleMetrics.cardSpringDamping,
           onComplete: { [weak reader] in
@@ -640,7 +647,7 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
 
         let now = CACurrentMediaTime()
         if let contentLayer = host.contentView?.layer {
-          let fromOpacity = contentLayer.presentation()?.opacity ?? 1
+          let fromOpacity = contentLayer.presentation()?.opacity ?? contentLayer.opacity
           CATransaction.begin()
           CATransaction.setDisableActions(true)
           contentLayer.opacity = 0
@@ -648,15 +655,17 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
           let fade = CABasicAnimation(keyPath: "opacity")
           fade.fromValue = fromOpacity
           fade.toValue = Float(0)
-          fade.beginTime = fromFullscreen ? now : now + 0.07
+          if !wasInFlight && !fromFullscreen {
+            fade.beginTime = now + 0.07
+            fade.fillMode = .backwards
+          }
           fade.duration = fromFullscreen ? 0.11 : 0.14
-          fade.fillMode = .backwards
           fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
           contentLayer.add(fade, forKey: "flightContentOpacity")
         }
         if let faceView = host.faceView, let faceLayer = faceView.layer {
           faceView.isHidden = false
-          let fromOpacity = faceLayer.presentation()?.opacity ?? 0
+          let fromOpacity = faceLayer.presentation()?.opacity ?? faceLayer.opacity
           CATransaction.begin()
           CATransaction.setDisableActions(true)
           faceLayer.opacity = 1
@@ -664,9 +673,11 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
           let fade = CABasicAnimation(keyPath: "opacity")
           fade.fromValue = fromOpacity
           fade.toValue = Float(1)
-          fade.beginTime = now + 0.04
+          if !wasInFlight {
+            fade.beginTime = now + 0.04
+            fade.fillMode = .backwards
+          }
           fade.duration = 0.15
-          fade.fillMode = .backwards
           fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
           faceLayer.add(fade, forKey: "flightFaceOpacity")
         }
@@ -674,17 +685,20 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
 
       case .resizePrepare(let frame, let target, let radius, let shiftX):
         host.alphaValue = 1
-        setStaticGeometry(
-          host: host, frame: frame, radius: radius, fill: cardBG,
-          shadow: shadowSpec(kind: .sheet, visible: radius > 0, scheme: colorScheme))
-        if let contentView = host.contentView {
-          CATransaction.begin()
-          CATransaction.setDisableActions(true)
-          contentView.frame = CGRect(
-            x: (target.minX - frame.minX) + shiftX, y: target.minY - frame.minY,
-            width: target.width, height: target.height)
-          contentView.layer?.opacity = 1
-          CATransaction.commit()
+        let alreadyAnimating = !(host.clipView.layer?.animationKeys()?.isEmpty ?? true)
+        if !alreadyAnimating {
+          setStaticGeometry(
+            host: host, frame: frame, radius: radius, fill: cardBG,
+            shadow: shadowSpec(kind: .sheet, visible: radius > 0, scheme: colorScheme))
+          if let contentView = host.contentView {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            contentView.frame = CGRect(
+              x: (target.minX - frame.minX) + shiftX, y: target.minY - frame.minY,
+              width: target.width, height: target.height)
+            contentView.layer?.opacity = 1
+            CATransaction.commit()
+          }
         }
 
       case .resizeTo(
@@ -698,30 +712,46 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
         let toShadow = shadowSpec(kind: .sheet, visible: !full, scheme: colorScheme)
         animateGeometry(
           host: host,
-          fromFrame: startFrame, toFrame: target,
-          fromRadius: startRadius, toRadius: targetRadius,
-          fromFill: cardBG, toFill: cardBG,
-          fromShadow: fromShadow, toShadow: toShadow,
+          initialFrame: source, toFrame: target,
+          initialRadius: sourceRadius, toRadius: targetRadius,
+          initialFill: cardBG, toFill: cardBG,
+          initialShadow: fromShadow, toShadow: toShadow,
           mass: AppleMetrics.expandedSpringMass, stiffness: AppleMetrics.expandedSpringStiffness,
           damping: AppleMetrics.expandedSpringDamping,
           onComplete: { [weak reader] in
             reader?.flightResizeCompleted(token: expectedToken)
           })
         if let contentView = host.contentView, let contentLayer = contentView.layer {
-          let startPos = CGPoint(
-            x: (target.minX - startFrame.minX) + shiftX + target.width / 2,
-            y: (target.minY - startFrame.minY) + target.height / 2)
+          let hasRunningPos = !(contentLayer.animationKeys()?.isEmpty ?? true)
+          let startPos: CGPoint =
+            hasRunningPos
+            ? (contentLayer.presentation()?.position ?? contentLayer.position)
+            : CGPoint(
+              x: (target.minX - startFrame.minX) + shiftX + target.width / 2,
+              y: (target.minY - startFrame.minY) + target.height / 2)
           let endPos = CGPoint(x: target.width / 2, y: target.height / 2)
           CATransaction.begin()
           CATransaction.setDisableActions(true)
           contentView.frame = CGRect(origin: .zero, size: target.size)
           contentLayer.opacity = 1
           CATransaction.commit()
-          let move = makeSpring(
-            keyPath: "position", from: NSValue(point: startPos), to: NSValue(point: endPos),
-            mass: AppleMetrics.expandedSpringMass, stiffness: AppleMetrics.expandedSpringStiffness,
-            damping: AppleMetrics.expandedSpringDamping)
-          contentLayer.add(move, forKey: "flightContentPosition")
+          if hasRunningPos {
+            let delta = CGPoint(x: startPos.x - endPos.x, y: startPos.y - endPos.y)
+            contentLayer.add(
+              makeAdditiveSpring(
+                keyPath: "position", delta: NSValue(point: delta), zero: NSValue(point: .zero),
+                mass: AppleMetrics.expandedSpringMass,
+                stiffness: AppleMetrics.expandedSpringStiffness,
+                damping: AppleMetrics.expandedSpringDamping),
+              forKey: nil)
+          } else {
+            let move = makeSpring(
+              keyPath: "position", from: NSValue(point: startPos), to: NSValue(point: endPos),
+              mass: AppleMetrics.expandedSpringMass,
+              stiffness: AppleMetrics.expandedSpringStiffness,
+              damping: AppleMetrics.expandedSpringDamping)
+            contentLayer.add(move, forKey: "flightContentPosition")
+          }
         }
         reader?.surfaces[id] = Reader.Surface(frame: target, radius: targetRadius)
 
@@ -777,26 +807,70 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
       CATransaction.commit()
     }
 
+    /// Uses additive Core Animation springs (`isAdditive = true`, `forKey: nil`) so reversing
+    /// mid-flight preserves live momentum instead of snapping velocity to zero, and reads current
+    /// shadow/fill presentation values instead of jumping from target presets.
     private func animateGeometry(
       host: HostView,
-      fromFrame: CGRect, toFrame: CGRect,
-      fromRadius: CGFloat, toRadius: CGFloat,
-      fromFill: CGColor, toFill: CGColor,
-      fromShadow: ShadowSpec, toShadow: ShadowSpec,
+      initialFrame: CGRect, toFrame: CGRect,
+      initialRadius: CGFloat, toRadius: CGFloat,
+      initialFill: CGColor, toFill: CGColor,
+      initialShadow: ShadowSpec, toShadow: ShadowSpec,
       mass: Double, stiffness: Double, damping: Double,
       onComplete: (@MainActor () -> Void)? = nil
     ) {
-      let fromBounds = CGRect(origin: .zero, size: fromFrame.size)
-      let toBounds = CGRect(origin: .zero, size: toFrame.size)
-      let fromPos = CGPoint(x: fromFrame.midX, y: fromFrame.midY)
-      let toPos = CGPoint(x: toFrame.midX, y: toFrame.midY)
-      let showShadow = fromShadow.opacity > 0.001 || toShadow.opacity > 0.001
+      let clipLayer = host.clipView.layer
+      let hasModelFrame = host.clipView.frame.width > 1
+      let oldModelFrame = hasModelFrame ? host.clipView.frame : initialFrame
+      let oldModelRadius =
+        hasModelFrame ? (clipLayer?.cornerRadius ?? initialRadius) : initialRadius
+      let liveFill = clipLayer?.presentation()?.backgroundColor ?? initialFill
+
+      let shadowWasHidden = host.shadowLayer.isHidden || host.shadowLayer.frame.width <= 1
+      let liveShadow = host.shadowLayer.presentation()
+      let fromShadowOpacity: Float =
+        shadowWasHidden
+        ? initialShadow.opacity : (liveShadow?.shadowOpacity ?? host.shadowLayer.shadowOpacity)
+      let fromShadowRadius: CGFloat =
+        shadowWasHidden
+        ? initialShadow.radius : (liveShadow?.shadowRadius ?? host.shadowLayer.shadowRadius)
+      let fromShadowOffset: CGSize =
+        shadowWasHidden
+        ? CGSize(width: 0, height: -initialShadow.offsetY)
+        : (liveShadow?.shadowOffset ?? host.shadowLayer.shadowOffset)
+      let toShadowOffset = CGSize(width: 0, height: -toShadow.offsetY)
+      let showShadow = fromShadowOpacity > 0.001 || toShadow.opacity > 0.001
+
+      let deltaSize = CGSize(
+        width: oldModelFrame.width - toFrame.width,
+        height: oldModelFrame.height - toFrame.height)
+      let deltaPos = CGPoint(
+        x: oldModelFrame.midX - toFrame.midX,
+        y: oldModelFrame.midY - toFrame.midY)
+      let deltaRadius = oldModelRadius - toRadius
+
+      // For shadow layer: if it was hidden, align its delta to the clip layer's current drawn frame.
+      let shadowOldFrame =
+        shadowWasHidden
+        ? (clipLayer?.presentation()?.frame ?? oldModelFrame) : host.shadowLayer.frame
+      let shadowOldRadius =
+        shadowWasHidden
+        ? (clipLayer?.presentation()?.cornerRadius ?? oldModelRadius)
+        : host.shadowLayer.cornerRadius
+      let shadowDeltaSize = CGSize(
+        width: shadowOldFrame.width - toFrame.width,
+        height: shadowOldFrame.height - toFrame.height)
+      let shadowDeltaPos = CGPoint(
+        x: shadowOldFrame.midX - toFrame.midX,
+        y: shadowOldFrame.midY - toFrame.midY)
+      let shadowDeltaRadius = shadowOldRadius - toRadius
 
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       host.clipView.frame = toFrame
-      host.clipView.layer?.cornerRadius = toRadius
-      host.clipView.layer?.backgroundColor = toFill
+      clipLayer?.cornerRadius = toRadius
+      clipLayer?.backgroundColor = toFill
+      if shadowWasHidden { host.shadowLayer.removeAllAnimations() }
       host.shadowLayer.frame = toFrame
       host.shadowLayer.cornerRadius = toRadius
       host.shadowLayer.backgroundColor = toFill
@@ -804,7 +878,7 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
       host.shadowLayer.shadowColor = NSColor.black.cgColor
       host.shadowLayer.shadowOpacity = toShadow.opacity
       host.shadowLayer.shadowRadius = toShadow.radius
-      host.shadowLayer.shadowOffset = CGSize(width: 0, height: -toShadow.offsetY)
+      host.shadowLayer.shadowOffset = toShadowOffset
       CATransaction.commit()
 
       CATransaction.begin()
@@ -813,61 +887,84 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
           MainActor.assumeIsolated { onComplete() }
         }
       }
-      let addFrameSprings: (CALayer) -> Void = { layer in
-        layer.add(
-          self.makeSpring(
-            keyPath: "bounds", from: NSValue(rect: fromBounds), to: NSValue(rect: toBounds),
+      if let clipLayer {
+        clipLayer.add(
+          makeAdditiveSpring(
+            keyPath: "bounds.size", delta: NSValue(size: deltaSize), zero: NSValue(size: .zero),
             mass: mass, stiffness: stiffness, damping: damping),
-          forKey: "flightBounds")
-        layer.add(
-          self.makeSpring(
-            keyPath: "position", from: NSValue(point: fromPos), to: NSValue(point: toPos),
+          forKey: nil)
+        clipLayer.add(
+          makeAdditiveSpring(
+            keyPath: "position", delta: NSValue(point: deltaPos), zero: NSValue(point: .zero),
             mass: mass, stiffness: stiffness, damping: damping),
-          forKey: "flightPosition")
-        layer.add(
-          self.makeSpring(
-            keyPath: "cornerRadius", from: fromRadius, to: toRadius,
+          forKey: nil)
+        clipLayer.add(
+          makeAdditiveSpring(
+            keyPath: "cornerRadius", delta: deltaRadius, zero: CGFloat(0),
             mass: mass, stiffness: stiffness, damping: damping),
-          forKey: "flightRadius")
-      }
-      if let clipLayer = host.clipView.layer {
-        addFrameSprings(clipLayer)
-        if fromFill != toFill {
+          forKey: nil)
+        if liveFill != toFill {
           clipLayer.add(
             makeSpring(
-              keyPath: "backgroundColor", from: fromFill, to: toFill,
+              keyPath: "backgroundColor", from: liveFill, to: toFill,
               mass: mass, stiffness: stiffness, damping: damping),
             forKey: "flightFill")
         }
       }
       if showShadow {
-        addFrameSprings(host.shadowLayer)
+        host.shadowLayer.add(
+          makeAdditiveSpring(
+            keyPath: "bounds.size", delta: NSValue(size: shadowDeltaSize),
+            zero: NSValue(size: .zero),
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: nil)
+        host.shadowLayer.add(
+          makeAdditiveSpring(
+            keyPath: "position", delta: NSValue(point: shadowDeltaPos),
+            zero: NSValue(point: .zero),
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: nil)
+        host.shadowLayer.add(
+          makeAdditiveSpring(
+            keyPath: "cornerRadius", delta: shadowDeltaRadius, zero: CGFloat(0),
+            mass: mass, stiffness: stiffness, damping: damping),
+          forKey: nil)
         host.shadowLayer.add(
           makeSpring(
-            keyPath: "shadowOpacity", from: fromShadow.opacity, to: toShadow.opacity,
+            keyPath: "shadowOpacity", from: fromShadowOpacity, to: toShadow.opacity,
             mass: mass, stiffness: stiffness, damping: damping),
           forKey: "flightShadowOpacity")
         host.shadowLayer.add(
           makeSpring(
-            keyPath: "shadowRadius", from: fromShadow.radius, to: toShadow.radius,
+            keyPath: "shadowRadius", from: fromShadowRadius, to: toShadow.radius,
             mass: mass, stiffness: stiffness, damping: damping),
           forKey: "flightShadowRadius")
         host.shadowLayer.add(
           makeSpring(
             keyPath: "shadowOffset",
-            from: NSValue(size: CGSize(width: 0, height: -fromShadow.offsetY)),
-            to: NSValue(size: CGSize(width: 0, height: -toShadow.offsetY)),
+            from: NSValue(size: fromShadowOffset),
+            to: NSValue(size: toShadowOffset),
             mass: mass, stiffness: stiffness, damping: damping),
           forKey: "flightShadowOffset")
-        if fromFill != toFill {
+        if liveFill != toFill {
           host.shadowLayer.add(
             makeSpring(
-              keyPath: "backgroundColor", from: fromFill, to: toFill,
+              keyPath: "backgroundColor", from: liveFill, to: toFill,
               mass: mass, stiffness: stiffness, damping: damping),
             forKey: "flightFill")
         }
       }
       CATransaction.commit()
+    }
+
+    private func makeAdditiveSpring(
+      keyPath: String, delta: Any, zero: Any, mass: Double, stiffness: Double, damping: Double
+    ) -> CASpringAnimation {
+      let anim = makeSpring(
+        keyPath: keyPath, from: delta, to: zero,
+        mass: mass, stiffness: stiffness, damping: damping)
+      anim.isAdditive = true
+      return anim
     }
 
     private func makeSpring(

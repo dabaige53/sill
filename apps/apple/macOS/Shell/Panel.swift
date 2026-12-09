@@ -12,20 +12,30 @@ import SwiftUI
   }
 
   private(set) var kind: Kind?
-  /// Bumped on every open, so the same kind opened again starts fresh.
+  /// Bumped on every fresh open, so the same kind opened again starts fresh. Reopening the same
+  /// kind while its exit transition is still running reuses the mounted sheet instead of stacking.
   private(set) var generation = 0
+  @ObservationIgnored private var lastClosed: (kind: Kind, at: Double)?
   /// Where focus goes back when the panel closes.
   @ObservationIgnored var onClosed: ((Kind) -> Void)?
 
   func open(_ next: Kind) {
     let trace = next == .settings ? PerformanceTrace.shared.begin(.openSettings) : nil
     defer { PerformanceTrace.shared.end(trace) }
-    generation += 1
+    let interruptingSameExit =
+      kind == nil
+      && lastClosed.map {
+        $0.kind == next
+          && ProcessInfo.processInfo.systemUptime - $0.at < AppleMetrics.motionDetailClose
+      } == true
+    lastClosed = nil
+    if !interruptingSameExit { generation += 1 }
     withAnimation(Motion.keyboardDriven ? nil : Motion.open) { kind = next }
   }
 
   func close() {
     guard let kind else { return }
+    lastClosed = (kind, ProcessInfo.processInfo.systemUptime)
     withAnimation(Motion.keyboardDriven ? nil : Motion.close) { self.kind = nil }
     onClosed?(kind)
   }
@@ -57,6 +67,7 @@ struct PanelOverlay: View {
           }
       }
     }
+    .allowsHitTesting(panels.kind != nil)
     .ignoresSafeArea()
   }
 

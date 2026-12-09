@@ -38,6 +38,7 @@ struct CardMenuLayer: View {
         .scaleEffect(open ? 1 : AppleMetrics.motionMenuScale, anchor: place.anchor)
         .offset(y: open ? 0 : (place.up ? AppleMetrics.motionMenuY : -AppleMetrics.motionMenuY))
         .opacity(open ? 1 : 0)
+        .allowsHitTesting(open)
         .animation(open ? Motion.menuOpen : Motion.menuClose, value: open)
         .offset(x: place.origin.x, y: place.origin.y)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

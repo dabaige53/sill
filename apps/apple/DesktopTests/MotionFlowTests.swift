@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Sill
@@ -515,6 +516,74 @@ import Testing
       try await Task.sleep(for: .milliseconds(25))
     }
     #expect(states == [true, false])
+  }
+
+  // @wu-test type=behavior | scope=ScopeMenuState.toggle() mid-close interruption | protects=Ensures clicking the scope toggle while the menu is fading out reopens immediately instead of swallowing the click
+  @Test func scopeMenuToggleDuringCloseReopensImmediately() async throws {
+    let backend = FakeBackend(ids: ["art-1"])
+    let workspace = Workspace(autoload: false)
+    workspace.connect(backend, initial: try await backend.snapshot())
+    await until { workspace.phase == .ready }
+    let feed = Feed(workspace: workspace)
+    let menu = ScopeMenuState()
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+      styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = NSHostingView(rootView: ScopeMenu(menu: menu).environment(feed))
+    window.layoutIfNeeded()
+
+    menu.present()
+    await until { menu.shown }
+    window.layoutIfNeeded()
+
+    menu.close()
+    // Even if headless Core Animation finishes immediately or stays mid-fade, toggling right
+    // after close must always leave the menu open and not closing.
+    menu.toggle()
+    await until { menu.shown }
+    #expect(menu.open)
+    #expect(!menu.closing)
+    #expect(menu.shown)
+  }
+
+  // @wu-test type=behavior | scope=Panels.open(_:) mid-exit interruption | protects=Reuses sheet identity when reopening the same panel during its exit fade while still bumping generation for different panels
+  @Test func panelsReopeningSameKindDuringExitReusesGeneration() {
+    let panels = Panels()
+    panels.open(.settings)
+    let first = panels.generation
+    panels.close()
+    #expect(panels.kind == nil)
+
+    panels.open(.settings)
+    #expect(panels.kind == .settings)
+    #expect(panels.generation == first)
+
+    panels.close()
+    panels.open(.archive)
+    #expect(panels.kind == .archive)
+    #expect(panels.generation == first + 1)
+  }
+
+  // @wu-test type=behavior | scope=CardMenu.close() token guard | protects=Prevents a stale close timer from tearing down a rapidly reopened card menu
+  @Test func cardMenuRapidCloseReopenIgnoresStaleCloseTimer() async throws {
+    let backend = FakeBackend(ids: ["art-1"])
+    let workspace = Workspace(autoload: false)
+    workspace.connect(backend, initial: try await backend.snapshot())
+    await until { workspace.phase == .ready }
+    let menu = CardMenu(workspace: workspace)
+    let state = workspace.state("art-1")
+
+    menu.toggle("art-1", at: CGPoint(x: 100, y: 100))
+    #expect(state.menuOpen)
+    menu.close()
+    try await Task.sleep(for: .milliseconds(50))
+    menu.toggle("art-1", at: CGPoint(x: 100, y: 100))
+    try await Task.sleep(for: .milliseconds(130))
+    #expect(state.menuOpen, "stale timer from the first close must not tear down the reopened menu")
+
+    menu.close()
+    await until { !state.menuOpen }
+    #expect(!state.menuOpen)
   }
 }
 

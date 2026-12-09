@@ -11,17 +11,21 @@ import SwiftUI
   var anchor: CGFloat = 0
   @ObservationIgnored private var token = 0
 
-  func toggle() { open ? close() : present() }
+  func toggle() { (open && !closing) ? close() : present() }
 
   func present() {
     PerformanceTrace.shared.event(.menuOpened)
     token += 1
     let current = token
+    let alreadyMounted = open
     open = true
     closing = false
     highlighted = nil
     if Motion.keyboardDriven {
       Motion.instantly { shown = true }
+    } else if alreadyMounted {
+      // Interrupting a close: reverse immediately from the current drawn scale and opacity.
+      withAnimation(Motion.menuOpen) { shown = true }
     } else {
       Task { @MainActor [weak self] in
         guard let self, self.open, self.token == current else { return }
@@ -32,7 +36,7 @@ import SwiftUI
 
   /// Fades out from where it is drawn; an older close never hides a newer menu.
   func close() {
-    guard open else { return }
+    guard open, !closing else { return }
     PerformanceTrace.shared.event(.menuClosed)
     token += 1
     let current = token
@@ -40,6 +44,7 @@ import SwiftUI
     if Motion.keyboardDriven {
       Motion.instantly { shown = false }
       open = false
+      closing = false
       return
     }
     withAnimation(Motion.menuClose, completionCriteria: .logicallyComplete) {
@@ -47,6 +52,7 @@ import SwiftUI
     } completion: { [weak self] in
       guard let self, self.token == current else { return }
       self.open = false
+      self.closing = false
     }
   }
 

@@ -447,7 +447,7 @@ private struct DesktopBackdropGate: ViewModifier {
 private struct ScopeMenuDismissBackdrop: View {
   @Environment(Shell.self) private var shell
   var body: some View {
-    if shell.menu.open {
+    if shell.menu.open && !shell.menu.closing {
       Color.clear.contentShape(Rectangle())
         .onTapGesture { shell.menu.close() }
         .padding(.top, (AppleMetrics.topBarInset / 2) + AppleMetrics.space64)

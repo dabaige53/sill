@@ -15,6 +15,7 @@ import SwiftUI
   @ObservationIgnored var frame: CGRect = .null
   @ObservationIgnored private unowned let workspace: Workspace
   @ObservationIgnored private var closed: (id: String, at: Date)?
+  @ObservationIgnored private var token = 0
   @ObservationIgnored private var monitor: Any?
 
   init(workspace: Workspace) { self.workspace = workspace }
@@ -33,6 +34,7 @@ import SwiftUI
       }
     }
     close()
+    token += 1
     self.point = point
     self.id = id
     frame = .null
@@ -41,9 +43,11 @@ import SwiftUI
   }
 
   /// The menu draws its own leave motion (140ms) while `id` is already nil, then the card lets
-  /// it go.
+  /// it go. A token guards against an older close timer tearing down a reopened menu.
   func close() {
     guard let id else { return }
+    token += 1
+    let current = token
     self.id = nil
     closed = (id, Date())
     if let monitor { NSEvent.removeMonitor(monitor) }
@@ -51,7 +55,7 @@ import SwiftUI
     let state = workspace.state(id)
     Task { [weak self] in
       try? await Task.sleep(for: .seconds(AppleMetrics.motionMenuClose))
-      guard self?.id != id else { return }
+      guard let self, self.token == current, self.id != id else { return }
       Motion.instantly { state.menuOpen = false }
     }
   }
