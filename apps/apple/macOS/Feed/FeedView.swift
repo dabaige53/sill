@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SillKit
 import SwiftUI
 
@@ -209,8 +210,12 @@ struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
 
   static func makeScrollView() -> ContainerScrollView {
     let scrollView = ContainerScrollView()
+    let clipView = FeedClipView()
+    clipView.drawsBackground = false
+    clipView.wantsLayer = true
+    clipView.onProgrammaticScroll = { [weak scrollView] in scrollView?.stopAnimations() }
+    scrollView.contentView = clipView
     scrollView.wantsLayer = true
-    scrollView.contentView.wantsLayer = true
     scrollView.drawsBackground = false
     scrollView.borderType = .noBorder
     // Keep AppKit's vertical scroller infrastructure and elasticity enabled so trackpad/mouse
@@ -246,12 +251,231 @@ struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
     coordinator.disconnect()
   }
 
+  /// Keeps the top edge clamped at `y >= 0` so `FeedRefresh` is the sole top-pull controller
+  /// (never stacking AppKit elastic overscroll on top of pull-to-refresh).
+  final class FeedClipView: NSClipView {
+    var onProgrammaticScroll: (() -> Void)?
+
+    override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+      var rect = super.constrainBoundsRect(proposedBounds)
+      if rect.origin.y < 0 { rect.origin.y = 0 }
+      return rect
+    }
+
+    override func setBoundsOrigin(_ newOrigin: NSPoint) {
+      super.setBoundsOrigin(NSPoint(x: newOrigin.x, y: max(0, newOrigin.y)))
+    }
+
+    override func scroll(to newOrigin: NSPoint) {
+      onProgrammaticScroll?()
+      super.scroll(to: NSPoint(x: newOrigin.x, y: max(0, newOrigin.y)))
+    }
+  }
+
   final class ContainerScrollView: NSScrollView {
     var onLayout: (() -> Void)?
+    private var lastTrackTime: TimeInterval?
+    private var lastMomentumTime: TimeInterval?
+    private var momentumStartTime: TimeInterval?
+    private var bottomOvershootRaw: CGFloat = 0
+    private var discreteVelocity: CGFloat = 0
+    private var reboundPosition: CGFloat = 0
+    private var reboundVelocity: CGFloat = 0
+    private var rebounding = false
+    private var displayLink: CADisplayLink?
+    private var lastLinkTimestamp: CFTimeInterval = 0
+
     override func layout() {
       if scrollerStyle != .overlay { scrollerStyle = .overlay }
       super.layout()
       onLayout?()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+      if newWindow == nil { stopAnimations() }
+      super.viewWillMove(toWindow: newWindow)
+    }
+
+    func stopAnimations() {
+      displayLink?.invalidate()
+      displayLink = nil
+      lastLinkTimestamp = 0
+      discreteVelocity = 0
+      rebounding = false
+      reboundPosition = 0
+      reboundVelocity = 0
+      bottomOvershootRaw = 0
+      lastTrackTime = nil
+      lastMomentumTime = nil
+      momentumStartTime = nil
+    }
+
+    private var maxVerticalOffset: CGFloat {
+      guard let doc = documentView else { return 0 }
+      return max(0, doc.bounds.height - contentView.bounds.height)
+    }
+
+    private func applyOffset(_ y: CGFloat) {
+      contentView.setBoundsOrigin(NSPoint(x: 0, y: max(0, y)))
+      reflectScrolledClipView(contentView)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+      let dx = event.scrollingDeltaX
+      let dy = event.scrollingDeltaY
+      let isHorizontal = abs(dx) > abs(dy) && event.momentumPhase.isEmpty
+      if isHorizontal {
+        super.scrollWheel(with: event)
+        return
+      }
+
+      let now = event.timestamp
+      let maxY = maxVerticalOffset
+
+      // Discrete mouse wheel: feed bounded velocity into a 120Hz exponential-decay glide.
+      if !event.hasPreciseScrollingDeltas && event.phase.isEmpty && event.momentumPhase.isEmpty {
+        guard dy != 0 else { return }
+        rebounding = false
+        bottomOvershootRaw = 0
+        discreteVelocity = FeedScrollPacing.discreteVelocity(
+          current: discreteVelocity, deltaY: dy, lineHeight: AppleMetrics.wheelLineHeight)
+        ensureDisplayLink()
+        return
+      }
+
+      // Two fingers touching the trackpad immediately brake any running glide or rebound.
+      if event.phase.contains(.mayBegin) || event.phase.contains(.began) {
+        let liveOvershoot = max(0, contentView.bounds.minY - maxY)
+        stopAnimations()
+        if liveOvershoot > 0 {
+          bottomOvershootRaw = FeedScrollPacing.inverseRubberBand(displaced: liveOvershoot)
+        }
+        lastTrackTime = now
+      }
+
+      // Momentum phase (fingers lifted): apply card-desk velocity cap and crisp friction.
+      if !event.momentumPhase.isEmpty {
+        if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
+          momentumStartTime = nil
+          lastMomentumTime = nil
+          if contentView.bounds.minY > maxY {
+            startBottomRebound(from: contentView.bounds.minY - maxY)
+          }
+          return
+        }
+        guard dy != 0 else { return }
+        let start = momentumStartTime ?? now
+        momentumStartTime = start
+        let dt = lastMomentumTime.map { now - $0 } ?? (1.0 / 120.0)
+        lastMomentumTime = now
+        let step = FeedScrollPacing.momentumStep(deltaY: dy, dt: dt, elapsed: now - start)
+        let currentY = contentView.bounds.minY
+        let nextY = currentY + step
+        if nextY <= 0 {
+          applyOffset(0)
+        } else if nextY >= maxY {
+          if currentY < maxY {
+            applyOffset(maxY)
+          } else {
+            // Soft bottom bounce on momentum arrival, then settle back cleanly.
+            let carry = step * 0.25
+            let displaced = min(FeedScrollPacing.rubberDimension * 0.35, (currentY - maxY) + carry)
+            applyOffset(maxY + max(0, displaced))
+            if displaced > 0.5 { startBottomRebound(from: displaced) }
+          }
+        } else {
+          applyOffset(nextY)
+        }
+        return
+      }
+
+      // Track phase ended / cancelled: settle bottom rubber-band if stretched past maxY.
+      if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+        lastTrackTime = nil
+        let overshoot = max(0, contentView.bounds.minY - maxY)
+        if overshoot > 0.5 { startBottomRebound(from: overshoot) }
+        return
+      }
+
+      // Active track phase (fingers down): 1:1 below knee speed, soft ceiling on violent swipes.
+      guard dy != 0 else { return }
+      let dt = lastTrackTime.map { now - $0 } ?? (1.0 / 120.0)
+      lastTrackTime = now
+      let step = FeedScrollPacing.trackStep(deltaY: dy, dt: dt)
+      let currentY = contentView.bounds.minY
+      if bottomOvershootRaw > 0 || (currentY >= maxY && step > 0) {
+        bottomOvershootRaw = max(0, bottomOvershootRaw + step)
+        if bottomOvershootRaw > 0 {
+          applyOffset(maxY + FeedScrollPacing.rubberBand(overshoot: bottomOvershootRaw))
+        } else {
+          applyOffset(maxY)
+        }
+        return
+      }
+      applyOffset(min(maxY, max(0, currentY + step)))
+    }
+
+    private func startBottomRebound(from overshoot: CGFloat) {
+      bottomOvershootRaw = 0
+      discreteVelocity = 0
+      reboundPosition = overshoot
+      reboundVelocity = 0
+      rebounding = true
+      ensureDisplayLink()
+    }
+
+    private func ensureDisplayLink() {
+      guard displayLink == nil else { return }
+      let link = self.displayLink(target: self, selector: #selector(stepDisplayLink(_:)))
+      link.add(to: .main, forMode: .common)
+      displayLink = link
+      lastLinkTimestamp = 0
+    }
+
+    @objc private func stepDisplayLink(_ link: CADisplayLink) {
+      let dt: Double =
+        lastLinkTimestamp > 0
+        ? min(1.0 / 20.0, max(1.0 / 240.0, link.timestamp - lastLinkTimestamp))
+        : (1.0 / 120.0)
+      lastLinkTimestamp = link.timestamp
+      let maxY = maxVerticalOffset
+
+      if rebounding {
+        // Critically damped spring back to maxY (stiffness 280, damping 33.5).
+        let accel = -280 * reboundPosition - 33.5 * reboundVelocity
+        reboundVelocity += accel * CGFloat(dt)
+        reboundPosition += reboundVelocity * CGFloat(dt)
+        if abs(reboundPosition) < 0.3 && abs(reboundVelocity) < 4 {
+          rebounding = false
+          reboundPosition = 0
+          reboundVelocity = 0
+          applyOffset(maxY)
+          stopAnimations()
+        } else {
+          applyOffset(maxY + max(0, reboundPosition))
+        }
+        return
+      }
+
+      if abs(discreteVelocity) > 8 {
+        let currentY = contentView.bounds.minY
+        let nextY = currentY + discreteVelocity * CGFloat(dt)
+        if nextY <= 0 {
+          applyOffset(0)
+          stopAnimations()
+          return
+        }
+        if nextY >= maxY {
+          applyOffset(maxY)
+          stopAnimations()
+          return
+        }
+        applyOffset(nextY)
+        discreteVelocity *= CGFloat(pow(FeedScrollPacing.discreteDecelerationPerMs, dt * 1000))
+        return
+      }
+
+      stopAnimations()
     }
   }
 
@@ -361,6 +585,7 @@ struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
     }
 
     func disconnect() {
+      scrollView?.stopAnimations()
       heightBox?.onChange = nil
       scroll.refresh.cancel()
       scroll.moving.reset()
@@ -371,6 +596,68 @@ struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
       if scroll.scrollView === scrollView { scroll.scrollView = nil }
       if scroll.contentProbe === documentView { scroll.contentProbe = nil }
     }
+  }
+}
+
+/// Card-desk scroll velocity & deceleration pacing (`FeedView` vertical scrolling).
+/// Keeps finger-down tracking 1:1 at reading speeds, softly caps violent trackpad flicks so cards
+/// remain scannable, applies crisp card-desk momentum friction, and integrates discrete mouse wheel
+/// clicks into a smooth 120Hz exponential glide.
+enum FeedScrollPacing {
+  static let trackKneeSpeed: CGFloat = 1_400
+  static let trackHeadroomSpeed: CGFloat = 1_100
+  static let momentumMaxSpeed: CGFloat = 2_100
+  static let momentumExtraFriction: Double = 1.6
+  static let discreteImpulsePerPoint: CGFloat = 11
+  static let discreteMaxSpeed: CGFloat = 1_900
+  static let discreteDecelerationPerMs: Double = 0.991
+  static let rubberDimension: CGFloat = 140
+  static let rubberConstant: CGFloat = 0.55
+
+  /// Track phase (fingers down): exact 1:1 up to `trackKneeSpeed`, smooth hyperbolic ceiling above.
+  static func trackStep(deltaY: CGFloat, dt: TimeInterval) -> CGFloat {
+    let raw = -deltaY
+    guard raw != 0 else { return 0 }
+    let clampedDt = CGFloat(max(1.0 / 240.0, min(1.0 / 20.0, dt)))
+    let speed = abs(raw) / clampedDt
+    guard speed > trackKneeSpeed else { return raw }
+    let excess = speed - trackKneeSpeed
+    let shaped =
+      trackKneeSpeed + trackHeadroomSpeed * CGFloat(tanh(Double(excess / trackHeadroomSpeed)))
+    return copysign(shaped * clampedDt, raw)
+  }
+
+  /// Momentum phase (fingers lifted): smooth velocity ceiling + card-desk exponential friction.
+  static func momentumStep(deltaY: CGFloat, dt: TimeInterval, elapsed: TimeInterval) -> CGFloat {
+    let raw = -deltaY
+    guard raw != 0 else { return 0 }
+    let clampedDt = CGFloat(max(1.0 / 240.0, min(1.0 / 20.0, dt)))
+    let speed = abs(raw) / clampedDt
+    let capped = momentumMaxSpeed * CGFloat(tanh(Double(speed / momentumMaxSpeed)))
+    let damped = capped * CGFloat(exp(-max(0, elapsed) * momentumExtraFriction))
+    return copysign(damped * clampedDt, raw)
+  }
+
+  /// Discrete mouse wheel: bounded impulse velocity with instant reversal on opposite scroll.
+  static func discreteVelocity(current: CGFloat, deltaY: CGFloat, lineHeight: CGFloat) -> CGFloat {
+    let raw = -deltaY * lineHeight
+    guard raw != 0 else { return current }
+    let base: CGFloat = current * raw < 0 ? 0 : current
+    let next = base + raw * discreteImpulsePerPoint
+    return max(-discreteMaxSpeed, min(discreteMaxSpeed, next))
+  }
+
+  /// Apple WWDC rubber-band curve (`dimension = 140`, `c = 0.55`) for bottom edge overscroll.
+  static func rubberBand(overshoot: CGFloat) -> CGFloat {
+    let clamped = max(0, overshoot)
+    return (clamped * rubberDimension * rubberConstant)
+      / (rubberDimension + rubberConstant * clamped)
+  }
+
+  static func inverseRubberBand(displaced: CGFloat) -> CGFloat {
+    let limit = rubberDimension - 0.5
+    let clamped = max(0, min(limit, displaced))
+    return (clamped * rubberDimension) / (rubberConstant * (rubberDimension - clamped))
   }
 }
 

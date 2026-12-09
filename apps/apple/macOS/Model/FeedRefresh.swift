@@ -19,6 +19,9 @@ import SwiftUI
   @ObservationIgnored private var wheelPrevious: CGFloat = 0
   @ObservationIgnored private var wheelDecay = 0
   @ObservationIgnored private var samples: [(TimeInterval, CGFloat)] = []
+  /// Absorbs leftover trackpad momentum after a pull-to-refresh release so high-velocity flicks
+  /// never leak into the scroll view and yank the feed downward.
+  @ObservationIgnored private(set) var absorbingMomentum = false
 
   static func resisted(_ travel: CGFloat) -> CGFloat {
     let dimension = AppleMetrics.refreshRubberDimension
@@ -35,14 +38,19 @@ import SwiftUI
   var offset: CGFloat { distance * AppleMetrics.gestureRefreshTravel }
   var visible: Bool { phase != .idle }
 
-  /// Own a pull from the top until its terminal event, including zero-delta endings.
+  /// Own a pull from the top until its terminal event, including zero-delta endings and leftover
+  /// post-pull trackpad momentum.
   func receive(delta: CGFloat, input: WheelPhase, atTop: Bool) -> Bool {
     if input == .ended || input == .cancelled {
       let owned = phase == .pulling
-      if owned { release(cancelled: input == .cancelled) }
+      if owned {
+        absorbingMomentum = true
+        release(cancelled: input == .cancelled)
+      }
       return owned
     }
-    if input == .momentum { return phase == .pulling }
+    if input == .momentum { return phase == .pulling || absorbingMomentum }
+    absorbingMomentum = false
     guard phase == .pulling || (atTop && delta > 0 && phase != .loading) else { return false }
     let starting = phase != .pulling
     if input == .discrete {
@@ -95,6 +103,10 @@ import SwiftUI
     sample()
   }
 
+  func endMomentum() {
+    absorbingMomentum = false
+  }
+
   func release(cancelled: Bool = false) {
     rest?.cancel()
     guard phase == .pulling else { return }
@@ -102,7 +114,7 @@ import SwiftUI
     if !cancelled && distance >= AppleMetrics.gestureRefreshDistance {
       refresh(fromPull: true)
     } else {
-      withAnimation(Self.settle(velocity: releaseVelocity)) {
+      withAnimation(Self.settle(velocity: 0)) {
         distance = 0
         rawDistance = 0
         phase = .idle
@@ -115,7 +127,7 @@ import SwiftUI
     generation += 1
     let token = generation
     let start = ProcessInfo.processInfo.systemUptime
-    withAnimation(Self.settle(velocity: releaseVelocity)) {
+    withAnimation(Self.settle(velocity: 0)) {
       distance = 0
       rawDistance = 0
       phase = .loading
@@ -129,7 +141,7 @@ import SwiftUI
         do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
         guard let self, self.generation == token else { return }
         withAnimation(Motion.fast) { self.phase = success ? .success : .error }
-        withAnimation(Self.settle(velocity: self.releaseVelocity)) { self.distance = 0 }
+        withAnimation(Self.settle(velocity: 0)) { self.distance = 0 }
         if !success { return }
         do { try await Task.sleep(for: .seconds(AppleMetrics.gestureRefreshSuccessHold)) } catch {
           return
@@ -173,7 +185,8 @@ import SwiftUI
     rest?.cancel()
     feedback?.cancel()
     dragBase = nil
-    withAnimation(Self.settle(velocity: releaseVelocity)) {
+    absorbingMomentum = false
+    withAnimation(Self.settle(velocity: 0)) {
       distance = 0
       rawDistance = 0
       phase = .idle

@@ -658,6 +658,125 @@ import Testing
 
     #expect(abs(measuredTop) < 0.5)
   }
+
+  // @wu-test type=behavior | scope=FeedScrollPacing and FeedClipView | protects=Keeps slow trackpad drags 1:1, smoothly caps violent flicks with card-desk momentum decay, and clamps top edge at y>=0 so FeedRefresh stays the sole top controller
+  @Test func feedScrollPacingAndTopClampWorkTogether() {
+    let dt = 1.0 / 120.0
+    // Slow finger tracking (600 pt/s) stays exact 1:1.
+    let slow = FeedScrollPacing.trackStep(deltaY: -5, dt: dt)
+    #expect(abs(slow - 5) < 0.001)
+
+    // Violent finger swipe (6000 pt/s) compresses smoothly below the track ceiling.
+    let violentTrack = FeedScrollPacing.trackStep(deltaY: -50, dt: dt)
+    #expect(violentTrack > slow)
+    #expect(
+      violentTrack < (FeedScrollPacing.trackKneeSpeed + FeedScrollPacing.trackHeadroomSpeed)
+        * CGFloat(dt))
+
+    // Violent momentum (6000 pt/s) stays below momentumMaxSpeed and decays smoothly over elapsed time.
+    let earlyMomentum = FeedScrollPacing.momentumStep(deltaY: -50, dt: dt, elapsed: 0)
+    let laterMomentum = FeedScrollPacing.momentumStep(deltaY: -50, dt: dt, elapsed: 0.4)
+    #expect(earlyMomentum <= FeedScrollPacing.momentumMaxSpeed * CGFloat(dt) + 0.01)
+    #expect(laterMomentum < earlyMomentum * 0.6)
+
+    // Discrete wheel reverses immediately without fighting opposite leftover velocity.
+    let down = FeedScrollPacing.discreteVelocity(current: 1500, deltaY: -3, lineHeight: 16)
+    #expect(down <= FeedScrollPacing.discreteMaxSpeed)
+    let reversed = FeedScrollPacing.discreteVelocity(current: down, deltaY: 2, lineHeight: 16)
+    #expect(reversed < 0)
+
+    // FeedClipView clamps top origin to y >= 0 so AppKit top overscroll never stacks on FeedRefresh.
+    let scrollView = NativeFeedScrollView<EmptyView>.makeScrollView()
+    scrollView.frame = NSRect(x: 0, y: 0, width: 600, height: 500)
+    scrollView.documentView = FlippedTestView(frame: NSRect(x: 0, y: 0, width: 600, height: 2000))
+    scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: -120))
+    #expect(scrollView.contentView.bounds.minY == 0)
+  }
+
+  // @wu-test type=behavior | scope=FeedRefresh post-pull momentum absorption | protects=Prevents leftover trackpad momentum after a hard pull-to-refresh release from leaking into the scroll view and causing sudden downward acceleration
+  @Test func feedRefreshAbsorbsPostPullMomentumUntilEndedOrNextGesture() {
+    let refresh = FeedRefresh()
+    var requests = 0
+    refresh.request = { _ in requests += 1 }
+
+    // Idle momentum is not absorbed.
+    #expect(!refresh.receive(delta: 40, input: .momentum, atTop: true))
+
+    // Hard pull to refresh then release -> subsequent momentum must be absorbed.
+    #expect(refresh.receive(delta: 80, input: .began, atTop: true))
+    #expect(refresh.receive(delta: 300, input: .changed, atTop: true))
+    #expect(refresh.receive(delta: 0, input: .ended, atTop: true))
+    #expect(requests == 1)
+    #expect(refresh.absorbingMomentum)
+    #expect(refresh.receive(delta: 60, input: .momentum, atTop: true))
+    #expect(refresh.receive(delta: 40, input: .momentum, atTop: true))
+
+    // Ending momentum clears absorption so subsequent idle momentum is untouched.
+    refresh.endMomentum()
+    #expect(!refresh.absorbingMomentum)
+    #expect(!refresh.receive(delta: 40, input: .momentum, atTop: true))
+    refresh.cancel()
+  }
+
+  // @wu-test type=behavior | scope=MarkdownNSTextView.lineUsedVerticalSpan | protects=Measures tight code-block vertical bounds excluding trailing paragraphSpacing so code backgrounds never bleed onto following paragraphs
+  @Test func markdownCodeBoxSpanExcludesTrailingParagraphSpacing() {
+    let storage = NSTextStorage()
+    let manager = NSLayoutManager()
+    manager.allowsNonContiguousLayout = true
+    storage.addLayoutManager(manager)
+    let container = NSTextContainer(
+      containerSize: NSSize(width: 520, height: CGFloat.greatestFiniteMagnitude))
+    container.lineFragmentPadding = 0
+    manager.addTextContainer(container)
+
+    let view = MarkdownNSTextView(
+      frame: NSRect(x: 0, y: 0, width: 520, height: 400), textContainer: container)
+    let codeStyle = NSMutableParagraphStyle()
+    codeStyle.lineSpacing = 8
+    codeStyle.paragraphSpacingBefore = 4
+    codeStyle.paragraphSpacing = 24
+    let bodyStyle = NSMutableParagraphStyle()
+    bodyStyle.lineSpacing = 8
+
+    let attr = NSMutableAttributedString()
+    attr.append(
+      NSAttributedString(
+        string: "Header\n",
+        attributes: [.font: NSFont.systemFont(ofSize: 15), .paragraphStyle: bodyStyle]))
+    let codeStart = attr.length
+    attr.append(
+      NSAttributedString(
+        string: "First code line\nSecond code line",
+        attributes: [
+          .font: NSFont.monospacedSystemFont(ofSize: 15, weight: .regular),
+          .paragraphStyle: codeStyle,
+        ]))
+    let codeRange = NSRange(location: codeStart, length: attr.length - codeStart)
+    attr.append(
+      NSAttributedString(
+        string: "\n",
+        attributes: [
+          .font: NSFont.monospacedSystemFont(ofSize: 15, weight: .regular),
+          .paragraphStyle: codeStyle,
+        ]))
+    let nextStart = attr.length
+    attr.append(
+      NSAttributedString(
+        string: "Next normal paragraph",
+        attributes: [.font: NSFont.systemFont(ofSize: 15), .paragraphStyle: bodyStyle]))
+    let nextRange = NSRange(location: nextStart, length: attr.length - nextStart)
+
+    storage.setAttributedString(attr)
+    manager.ensureLayout(for: container)
+
+    let codeGlyphs = manager.glyphRange(forCharacterRange: codeRange, actualCharacterRange: nil)
+    let nextGlyphs = manager.glyphRange(forCharacterRange: nextRange, actualCharacterRange: nil)
+    let span = view.lineUsedVerticalSpan(for: codeGlyphs, manager: manager, container: container)
+    let nextRect = manager.boundingRect(forGlyphRange: nextGlyphs, in: container)
+    let paddedBottom = span.maxY + AppleMetrics.space8
+
+    #expect(paddedBottom < nextRect.minY)
+  }
 }
 
 private final class FlippedTestView: NSView {

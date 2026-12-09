@@ -159,6 +159,25 @@ export function lintAppleSource(file: string, source: string): AppleLintIssue[] 
 		}
 	}
 
+	// Rule 5: Non-contiguous MarkdownNSTextView must gate decoration caching on `fullLayoutComplete`
+	// so pre-settlement Y coordinates are never frozen onto code blocks or quote bars.
+	if (file.endsWith("MarkdownText.swift") && /allowsNonContiguousLayout\s*=\s*true/.test(code)) {
+		const cachesUnconditionally =
+			/\bresolvedDecorations\s*\[\s*index\s*\]\s*=\s*resolved\b/.test(code) &&
+			!/if\s+fullLayoutComplete\s*\{\s*resolvedDecorations\s*\[\s*index\s*\]\s*=\s*resolved\s*\}/.test(
+				code,
+			);
+		if (cachesUnconditionally) {
+			issues.push({
+				file,
+				line: 1,
+				rule: "markdown-decoration-cache",
+				message:
+					"Under `allowsNonContiguousLayout = true`, gate `resolvedDecorations[index] = resolved` on `fullLayoutComplete` so estimated pre-settlement code-box rects are never cached.",
+			});
+		}
+	}
+
 	return issues;
 }
 

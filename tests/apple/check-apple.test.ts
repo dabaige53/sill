@@ -81,3 +81,20 @@ test("lint requires HostView in ReaderOverlay.swift to override hitTest", () => 
 	`;
 	assert.deepEqual(lintAppleSource("apps/apple/macOS/Reader/ReaderOverlay.swift", good), []);
 });
+
+// @wu-test type=boundary | scope=scripts/check-apple.ts markdown-decoration-cache rule | protects=Prevents caching non-contiguous estimated decoration rects before fullLayoutComplete settles
+test("lint flags unconditional resolvedDecorations caching under allowsNonContiguousLayout", () => {
+	const bad = `
+		layoutManager.allowsNonContiguousLayout = true
+		resolvedDecorations[index] = resolved
+	`;
+	const badIssues = lintAppleSource("apps/apple/macOS/Reader/MarkdownText.swift", bad);
+	assert.equal(badIssues.length, 1);
+	assert.equal(badIssues[0].rule, "markdown-decoration-cache");
+
+	const good = `
+		layoutManager.allowsNonContiguousLayout = true
+		if fullLayoutComplete { resolvedDecorations[index] = resolved }
+	`;
+	assert.deepEqual(lintAppleSource("apps/apple/macOS/Reader/MarkdownText.swift", good), []);
+});

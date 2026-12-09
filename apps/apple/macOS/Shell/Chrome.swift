@@ -218,12 +218,18 @@ import SwiftUI
     else { return false }
     let phase = WheelPhase(event)
     let terminal = phase == .ended || phase == .cancelled || phase == .momentum
-    guard terminal || abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) else { return false }
+    let ownsPull = refresh.phase == .pulling || refresh.absorbingMomentum
+    guard ownsPull || terminal || abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) else {
+      return false
+    }
     // Pause card hover hit-testing before AppKit shifts clipView bounds, closing the frame-0 hitch.
     if phase != .ended && phase != .cancelled && event.scrollingDeltaY != 0 {
       moving.moved()
     }
     let consumed = refresh.receive(delta: event.scrollingDeltaY, input: phase, atTop: offset <= 0)
+    if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
+      refresh.endMomentum()
+    }
     if consumed { chrome.show() }
     return consumed
   }

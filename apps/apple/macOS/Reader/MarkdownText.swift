@@ -616,7 +616,7 @@ final class MarkdownNSTextView: NSTextView {
   var decorations: [Decoration] = [] {
     didSet {
       resolvedDecorations = Array(repeating: nil, count: decorations.count)
-      resolvedDecorationsWidth = 0
+      resolvedDecorationsSize = .zero
     }
   }
   var headingRanges: [(index: Int, range: NSRange)] = []
@@ -630,7 +630,7 @@ final class MarkdownNSTextView: NSTextView {
   private var reportedDocHeight: CGFloat = 0
   private var reportedComplete = false
   private var resolvedDecorations: [ResolvedDecoration?] = []
-  private var resolvedDecorationsWidth: CGFloat = 0
+  private var resolvedDecorationsSize: CGSize = .zero
   private var laidOutLength = 0
   private var fullLayoutComplete = false
   private var progressiveLayoutRunning = false
@@ -668,7 +668,7 @@ final class MarkdownNSTextView: NSTextView {
     reportedRevision = -1
     reportedComplete = false
     resolvedDecorations = Array(repeating: nil, count: decorations.count)
-    resolvedDecorationsWidth = 0
+    resolvedDecorationsSize = .zero
   }
 
   func cancelProgressiveLayout() {
@@ -703,7 +703,7 @@ final class MarkdownNSTextView: NSTextView {
     guard let container = textContainer, let manager = layoutManager else { return 1 }
     cancelProgressiveLayout()
     container.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
-    resolvedDecorationsWidth = 0
+    resolvedDecorationsSize = .zero
     let totalLength = textStorage?.length ?? 0
     let key = heightCacheKey(for: width)
 
@@ -712,7 +712,9 @@ final class MarkdownNSTextView: NSTextView {
       cachedHeight = cached
       laidOutLength = 0
       fullLayoutComplete = totalLength <= Self.immediateLayoutLimit
-      if !headingRanges.isEmpty, readerScroll != nil, !fullLayoutComplete {
+      if !fullLayoutComplete,
+        !decorations.isEmpty || (!headingRanges.isEmpty && readerScroll != nil)
+      {
         scheduleProgressiveLayout(
           width: width, key: key, totalLength: totalLength, generation: layoutGeneration)
       }
@@ -773,6 +775,11 @@ final class MarkdownNSTextView: NSTextView {
       self.progressiveLayoutRunning = false
       self.fullLayoutComplete = true
       if let key { MarkdownTextCache.shared.storeHeight(exact, forKey: key) }
+      if !self.decorations.isEmpty {
+        self.resolvedDecorations = Array(repeating: nil, count: self.decorations.count)
+        self.resolvedDecorationsSize = .zero
+        self.needsDisplay = true
+      }
       if abs(exact - self.cachedHeight) >= 1 {
         self.cachedHeight = exact
         self.invalidateIntrinsicContentSize()
@@ -797,6 +804,11 @@ final class MarkdownNSTextView: NSTextView {
     if let key = heightCacheKey(for: width) {
       MarkdownTextCache.shared.storeHeight(exact, forKey: key)
     }
+    if !decorations.isEmpty {
+      resolvedDecorations = Array(repeating: nil, count: decorations.count)
+      resolvedDecorationsSize = .zero
+      needsDisplay = true
+    }
     if abs(exact - cachedHeight) >= 1 {
       cachedHeight = exact
       invalidateIntrinsicContentSize()
@@ -809,7 +821,7 @@ final class MarkdownNSTextView: NSTextView {
     if let container = textContainer, abs(container.containerSize.width - bounds.width) >= 0.5 {
       container.containerSize = NSSize(
         width: max(1, bounds.width), height: CGFloat.greatestFiniteMagnitude)
-      resolvedDecorationsWidth = 0
+      resolvedDecorationsSize = .zero
     }
     reportHeadingOffsets()
   }
@@ -857,18 +869,18 @@ final class MarkdownNSTextView: NSTextView {
   private func resolveDecoration(
     at index: Int, manager: NSLayoutManager, container: NSTextContainer
   ) -> ResolvedDecoration {
-    if let cached = resolvedDecorations[index] { return cached }
+    if fullLayoutComplete, let cached = resolvedDecorations[index] { return cached }
     let resolved: ResolvedDecoration
     switch decorations[index] {
     case .quoteBar(let range, let x):
       let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-      let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
+      let box = lineUsedVerticalSpan(for: glyphRange, manager: manager, container: container)
       resolved = .quoteBar(
         NSRect(
           x: x, y: box.minY + 2, width: AppleMetrics.space2, height: max(0, box.height - 4)))
     case .codeBox(let range):
       let glyphRange = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-      let box = manager.boundingRect(forGlyphRange: glyphRange, in: container)
+      let box = lineUsedVerticalSpan(for: glyphRange, manager: manager, container: container)
       resolved = .codeBox(
         NSRect(
           x: 0, y: box.minY - AppleMetrics.space8, width: bounds.width,
@@ -879,8 +891,27 @@ final class MarkdownNSTextView: NSTextView {
       resolved = .rule(
         NSRect(x: 0, y: box.midY, width: bounds.width, height: AppleMetrics.lineWidth))
     }
-    resolvedDecorations[index] = resolved
+    // Only cache once full layout has settled; under `allowsNonContiguousLayout`, earlier chunks
+    // can shift line Y origins as they finish laying out.
+    if fullLayoutComplete { resolvedDecorations[index] = resolved }
     return resolved
+  }
+
+  /// Measures the tight vertical span of actual drawn glyph lines, excluding `paragraphSpacingBefore`
+  /// and trailing `paragraphSpacing` so code backgrounds never bleed onto adjacent paragraphs.
+  func lineUsedVerticalSpan(
+    for glyphRange: NSRange, manager: NSLayoutManager, container: NSTextContainer
+  ) -> NSRect {
+    var minY = CGFloat.infinity
+    var maxY = -CGFloat.infinity
+    manager.enumerateLineFragments(forGlyphRange: glyphRange) { _, usedRect, _, _, _ in
+      minY = min(minY, usedRect.minY)
+      maxY = max(maxY, usedRect.maxY)
+    }
+    guard minY.isFinite, maxY >= minY else {
+      return manager.boundingRect(forGlyphRange: glyphRange, in: container)
+    }
+    return NSRect(x: 0, y: minY, width: bounds.width, height: maxY - minY)
   }
 
   /// Binary-searches the monotonically ordered decorations for the first index whose range can
@@ -904,9 +935,11 @@ final class MarkdownNSTextView: NSTextView {
     guard !decorations.isEmpty, bounds.width > 1,
       let container = textContainer, let manager = layoutManager
     else { return }
-    if abs(resolvedDecorationsWidth - bounds.width) >= 0.5 {
+    if abs(resolvedDecorationsSize.width - bounds.width) >= 0.5
+      || abs(resolvedDecorationsSize.height - bounds.height) >= 0.5
+    {
       resolvedDecorations = Array(repeating: nil, count: decorations.count)
-      resolvedDecorationsWidth = bounds.width
+      resolvedDecorationsSize = bounds.size
     }
     let visibleGlyphs = manager.glyphRange(
       forBoundingRectWithoutAdditionalLayout: rect, in: container)

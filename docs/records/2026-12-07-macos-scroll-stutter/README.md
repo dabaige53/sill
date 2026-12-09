@@ -140,3 +140,15 @@
   - [ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift)：`contentHosting` 与 `faceView` 均设 `safeAreaRegions = []`，对应 SwiftUI 内容加 `.ignoresSafeArea()`，`CardTransitionFace` 固定 `sourceSize` 顶左对齐，懒创建 `faceView` 初始 `layer?.opacity = 0`。
   - [check-apple.ts](../../../scripts/check-apple.ts) 与 [format.ts](../../../scripts/format.ts)：新增 4 条 macOS 静态检查规则（`nested-hosting-safe-area`、`calayer-anchor-position`、`scrollview-momentum`、`flight-hit-test-passthrough`），接入 `npm run lint:apple`（同步在 GitHub Actions `macos.yml` 与本地 `npm run lint` 执行）。
 - **验证**：`npm run lint:apple`、`node --import tsx --test tests/apple/check-apple.test.ts`（4 项）、`swift test --package-path apps/apple --filter "MotionFlowTests"`（30 项，含新增的 `nativeFeedScrollViewPreservesVerticalMomentumWithInvisibleOverlayScroller` 与 `nestedHostingViewWithClearedSafeAreaRegionsHasZeroTitlebarOffset`）、改动 TypeScript 文件 Biome 检查与 `tsc` 核对（零错误，仅本地未安装 `playwright` 导致 `tests/e2e` 未全量类型检查）、`npm run files:check` 全部通过。待提交并发布后在真机验证。
+
+## 2026-12-09 `1.2.57` 真机复查（代码块底色错位、卡片流滚动速度设计与大力下拉加速修复）
+
+- **真机反馈**：
+  1. 长文章阅读中，代码块灰色圆角底色向下错位半行并覆盖下方普通段落；
+  2. 信息流上下滑动偏快、缺乏面向卡片浏览的速度与减速设计；
+  3. 顶部大力下拉刷新时会猛然加速下冲。
+- **根因与修复**：
+  1. **底色错位**（[MarkdownText.swift](../../../apps/apple/macOS/Reader/MarkdownText.swift)）：长文章在 `allowsNonContiguousLayout` 渐进排版未完成时，`resolveDecoration` 将预估 Y 坐标永久写入 `resolvedDecorations`，排版完成后既未清缓存也未触发重绘（预览模式命中高度缓存时甚至未启动渐进排版）。现改为仅在 `fullLayoutComplete == true` 后缓存，排版完成或宽高变化时清空缓存并触发 `needsDisplay`，同时用 `lineUsedVerticalSpan` 紧贴行片段 `usedRect` 计算 `.codeBox`/`.quoteBar`，避免段前后间距溢出；并在 [check-apple.ts](../../../scripts/check-apple.ts) 新增第 5 条规则 `markdown-decoration-cache`。
+  2. **滑动速度与阻尼设计**（[FeedView.swift](../../../apps/apple/macOS/Feed/FeedView.swift)）：新增 `FeedScrollPacing` 与 120Hz `CADisplayLink` 滚动调度——手指按住触控板在常规阅读速度（≤1400 pt/s）保持 1:1 跟手、超快猛扫柔和压缩上限；松手惯性阶段通过双曲上限（2100 pt/s）+ 卡片桌面阻尼（`exp(-elapsed * 1.6)`）避免一划飞过二三十张卡；普通滚轮输入接入 120Hz 指数衰减惯性（`0.991/ms`）且反向立即换向；底部保留 Apple 橡皮筋回弹，双指轻触立即刹车。
+  3. **大力下拉加速**（[FeedRefresh.swift](../../../apps/apple/macOS/Model/FeedRefresh.swift)、[Chrome.swift](../../../apps/apple/macOS/Shell/Chrome.swift)、[FeedView.swift](../../../apps/apple/macOS/Feed/FeedView.swift)）：下拉释放后由 `FeedRefresh.absorbingMomentum` 持续吸收本轮残留惯性事件，拉动期间不因斜向帧漏给底层滚动视图，释放回弹取消向下的负初速度过冲；`FeedClipView` 在 AppKit 层强制钳位 `y >= 0`，保证顶部只有 `FeedRefresh` 一个控制者。
+- **验证**：`npm run lint:apple`、`node --import tsx --test tests/apple/check-apple.test.ts`（5 项）、`swift test --package-path apps/apple --filter "MotionFlowTests|DesktopInteractionTests"`（39 项）、`npm run files:check` 全部通过。待提交并发布新包后在真机复测手感。
