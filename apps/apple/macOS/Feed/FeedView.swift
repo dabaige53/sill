@@ -69,7 +69,7 @@ struct FeedView: View {
   private var shelf: Bool { !feed.filtering && !feed.hasMore && feed.shelfCount > 0 }
 }
 
-@MainActor private final class FeedHeightBox {
+@MainActor final class FeedHeightBox {
   var value: CGFloat = 0
   var onChange: ((CGFloat) -> Void)?
 
@@ -134,7 +134,8 @@ private struct FeedHostedContent: View {
       }
       Color.clear.frame(height: AppleMetrics.feedBottom)
     }
-    .frame(maxWidth: .infinity, alignment: .top)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .ignoresSafeArea()
     .coordinateSpace(name: "feed-content")
     .modifier(FeedPullOffset(refresh: scroll.refresh))
   }
@@ -170,7 +171,7 @@ private struct FeedHostedContent: View {
 /// Native AppKit `NSScrollView` hosting the feed's `NSHostingView`. Scrolling mutates only
 /// `NSClipView.bounds` in AppKit/Core Animation — never firing SwiftUI `ScrollViewCommitMutation`
 /// or `AG::Graph::propagate_dirty` per frame.
-private struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
+struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
   let content: Content
   let scroll: FeedScroll
   let request: Feed.ScrollRequest?
@@ -181,18 +182,13 @@ private struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
   func makeCoordinator() -> Coordinator { Coordinator(scroll: scroll) }
 
   func makeNSView(context: Context) -> ContainerScrollView {
-    let scrollView = ContainerScrollView()
-    scrollView.drawsBackground = false
-    scrollView.borderType = .noBorder
-    scrollView.hasVerticalScroller = false
-    scrollView.hasHorizontalScroller = false
-    scrollView.autohidesScrollers = true
-    scrollView.automaticallyAdjustsContentInsets = false
-    scrollView.contentInsets = NSEdgeInsetsZero
+    let scrollView = Self.makeScrollView()
 
     let document = FlippedDocumentView()
+    document.wantsLayer = true
     let hosting = NSHostingView(rootView: content)
     hosting.sizingOptions = []
+    hosting.safeAreaRegions = []
     hosting.wantsLayer = true
     document.addSubview(hosting)
     scrollView.documentView = document
@@ -208,6 +204,29 @@ private struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
     coordinator.isEmpty = isEmpty
     coordinator.connect()
     coordinator.restore(request)
+    return scrollView
+  }
+
+  static func makeScrollView() -> ContainerScrollView {
+    let scrollView = ContainerScrollView()
+    scrollView.wantsLayer = true
+    scrollView.contentView.wantsLayer = true
+    scrollView.drawsBackground = false
+    scrollView.borderType = .noBorder
+    // Keep AppKit's vertical scroller infrastructure and elasticity enabled so trackpad/mouse
+    // momentum scrolling glides natively; `HiddenScroller` + `.overlay` hides the indicator with
+    // zero horizontal layout footprint.
+    scrollView.scrollerStyle = .overlay
+    scrollView.hasVerticalScroller = true
+    scrollView.verticalScroller = HiddenScroller()
+    scrollView.hasHorizontalScroller = false
+    scrollView.autohidesScrollers = true
+    scrollView.verticalScrollElasticity = .allowed
+    scrollView.horizontalScrollElasticity = .none
+    scrollView.usesPredominantAxisScrolling = true
+    scrollView.scrollsDynamically = true
+    scrollView.automaticallyAdjustsContentInsets = false
+    scrollView.contentInsets = NSEdgeInsetsZero
     return scrollView
   }
 
@@ -230,9 +249,29 @@ private struct NativeFeedScrollView<Content: View>: NSViewRepresentable {
   final class ContainerScrollView: NSScrollView {
     var onLayout: (() -> Void)?
     override func layout() {
+      if scrollerStyle != .overlay { scrollerStyle = .overlay }
       super.layout()
       onLayout?()
     }
+  }
+
+  /// Visually invisible overlay scroller that keeps AppKit's native vertical momentum and
+  /// responsive scrolling active while matching `.scrollIndicators(.hidden)`.
+  final class HiddenScroller: NSScroller {
+    override class var isCompatibleWithOverlayScrollers: Bool { true }
+    override init(frame frameRect: NSRect) {
+      super.init(frame: frameRect)
+      super.alphaValue = 0
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override var alphaValue: CGFloat {
+      get { 0 }
+      set { super.alphaValue = 0 }
+    }
+    override func draw(_ dirtyRect: NSRect) {}
+    override func drawKnob() {}
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
   }
 
   final class FlippedDocumentView: NSView {

@@ -34,4 +34,10 @@ if (!process.argv.includes("--web")) {
 		],
 		{ cwd: root, stdio: "inherit" },
 	);
+	if (check) {
+		execFileSync(process.execPath, [resolve(root, "scripts/check-apple.ts")], {
+			cwd: root,
+			stdio: "inherit",
+		});
+	}
 }

@@ -253,6 +253,7 @@ struct CardGeometryDestination: ViewModifier {
 
     let hostedContent =
       content
+      .ignoresSafeArea()
       .environment(reader)
       .environment(workspace)
       .environment(feed)
@@ -267,9 +268,12 @@ struct CardGeometryDestination: ViewModifier {
       .environment(\.colorScheme, colorScheme)
       .disabled(!isEnabled)
 
+    let faceSize = source?.size ?? target.size
     let hostedFace: AnyView? = transitionSnapshot.map { snap in
       AnyView(
         CardTransitionFace(snapshot: snap)
+          .frame(width: faceSize.width, height: faceSize.height, alignment: .topLeading)
+          .ignoresSafeArea()
           .environment(workspace)
           .environment(feed)
           .environment(\.cardIntents, cardIntents)
@@ -284,7 +288,7 @@ struct CardGeometryDestination: ViewModifier {
       mode: mode,
       interactive: reader.shown,
       target: target,
-      sourceSize: source?.size ?? target.size,
+      sourceSize: faceSize,
       colorScheme: colorScheme,
       reader: reader,
       content: hostedContent,
@@ -400,6 +404,7 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
     host.interactive = interactive
     let contentHosting = NSHostingView(rootView: content)
     contentHosting.sizingOptions = []
+    contentHosting.safeAreaRegions = []
     contentHosting.wantsLayer = true
     host.installContent(contentHosting)
     context.coordinator.hostView = host
@@ -475,7 +480,9 @@ private struct CardFlightHost<Content: View>: NSViewRepresentable {
       } else {
         let hosting = NSHostingView(rootView: view)
         hosting.sizingOptions = []
+        hosting.safeAreaRegions = []
         hosting.wantsLayer = true
+        hosting.layer?.opacity = 0
         hosting.frame = CGRect(origin: .zero, size: size)
         clipView.addSubview(hosting, positioned: .above, relativeTo: contentView)
         faceView = hosting

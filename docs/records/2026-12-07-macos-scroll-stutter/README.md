@@ -128,3 +128,15 @@
 - **真机确认**：安装 `Sill 1.2.55` 后，用户反馈首页上下滑动与打开/关闭性能已恢复流畅。
 - **发现并定位的画面问题**：60fps 真机录屏（5.86s，未入库）显示打开和关闭飞行期间阴影层与内容框裂成两个错位白色矩形（打开首帧内容框向左上偏半个宽高差，关闭首帧向右下偏半个宽高差）。根因是 AppKit 托管 `NSView` 图层（`clipView.layer`、`contentView.layer`）默认 `anchorPoint` 为 `(0, 0)`（`position` 对应左上角），而纯 `CALayer`（`shadowLayer`）默认 `anchorPoint` 为 `(0.5, 0.5)`（`position` 对应中心点），此前两边共用中心点差值做叠加弹簧。
 - **处理与验证**：在 [ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift) 将 `shadowLayer.anchorPoint` 统一为 `.zero`，并新增 `CardFlightSurface.layerPosition(for:anchorPoint:)` 统一按图层实际 `anchorPoint` 计算 `clipView`、`shadowLayer` 与缩放期 `contentView` 位移；在 [MotionFlowTests.swift](../../../apps/apple/DesktopTests/MotionFlowTests.swift) 新增 `cardFlightLayerPositionMatchesAnchorPoint`；`MotionFlowTests` 28 项与 `swift format lint --strict`、`npm run files:check` 通过。待发布新包后真机复验开关动画贴合度。
+
+## 2026-12-09 `1.2.56` 真机复查（关闭 32pt 跳动、滑动惯性丢失与静态 Lint 防护）
+
+- **真机反馈**：安装 `Sill 1.2.56` 后，双框错位已消除，但关闭卡片仍有落点跳动，且信息流上下滑动缺乏惯性、松手即停。
+- **定位根因**：
+  1. **关闭落点 32pt 偏移与短列表居中**：`NativeFeedScrollView` 与 `CardFlightHost` 内嵌的 `NSHostingView` 未设置 `safeAreaRegions = []` 与 `.ignoresSafeArea()`，在 `.windowStyle(.hiddenTitleBar)`（`.fullSizeContentView`）窗口下实测会继承 32pt 顶部标题栏安全区，导致信息流卡片实际渲染位置比 `MasonryLayout` 上报的 `cardFrames` 低 32pt（全屏详情关闭首帧内容也会随安全区突降 32pt 上跳；短列表缺少 `maxHeight: .infinity` 时还会在 `NSHostingView` 内垂直居中）。此外，首次在关闭阶段懒创建 `faceView` 时默认 `opacity = 1` 会立即弹出。
+  2. **上下滑动无惯性**：`NativeFeedScrollView` 设置了 `hasVerticalScroller = false` 且 `verticalScrollElasticity` 保持 `.automatic`，导致 AppKit 关闭垂直滚动条基础设施与弹性回弹（`.automatic` 在无垂直滚动条时退化为 `.none`），截断触控板/鼠标惯性滑动。
+- **处理与防复发 Lint**：
+  - [FeedView.swift](../../../apps/apple/macOS/Feed/FeedView.swift)：`FeedHostedContent` 增加 `maxHeight: .infinity` 与 `.ignoresSafeArea()`，`NSHostingView` 设置 `safeAreaRegions = []`；`NativeFeedScrollView.makeScrollView()` 改为 `hasVerticalScroller = true`、`scrollerStyle = .overlay`、`verticalScroller = HiddenScroller()`（`alphaValue` 恒为 0、不绘制、不拦截点击、在 `layout()` 中维持 `.overlay` 不占宽度）、`verticalScrollElasticity = .allowed`、`horizontalScrollElasticity = .none`、`usesPredominantAxisScrolling = true`、`scrollsDynamically = true`。
+  - [ReaderOverlay.swift](../../../apps/apple/macOS/Reader/ReaderOverlay.swift)：`contentHosting` 与 `faceView` 均设 `safeAreaRegions = []`，对应 SwiftUI 内容加 `.ignoresSafeArea()`，`CardTransitionFace` 固定 `sourceSize` 顶左对齐，懒创建 `faceView` 初始 `layer?.opacity = 0`。
+  - [check-apple.ts](../../../scripts/check-apple.ts) 与 [format.ts](../../../scripts/format.ts)：新增 4 条 macOS 静态检查规则（`nested-hosting-safe-area`、`calayer-anchor-position`、`scrollview-momentum`、`flight-hit-test-passthrough`），接入 `npm run lint:apple`（同步在 GitHub Actions `macos.yml` 与本地 `npm run lint` 执行）。
+- **验证**：`npm run lint:apple`、`node --import tsx --test tests/apple/check-apple.test.ts`（4 项）、`swift test --package-path apps/apple --filter "MotionFlowTests"`（30 项，含新增的 `nativeFeedScrollViewPreservesVerticalMomentumWithInvisibleOverlayScroller` 与 `nestedHostingViewWithClearedSafeAreaRegionsHasZeroTitlebarOffset`）、改动 TypeScript 文件 Biome 检查与 `tsc` 核对（零错误，仅本地未安装 `playwright` 导致 `tests/e2e` 未全量类型检查）、`npm run files:check` 全部通过。待提交并发布后在真机验证。

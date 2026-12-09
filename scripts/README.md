@@ -23,7 +23,7 @@
 | Mac 性能追踪 | `npm run perf:macos -- manual --pid <PID>`；`npm run perf:macos -- report <目录>` | 人工 Instruments 录制与离线报告；见 [性能指南](../docs/implementation/operations/macos-performance.md) |
 | 语法与配置检查 | `npm run check` | 构建后 HTML 脚本和插件模板 → 终端结果 |
 | 类型检查 | `npm run typecheck` | 活跃 TypeScript 源码、脚本与测试 → 终端结果；未启用 strict |
-| 格式与默认规则 | `npm run format`、`npm run lint` | 前者改写格式；后者只读检查 Biome 默认规则与 Swift 格式，保留动态类型警告 |
+| 格式与默认规则 | `npm run format`、`npm run lint`、`scripts/check-apple.ts` | 前者改写格式；后者只读检查 Biome 默认规则、Swift 格式以及 `apps/apple/macOS/` AppKit/Core Animation 静态规则（内嵌 `NSHostingView` 安全区、`CALayer` 锚点、`NSScrollView` 惯性弹性、飞行层点击透传） |
 | 共享定义导出 | `npm run contracts:generate` | 分文件文案/变量、SQL 准备脚本、zod 与接口说明 → 兼容 JSON/SQL、Schema 与设计材料；检查使用 `contracts:check` |
 | V1 设计约定检查 | `scripts/check-contracts.ts` | `contracts/design/` → 准备材料一致性；不证明 API 已实现 |
 

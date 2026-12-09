@@ -600,6 +600,64 @@ import Testing
     #expect(oldCenter == CGPoint(x: source.midX, y: source.midY))
     #expect(newCenter == CGPoint(x: target.midX, y: target.midY))
   }
+
+  // @wu-test type=behavior | scope=NativeFeedScrollView.makeScrollView() | protects=Keeps AppKit vertical scroller infrastructure and elasticity enabled for trackpad momentum while hiding the overlay scroller with zero gutter width
+  @Test func nativeFeedScrollViewPreservesVerticalMomentumWithInvisibleOverlayScroller() {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    let scrollView = NativeFeedScrollView<EmptyView>.makeScrollView()
+    scrollView.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
+    let document = FlippedTestView(frame: NSRect(x: 0, y: 0, width: 800, height: 3000))
+    scrollView.documentView = document
+    window.contentView = scrollView
+    window.layoutIfNeeded()
+    scrollView.flashScrollers()
+
+    #expect(scrollView.hasVerticalScroller)
+    #expect(scrollView.scrollerStyle == .overlay)
+    #expect(scrollView.verticalScrollElasticity == .allowed)
+    #expect(scrollView.horizontalScrollElasticity == .none)
+    #expect(scrollView.verticalScroller?.alphaValue == 0)
+    #expect(scrollView.contentView.bounds.width == scrollView.bounds.width)
+  }
+
+  // @wu-test type=behavior | scope=Nested NSHostingView safe-area isolation under fullSizeContentView | protects=Prevents 32pt hidden-titlebar safeAreaInsets from offsetting card frames and causing a close landing jump
+  @Test func nestedHostingViewWithClearedSafeAreaRegionsHasZeroTitlebarOffset() {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
+      styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    window.titlebarAppearsTransparent = true
+    window.titleVisibility = .hidden
+
+    let scrollView = NativeFeedScrollView<EmptyView>.makeScrollView()
+    scrollView.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
+    let document = FlippedTestView(frame: NSRect(x: 0, y: 0, width: 900, height: 2000))
+    var measuredTop: CGFloat = -1
+    let content = VStack(spacing: 0) {
+      Color.clear.frame(height: 80)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.frame(in: .global).minY
+        } action: {
+          measuredTop = $0
+        }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .ignoresSafeArea()
+    let hosting = NSHostingView(rootView: content)
+    hosting.sizingOptions = []
+    hosting.safeAreaRegions = []
+    hosting.wantsLayer = true
+    hosting.frame = document.bounds
+    document.addSubview(hosting)
+    scrollView.documentView = document
+    window.contentView = scrollView
+    window.layoutIfNeeded()
+    window.displayIfNeeded()
+
+    #expect(abs(measuredTop) < 0.5)
+  }
 }
 
 private final class FlippedTestView: NSView {
